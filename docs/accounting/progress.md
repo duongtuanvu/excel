@@ -27,3 +27,10 @@
 - Chromium TT58 có E2E thật, viewport 375 px và desktop; Excel mở lại trong unit test. Chromium in PDF 3 trang A4, pdftotext đọc được số 9007199254740993.01 và tiếng Việt; đã kiểm hình trang B01 bản nháp. Chưa xác minh layout PDF mọi mẫu/kỳ. CI được bổ sung bước WebKit cho luồng mới; môi trường cloud thiếu libgtk-4, libgraphene, libwoff2 cho WebKit.
 - Tình trạng: chưa mở chính thức bất cứ định dạng nào của engine mới; chưa chạy HTKK round-trip, chưa release. Cloudflare check của lát cắt 4014ae7 báo FAIL; GitHub unit PASS. Không dùng marker release, không chạy deploy hoặc sửa database.
 - Kết quả tại batch tiếp: npm test 110/110 PASS, typecheck/Vite PASS, cả ba ca UI mới Chromium PASS. Build CI của 4014ae7 trước bản sửa locator FAIL; xem lại baseline và CI đầu nhánh mới, không lấy test cũ làm chứng nhận.
+
+## Phase 6: backend không nhận dữ liệu, bước đầu chuyển nhập TT99 sang Web Worker
+- Đọc tệp TT99 bằng Worker riêng trong trình duyệt, không gửi dữ liệu ra mạng. Kiểm tra tệp tối đa 25 MiB trước khi chuyển. Có nút dừng, timeout 45 giây, hủy worker và giữ nguyên hồ sơ đang mở nếu đọc không thành công.
+- Đã chạy Chromium với worker bị trì hoãn có chủ đích, nút dừng giữ nguyên hồ sơ. npm test 110/110 PASS và tsc/Vite PASS. Hồi quy rộng với build CDN trên cloud bị chặn ở tải DuckDB; kiểm tra lại dùng chế độ local-assets sẵn có. Build CI trước đó 31/32: lỗi selector test TT58 đã sửa và thử lại thành công. Không tính lần chạy trước là đạt.
+- File: src/accounting/tt99-upload.worker.ts, src/accounting/tt99-upload-client.ts, src/TT99Panel.tsx, tests/e2e/accounting-tt58.spec.ts.
+- Chưa tách phép tính TT99, chưa giải quyết giới hạn giải nén/ZIP trong thư viện import, chưa có performance/memory test hoặc rà soát bảo mật đầy đủ. Dừng và timeout không thay thế kiểm soát ZIP bomb.
+- Windows: đã xác minh Git checkout local; chưa xác minh máy có HTKK ở các vị trí cài đặt đã kiểm tra. Chưa có môi trường thực nghiệm để bật XML.

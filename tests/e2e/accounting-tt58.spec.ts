@@ -57,3 +57,23 @@ test('validator offers TT133 B02 explicitly and requires a fresh file after swit
   await expect(page.getByRole('button',{name:'Kiểm tra số học'})).toBeDisabled();
   await expect(page.getByText(/Lệch 1 VND/)).toHaveCount(0);
 });
+
+test('TT99 can cancel a local import worker without modifying the open project', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'BCTC TT99'}).click();
+  let unpause: () => void = () => {};
+  const hold = new Promise<void>(resolve=>{unpause=resolve;});
+  await page.route('**/assets/tt99-upload.worker-*.js',async route=>{
+    await hold;
+    await route.continue().catch(()=>{});
+  });
+  try {
+    await page.getByLabel('Tên doanh nghiệp',{exact:true}).fill('Hồ sơ đang mở');
+    const uploader = page.getByLabel('Nhập sổ kế toán',{exact:true});
+    await uploader.setInputFiles({name:'pending.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from('nguồn đang đọc')});
+    await page.getByRole('button',{name:'Dừng nhập tệp'}).click();
+    await expect(page.getByText('Đã dừng nhập tệp. Hồ sơ hiện tại chưa thay đổi.')).toBeVisible();
+    await expect(page.getByLabel('Tên doanh nghiệp',{exact:true})).toHaveValue('Hồ sơ đang mở');
+    await expect(page.getByRole('button',{name:'Dừng nhập tệp'})).toHaveCount(0);
+  } finally { unpause(); }
+});

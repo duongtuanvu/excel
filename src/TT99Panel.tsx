@@ -3,7 +3,7 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { UiIcon } from './UiIcons';
 import { ErrorMessage } from './ErrorText';
 import { parseFixed } from './financial-decimal';
-import { parseTT99Upload } from './tt99-import';
+import { readTT99InWorker } from './accounting/tt99-upload-client';
 import { buildMappedStatements, changeTT99Project } from './tt99-project';
 import { mapAccountingSources } from './tt99-mapping';
 import type { MappingDecision } from './tt99-mapping';
@@ -217,6 +217,8 @@ export default function TT99Panel() {
   const [pending, setPending] = useState<{ project: TT99Project; text: string; restored: boolean } | null>(null);
   const [sourceVersion, setSourceVersion] = useState(0);
   const importInput = useRef<HTMLInputElement>(null);
+  const importControl = useRef<AbortController | null>(null);
+  const [importing, setImporting] = useState(false);
   const openInput = useRef<HTMLInputElement>(null);
   const {start, end, jointStock, lines, trial, receivables, journal, mappingDecisions, notes, notesCompletion} = project;
   const mapping = useMemo(() => mapAccountingSources(project, mappingDecisions), [trial, journal, jointStock, mappingDecisions, receivables]);
@@ -235,6 +237,8 @@ export default function TT99Panel() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+
+  useEffect(() => () => importControl.current?.abort(), []);
 
   function changeProject(patch: Partial<TT99Project>, resetReviews = true) {
     const scopeChanged = (patch.start !== undefined && patch.start !== start)
@@ -258,7 +262,10 @@ export default function TT99Panel() {
     if (running.current) return;
     running.current = true;setBusy(true);setError('');setNotice('');
     try { await task(); }
-    catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+    catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') setNotice('Đã dừng nhập tệp. Hồ sơ hiện tại chưa thay đổi.');
+      else setError(err instanceof Error ? err.message : String(err));
+    }
     finally { running.current = false;setBusy(false); }
   }
   function handleFile(e: ChangeEvent<HTMLInputElement>, kind: 'import' | 'open') {
@@ -273,7 +280,11 @@ export default function TT99Panel() {
         else load(next, true, 'Đã mở hồ sơ ' + file.name + '.');
         return;
       }
-      const {sources: imported, nativeRoles} = await parseTT99Upload(file, { start, end });
+      const controller = new AbortController();
+      importControl.current = controller;
+      setImporting(true);
+      const {sources: imported, nativeRoles} = await readTT99InWorker(file, {start,end}, controller.signal)
+        .finally(()=>{importControl.current = null; setImporting(false);});
       const roles = SOURCE_KEYS.filter(key => imported[key] !== undefined);
       const next = {...project, ...imported, notesCompletion: {}};
       const journalPeriods = new Set(nativeRoles.includes('journal') ? imported.journal!.map(row => row.period) : PERIODS);
@@ -340,7 +351,9 @@ export default function TT99Panel() {
     </header>
     {error && <div role="alert" className="tt-message tt-danger"><UiIcon name="alert" size={16}/><ErrorMessage text={error}/></div>}
     {notice && <p role="status" className="tt-message"><UiIcon name="check" size={16}/>{notice}</p>}
-    {busy && <p role="status" className="tt-message"><span className="spinner"/> Đang xử lý tệp…</p>}
+    {busy && <div className="tt-message"><p role="status"><span className="spinner"/> Đang xử lý tệp…</p>
+      {importing && <button type="button" className="button" onClick={()=>importControl.current?.abort()}>Dừng nhập tệp</button>}
+    </div>}
     {pending && <div role="group" aria-label="Xác nhận thay dữ liệu" className="tt-pending">
       <p>{pending.text}</p><div className="tt-actions">
         <button type="button" className="button primary" onClick={() => load(pending.project, pending.restored, pending.restored ? 'Đã mở hồ sơ.' : 'Đã cập nhật dữ liệu nguồn.')}>Xác nhận thay dữ liệu</button>
