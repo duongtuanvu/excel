@@ -4,6 +4,7 @@ import { hasValue, moneyText } from './accounting/core';
 import { TT58_FORMS } from './accounting/tt58';
 import { TT133_B02, TT133_B01A } from './accounting/tt133';
 import { TT133_B01B } from './accounting/tt133-b01b';
+import { TT133_B03_DIRECT } from './accounting/tt133-b03';
 import { tt58Obligation } from './accounting/regimes';
 import type { TT58Context } from './accounting/regimes';
 import { checkTT58Snapshot } from './accounting/snapshot';
@@ -34,7 +35,7 @@ const obligationText = {
   REQUIRED: 'Thuộc trường hợp lập BCTC năm theo khai báo; bản thử nghiệm này không dùng để nộp.',
 };
 
-const tt133Forms = { 'B01a-DNN':TT133_B01A, 'B01b-DNN':TT133_B01B, 'B02-DNN':TT133_B02 } as const;
+const tt133Forms = { 'B01a-DNN':TT133_B01A, 'B01b-DNN':TT133_B01B, 'B02-DNN':TT133_B02, 'B03-DNN':TT133_B03_DIRECT } as const;
 
 export default function AccountingPanel({mode}: {mode: Mode}) {
   const t = panelText[mode];
@@ -127,9 +128,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       </>}
       {mode === 'validate' && <label className="field">Chọn chế độ kiểm tra<select value={validationRegime} onChange={e=>{
         const v = e.target.value;
-        const next = v === 'B01a-DNN' || v === 'B01b-DNN' || v === 'B02-DNN' ? v : 'TT58';
+        const next = v === 'B01a-DNN' || v === 'B01b-DNN' || (v === 'B02-DNN' || v === 'B03-DNN') ? v : 'TT58';
         reset(); setValidationRegime(next);setFile(null);setSelectedForm(next === 'TT58' ? TT58_FORMS[0].id : next);
-      }}><option value="TT58">TT58 · B01/B02-DNSN</option>{Object.keys(tt133Forms).map(id=><option key={id} value={id}>TT133 · {id}</option>)}</select></label>}
+      }}><option value="TT58">TT58 · B01/B02-DNSN</option>{Object.keys(tt133Forms).map(id=><option key={id} value={id}>TT133 · {id}{id === 'B03-DNN' ? ' (trực tiếp)' : ''}</option>)}</select></label>}
       <label className="field finance-wide">{isTT133 ? 'Tệp báo cáo TT133 TSV' : t.input}<input key={validationRegime} accept=".tsv,text/tab-separated-values" type="file" onChange={changeFile}/></label>
       <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
       <div className="tt-actions finance-wide">

@@ -1,3 +1,4 @@
+import { TT133_B03_DIRECT } from './tt133-b03.ts';
 import { amount, exactTotal, hasValue, missing, moneyText, PERIODS } from './core.ts';
 import type { Amount, Form, Issue, LegalReference, Period, ReportData } from './core.ts';
 import { TT58_FORMS, tt58Ref } from './tt58.ts';
@@ -120,4 +121,9 @@ const tt133ClassifiedBalance: FormSet = {forms:[TT133_B01B],reference:TT133_B01B
   balance:{form:'B01b-DNN',asset:'300',funding:'600',reference:TT133_B01B.indicators.at(-1)!.reference}};
 export const validateTT133ClassifiedBalance = (report: ReportData) => ({
   ...inspect(tt133ClassifiedBalance,report,'validate'), coverage:'B01b-DNN-only', ledgerReconciliation:'NOT_VERIFIABLE',
+} as const);
+
+const tt133CashFlow: FormSet = {forms:[TT133_B03_DIRECT],reference:TT133_B03_DIRECT.indicators[0].reference};
+export const validateTT133DirectCashFlow = (report: ReportData) => ({
+  ...inspect(tt133CashFlow,report,'validate'), coverage:'B03-DNN-direct-only', ledgerReconciliation:'NOT_VERIFIABLE',
 } as const);

@@ -101,3 +101,15 @@ test('TT133 B01b checks the classified balance without inferring missing ledger 
   await expect(page.getByRole('table',{name:/ngắn hạn \/ dài hạn/}).getByRole('cell',{name:/^9007199254740993\.01/})).toBeVisible();
   await expect(page.getByText(/Đối chiếu sổ: chưa thực hiện/)).toBeVisible();
 });
+
+test('TT133 B03 direct checks the exchange adjustment and preserves the reported amount', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B03-DNN');
+  const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B03-DNN\t50\tHiện tại\t180\t','B03-DNN\t60\tHiện tại\t50\t',
+    'B03-DNN\t61\tHiện tại\t-30\t','B03-DNN\t70\tHiện tại\t230\t'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'luu-chuyen.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/50 \+ 60 \+ 61.*Lệch 30 VND/)).toBeVisible();
+  await expect(page.getByRole('table',{name:/lưu chuyển tiền tệ.*trực tiếp/i}).getByRole('cell',{name:/^230/})).toBeVisible();
+});

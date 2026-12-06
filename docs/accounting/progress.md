@@ -48,3 +48,9 @@
 - File: src/accounting/{tt133-b01b,regimes,report,snapshot}.ts, src/AccountingPanel.tsx, tests/accounting-tt133.test.ts, tests/e2e/accounting-tt58.spec.ts.
 - Kết quả local: npm test 112/112, build:local PASS, 6/6 ca Chromium BCTC. Ca B01b phát hiện chênh 0.01 VND trên số trên 2^53, không xem cột thiếu là đạt. CI theo SHA nhánh; không merge, deploy hoặc đổi D1.
 - Tiếp theo: TT133 B03/F01/B09, đối chiếu nhiều báo cáo và sổ; hoàn thiện TT99/TT58; xác minh XML trên HTKK thật.
+
+## Phase 3 · B03-DNN: phương pháp trực tiếp
+- Thêm 24 mã đã đối chiếu Công báo 1103+1104 mục 2.4.4, kiểm 5 tổng và dấu chi ở cả hai kỳ; không quy ô trống thành 0. Kiểm ca khoản thanh lý âm, số âm do tỷ giá, không nhận mã riêng của phương pháp gián tiếp.
+- File: src/accounting/{tt133-b03,regimes,report,snapshot}.ts, src/AccountingPanel.tsx, tests/accounting-tt133.test.ts, tests/e2e/accounting-tt58.spec.ts, README và chỉ dẫn pháp lý.
+- Local: 113/113 npm test, build:local PASS, 7/7 Chromium BCTC. WebKit local không khởi chạy do thiếu GTK/Graphene/WOFF2; chờ CI. Không có migration hoặc thay đổi production.
+- Tiếp theo: đối chiếu B03.60/70 với B01.110 khi tài liệu cùng kỳ/cùng đơn vị; rà soát phương pháp gián tiếp bằng cả công thức và mẫu trình bày gốc. F01/B09, giải trình đầy đủ, và HTKK chưa nghiệm thu.

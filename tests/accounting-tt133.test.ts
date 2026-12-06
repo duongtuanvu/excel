@@ -70,3 +70,22 @@ test('TT133 B01b checks 300 = 600, short/long groups, signed reserves and missin
   const missing = check({...asset,...funding,'425':''});
   assert.ok(missing.issues.some(i=>i.code==='420'&&i.id==='FORMULA'&&i.status==='NOT_VERIFIABLE'));
 });
+
+test('TT133 B03 direct ties signed operating, investing, financing, and exchange movements',async()=>{
+  const {validateTT133DirectCashFlow} = await import('../src/accounting/report.ts');
+  const cash = {'01':'620','02':'-300','03':'-90','04':'-9','05':'-10','06':'4','07':'-15','20':'200',
+    '21':'-80','22':'-5','23':'-50','24':'20','25':'5','30':'-110',
+    '31':'0','32':'0','33':'150','34':'-40','35':'-20','40':'90',
+    '50':'180','60':'50','61':'-30','70':'200'};
+  const check = (values: Record<string,string>) => validateTT133DirectCashFlow({'B03-DNN':{current:input(values)}});
+  const result = check(cash);
+  assert.equal(result.issues.filter(x=>x.period==='current' && x.status==='PASS').length,5);
+  assert.ok(result.issues.filter(x=>x.period==='current').every(x=>x.status==='PASS'));
+  // Disposals can be negative net of cash expenses; outflows cannot be silently inverted.
+  const wrong = check({...cash,'34':'40','70':'230','08':'5'});
+  assert.ok(wrong.issues.some(x=>x.code==='34'&&x.id==='INVALID_SIGN'));
+  assert.ok(wrong.issues.some(x=>x.code==='70'&&x.id==='FORMULA'&&x.difference==='30'));
+  assert.ok(wrong.issues.some(x=>x.code==='08'&&x.id==='UNKNOWN_INDICATOR'));
+  const {'61':_missing,...partial} = cash;
+  assert.ok(check(partial).issues.some(x=>x.code==='70'&&x.id==='FORMULA'&&x.status==='NOT_VERIFIABLE'));
+});

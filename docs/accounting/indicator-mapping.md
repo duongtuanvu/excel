@@ -29,7 +29,7 @@ Căn cứ Công báo 1103+1104, mục 2.3.3 (tr.35–38), kiểm cả năm nay v
 | 31, 32, 40 | 711, 811 (xử lý riêng chênh lệch thanh lý TSCĐ); 40=31−32 |
 | 50, 51, 60 | 50=30+40; thuế 821 theo chiều kết chuyển (đảo chiều ghi âm); 60=50−51. Không áp mã 52 của TT99 |
 
-Ma trận có cả nguồn để kiểm tra; không tự map tài khoản người dùng vào TT133 khi chưa có sổ chi tiết. Các mẫu B03, B09, F01 và các biến thể ngoài phạm vi chưa triển khai.
+Ma trận có cả nguồn để kiểm tra; không tự map tài khoản người dùng vào TT133 khi chưa có sổ chi tiết. B09, F01 và các biến thể ngoài phạm vi chưa triển khai.
 
 ### B01a-DNN (TT133) hoạt động liên tục, mẫu mặc định
 Nguồn: Công báo 1103+1104, mục 2.2.1, tr.13–20. Definition tại src/accounting/tt133.ts giữ mã, nhóm nguồn và căn cứ từng dòng. Kiểm tổng 120/130/140/150/160/180/200/300/400/500, so 200=500; kiểm dấu các khoản dự phòng, hao mòn và cổ phiếu quỹ theo mẫu. Không tự bù chênh lệch, không thay số đầu kỳ. Không áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục.
@@ -39,3 +39,8 @@ Căn cứ [Công báo 1103+1104, Phụ lục 2 I.2, tr.85–87](https://congbao.
 - Mã 300 = 100 + 200; 600 = 400 + 500; đối chiếu 300 = 600 ở cả hai cột.
 - Tách tổng tài sản và công nợ ngắn/dài hạn; các khoản dự phòng, hao mòn và cổ phiếu quỹ có dấu sao không được dương. Chưa kiểm tra cách in ngoặc trong tệp gốc vì TSV chỉ giữ giá trị.
 - Chỉ đọc số đã lập theo mẫu TSV, không tự xác định kỳ hạn hay loại tài khoản. Ô trống vẫn là chưa đủ dữ liệu; việc mẫu gốc cho bỏ chỉ tiêu không có số liệu không biến ô trống thành số 0.
+
+### B03-DNN (TT133), phương pháp trực tiếp
+Căn cứ [Công báo 1103+1104, mục 2.4.4, tr.42–56](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=41) và Điều 71.1.b. Đây là mẫu khuyến khích, không biến việc thiếu B03 thành lỗi thiếu báo cáo bắt buộc.
+- 20 = tổng 01–07; 30 = tổng 21–25; 40 = tổng 31–35; 50 = 20 + 30 + 40; 70 = 50 + 60 + 61. Các khoản chi được cộng theo dấu đã trình bày. 22 có thể âm nếu chi phí thực chi vượt tiền thu; 61 có thể lãi hoặc lỗ.
+- Chỉ kiểm số đã chép của phương pháp trực tiếp. Không mặc định một mẫu B03 bất kỳ là trực tiếp. Chọn đúng phương pháp trước khi dùng mẫu TSV. Chưa đối chiếu 60/70 với hai cột mã 110 B01, chưa xác minh mẫu gián tiếp hoặc tự tổng hợp từ sổ.
