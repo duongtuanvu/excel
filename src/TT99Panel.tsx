@@ -3,12 +3,14 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { UiIcon } from './UiIcons';
 import { ErrorMessage } from './ErrorText';
 import { parseFixed } from './financial-decimal';
-import { parseTT99File } from './tt99-import';
-import { buildStatements } from './tt99-engine';
+import { parseTT99Upload } from './tt99-import';
+import { buildMappedStatements } from './tt99-project';
+import { mapAccountingSources } from './tt99-mapping';
+import type { MappingDecision } from './tt99-mapping';
+import TT99MappingReview from './TT99MappingReview';
 import { buildNotes, customerRows, TT99_REFERENCE } from './tt99-notes';
 import { noteOutline, noteTextReady } from './tt99-note-outline';
 import { TT99_SHEETS } from './tt99-import-schema';
-import type { TT99Sources } from './tt99-import-schema';
 import {
   createTT99Template, emptyTT99Project, evaluateTT99Project, exportTT99Workbook,
   parseTT99Project, serializeTT99Project, TT99_PROJECT_MAX_BYTES,
@@ -216,9 +218,10 @@ export default function TT99Panel() {
   const [sourceVersion, setSourceVersion] = useState(0);
   const importInput = useRef<HTMLInputElement>(null);
   const openInput = useRef<HTMLInputElement>(null);
-  const {start, end, jointStock, lines, trial, receivables, journal, notes, notesCompletion} = project;
-  const statements = useMemo(() => buildStatements({start, end, jointStock, lines, trial, receivables, journal}),
-    [start, end, jointStock, lines, trial, receivables, journal]);
+  const {start, end, jointStock, lines, trial, receivables, journal, mappingDecisions, notes, notesCompletion} = project;
+  const mapping = useMemo(() => mapAccountingSources(project, mappingDecisions), [trial, journal, jointStock, mappingDecisions, receivables]);
+  const statements = useMemo(() => buildMappedStatements(project, mapping),
+    [start, end, jointStock, lines, trial, receivables, journal, mapping]);
   const customerDetail = useMemo(() => customerRows(receivables), [receivables]);
   const noteSections = useMemo(() => buildNotes(statements.forms, notes, notesCompletion, receivables, customerDetail),
     [statements, notes, notesCompletion, receivables, customerDetail]);
@@ -236,6 +239,12 @@ export default function TT99Panel() {
   function changeProject(patch: Partial<TT99Project>, resetReviews = true) {
     setProject(p => ({...p, ...patch, ...(resetReviews ? {notesCompletion: {}} : {})}));
     setDirty(true);setNotice('');setError('');
+  }
+  function changeDecision(key: string, decision?: MappingDecision) {
+    const next = {...mappingDecisions};
+    if (decision) next[key] = decision;
+    else delete next[key];
+    changeProject({mappingDecisions: next});
   }
   function load(next: TT99Project, restored: boolean, message: string) {
     setProject(next);setDirty(!restored);setNotice(message);setError('');setPending(null);
@@ -260,13 +269,42 @@ export default function TT99Panel() {
         else load(next, true, 'Đã mở hồ sơ ' + file.name + '.');
         return;
       }
-      const imported: TT99Sources = await parseTT99File(file);
+      const {sources: imported, nativeRoles} = await parseTT99Upload(file, { start, end });
       const roles = SOURCE_KEYS.filter(key => imported[key] !== undefined);
       const next = {...project, ...imported, notesCompletion: {}};
-      const replacing = roles.filter(key => (project[key]?.length ?? 0) > 0);
-      if (replacing.length) {
-        const changed = replacing.map(key => TT99_SHEETS[key].name + ' (' + (project[key]?.length ?? 0) + ' → ' + (imported[key]?.length ?? 0) + ' dòng)');
-        setPending({project: next, restored: false, text: 'Nạp ' + file.name + ' sẽ thay toàn bộ dữ liệu của ' + changed.join(', ') + '.'});
+      const journalPeriods = new Set(nativeRoles.includes('journal') ? imported.journal!.map(row => row.period) : PERIODS);
+      const changes: string[] = [];
+      for (const key of roles) {
+        let count = project[key].length;
+        let label: string = TT99_SHEETS[key].name;
+        if (key === 'journal' && nativeRoles.includes('journal')) {
+          const entries = imported.journal!;
+          if (!entries.length) throw new Error('Nhật ký MISA chưa có bút toán để xác định kỳ nhập.');
+          const retained = journal.filter(row => !journalPeriods.has(row.period));
+          count -= retained.length;
+          label += ' ' + [...journalPeriods].map(period => period === 'current' ? 'năm nay' : 'năm trước').join(' và ');
+          next.journal = [...retained, ...entries];
+        }
+        if (count) changes.push(label + ' (' + number.format(count) + ' → ' + number.format(imported[key]!.length) + ' dòng)');
+      }
+      let cleared = 0;
+      if (mappingDecisions && (imported.trial || imported.journal)) {
+        // Keep approvals only for the original ledger and period they were reviewed against.
+        const keep = new Set<string>();
+        for (const group of mapping.groups) {
+          const replaced = group.form === 'B01' ? imported.trial !== undefined
+            : imported.journal !== undefined && (!group.period || journalPeriods.has(group.period));
+          if (replaced) continue;
+          keep.add(group.key);
+          for (const row of group.rows) keep.add(row.key);
+        }
+        next.mappingDecisions = Object.fromEntries(Object.entries(mappingDecisions).filter(([key]) => keep.has(key)));
+        cleared = Object.keys(mappingDecisions).length - Object.keys(next.mappingDecisions).length;
+      }
+      if (changes.length || cleared) {
+        const replacement = changes.length ? ' sẽ thay số liệu ' + changes.join(', ') : ' sẽ cập nhật sổ';
+        const review = cleared ? ' Cần duyệt lại ' + number.format(cleared) + ' quyết định phân loại của sổ được cập nhật.' : '';
+        setPending({project: next, restored: false, text: 'Nạp ' + file.name + replacement + '.' + review});
       } else {
         load(next, false, 'Đã nhập ' + file.name + ' · ' + roles.map(k => TT99_SHEETS[k].name + ' (' + imported[k]!.length + ' dòng)').join(', ') + '.');
       }
@@ -323,14 +361,18 @@ export default function TT99Panel() {
         </section>
         <section className="tt-card tt-settings" aria-labelledby="tt-sources">
           <h2 id="tt-sources"><UiIcon name="layers" size={17}/>Sổ và dữ liệu nguồn</h2>
-          <p>Tải mẫu để xem cấu trúc cột. Nhập một workbook nhiều sheet hoặc từng sổ Excel, CSV.</p>
+          <p>Nhập Bảng cân đối tài khoản hoặc Nhật ký chung xuất từ MISA. Chọn kỳ báo cáo trước khi nhập nhật ký để xác định năm nay và năm trước.</p>
           <div className="tt-actions"><button type="button" className="button primary" onClick={() => importInput.current?.click()}><UiIcon name="upload" size={14}/>Nhập sổ</button>
             <button type="button" className="button" onClick={() => void run(async () => download(await createTT99Template(), 'Mau-nhap-so-TT99.xlsx', WORKBOOK_MIME))}><UiIcon name="download" size={14}/>Tải mẫu nhập sổ</button></div>
           <input ref={importInput} type="file" hidden accept=".xlsx,.xls,.csv,.tsv" aria-label="Nhập sổ kế toán" onChange={e => handleFile(e, 'import')}/>
           <dl className="tt-inventory">{SOURCE_KEYS.map(key => <div key={key}><dt>{TT99_SHEETS[key].name}</dt><dd>{number.format(project[key]?.length ?? 0)} dòng</dd></div>)}</dl>
+          <p className="tt-help">Dùng mẫu nhập sổ cho chi tiết TK 131, chỉ tiêu bổ sung hoặc sổ đã gán mã báo cáo.</p>
           <p className="tt-help">Dữ liệu được xử lý trong trình duyệt. Lưu hồ sơ để giữ số liệu và căn cứ sau khi đóng trang.</p>
         </section>
       </aside>
+      <div className="tt-main">
+      {(trial.length > 0 || journal.length > 0) && <TT99MappingReview key={sourceVersion} automatic={mapping.automatic} groups={mapping.groups}
+        decisions={mappingDecisions ?? {}} onDecision={changeDecision}/>}
       <section className="tt-card tt-report" aria-label="Bộ báo cáo tài chính">
         <nav className="tt-tabs" aria-label="Chọn biểu báo cáo">{FORM_IDS.map(id =>
           <button className={id === form ? 'active' : ''} type="button" key={id} aria-pressed={id === form}
@@ -344,6 +386,7 @@ export default function TT99Panel() {
           onReview={(id, checked) => changeProject({notesCompletion: {...project.notesCompletion, [id]: checked}}, false)}/>
           : <Statement key={form + sourceVersion} form={form} rows={report.forms[form]} lines={project.lines} onLines={lines => changeProject({lines})}/>}
       </section>
+      </div>
     </fieldset>
   </main>;
 }

@@ -1,5 +1,6 @@
 import { decimalBound, fixedString, parseFixed } from './financial-decimal.ts';
 import { applicableDefinitions } from './tt99-forms.ts';
+import { isDirectLoanPayment } from './tt99-mapping.ts';
 import type { Definition } from './tt99-forms.ts';
 import type { FormId, PeriodKey, StatementReport, StatementRow, StatementsInput } from './tt99-types.ts';
 export type * from './tt99-types.ts';
@@ -15,6 +16,7 @@ const accountPattern = /^\d{3}[A-Za-z0-9./_-]{0,47}$/;
 type Origin = 'line' | 'trial' | 'customer' | 'journal';
 type Amount = { value: bigint; sources: string[]; origin: Origin };
 type Add = (form: FormId, code: string, period: PeriodKey, amount: bigint, source: string | string[], origin: Origin) => void;
+type PendingMapping = Partial<Record<FormId, ReadonlySet<string>>>;
 
 function decimal(value: bigint): string {
   return fixedString(decimalBound(value), scale).replace(/0+$/, '').replace(/\.$/, '');
@@ -65,7 +67,7 @@ interface ControlBalance { debit: bigint; credit: bigint; }
 const blankBalance = (): ControlBalance => ({ debit: 0n, credit: 0n });
 const net = (balance: ControlBalance) => balance.debit - balance.credit;
 
-function readTrial(input: StatementsInput, add: Add, issues: string[]) {
+function readTrial(input: StatementsInput, add: Add, issues: string[], pending: PendingMapping) {
   const trial = input.trial ?? [];
   const codes = new Set(trial.map(row => row.account.trim()));
   const seen = new Set<string>();
@@ -101,7 +103,7 @@ function readTrial(input: StatementsInput, add: Add, issues: string[]) {
       return;
     }
     if (!row.b01) {
-      if (opening.debit || opening.credit || closing.debit || closing.credit) throw new Error('TK ' + account + ' còn số dư và chưa gán mã B01.');
+      if (!pending.B01?.has(row.source) && (opening.debit || opening.credit || closing.debit || closing.credit)) throw new Error('TK ' + account + ' còn số dư và chưa gán mã B01.');
       return;
     }
     if (customerCodes.has(row.b01)) throw new Error('Sử dụng chi tiết công nợ để lập B01 mã ' + row.b01 + '.');
@@ -113,7 +115,8 @@ function readTrial(input: StatementsInput, add: Add, issues: string[]) {
       if ((contraAssets.has(row.b01) && amount > 0n) || (!contraAssets.has(row.b01) && !signedEquity.has(row.b01) && amount < 0n)) {
         throw new Error('TK ' + account + ' có số dư ngược dấu cho B01 ' + row.b01 + ' (' + periodLabel('B01', period) + ').');
       }
-      add('B01', row.b01, period, amount, row.source + ' · TK ' + account, 'trial');
+      const ref = row.source + ' · TK ' + account;
+      add('B01', row.b01, period, amount, row.mappingEvidence ? ref + ' · ' + row.mappingEvidence : ref, 'trial');
     }
   });
   for (const [label, balance] of [['đầu kỳ', totals.opening], ['phát sinh', totals.movement], ['cuối kỳ', totals.closing]] as const) {
@@ -158,7 +161,7 @@ function readCustomers(input: StatementsInput, add: Add, issues: string[], contr
   }
 }
 
-function readJournal(input: StatementsInput, add: Add, issues: string[]) {
+function readJournal(input: StatementsInput, add: Add, issues: string[], pending: PendingMapping) {
   const priorStart = precedingYear(input.start);
   const priorEnd = calendarDate(input.start)
     ? new Date(Date.parse(input.start + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10)
@@ -188,9 +191,9 @@ function readJournal(input: StatementsInput, add: Add, issues: string[]) {
       recordMovement(debit, 'debit', amount);
       recordMovement(credit, 'credit', amount);
     }
-    const ref = `${row.source} · ${row.date} · Nợ ${debit}/Có ${credit}`;
+    const ref = [row.source, row.date, row.voucher, row.description, 'Nợ ' + debit + '/Có ' + credit].filter(Boolean).join(' · ');
     const closing = debit.startsWith('911') || credit.startsWith('911');
-    if (!row.b02 && !closing && (/^[5-8]/.test(debit) || /^[5-8]/.test(credit))) {
+    if (!row.b02 && !closing && !pending.B02?.has(row.source) && (/^[5-8]/.test(debit) || /^[5-8]/.test(credit))) {
       issues.push(ref + ' — Chưa phân loại B02; gán mã chỉ tiêu hoặc đánh dấu đã loại trừ.');
     }
     if (row.b02 && row.b02 !== 'skip') {
@@ -198,11 +201,16 @@ function readJournal(input: StatementsInput, add: Add, issues: string[]) {
       if (row.b02 === '70' || row.b02 === '71') throw new Error('Lãi trên cổ phiếu cần bảng tính bổ sung.');
       if (row.b02Sign !== undefined && row.b02Sign !== 1 && row.b02Sign !== -1) throw new Error('Dấu số liệu B02 không hợp lệ.');
       const value = row.b02Sign === -1 ? -amount : amount;
-      add('B02', row.b02, row.period, value, ref, 'journal');
-      if (row.b02 === '24') add('B02', '23', row.period, value, ref, 'journal');
+      const evidence = row.b02Evidence ? ref + ' · ' + row.b02Evidence : ref;
+      add('B02', row.b02, row.period, value, evidence, 'journal');
+      if (row.b02 === '24') add('B02', '23', row.period, value, evidence, 'journal');
     }
     const cashDebit = /^11[123]/.test(debit), cashCredit = /^11[123]/.test(credit);
-    if (!row.b03 && cashDebit !== cashCredit) issues.push(ref + ' — Chưa phân loại B03; gán mã dòng tiền hoặc đánh dấu đã loại trừ.');
+    if (row.b03LoanReceipt && (!isDirectLoanPayment(debit, credit) || !['02', '21'].includes(row.b03 ?? '') ||
+        row.b03Sign !== -1 || !row.cashEvidence?.trim())) {
+      throw new Error('Giải ngân thẳng cần chứng từ, TK vay và mã chi 02 hoặc 21 có dấu âm.');
+    }
+    if (!row.b03 && cashDebit !== cashCredit && !pending.B03?.has(row.source)) issues.push(ref + ' — Chưa phân loại B03; gán mã dòng tiền hoặc đánh dấu đã loại trừ.');
     if (row.b03 && row.b03 !== 'skip') {
       if (cashDebit && cashCredit) throw new Error('Chuyển tiền nội bộ giữa các tài khoản tiền phải được loại khỏi B03.');
       if (row.b03 === '60') throw new Error('B03 mã 60 cần số dư đầu kỳ.');
@@ -212,7 +220,9 @@ function readJournal(input: StatementsInput, add: Add, issues: string[]) {
       const sign = row.b03Sign ?? (cashCredit ? -1 : 1);
       if (sign !== 1 && sign !== -1) throw new Error('Dấu dòng tiền không hợp lệ.');
       if ((cashDebit && sign < 0) || (cashCredit && sign > 0)) throw new Error('Dấu dòng tiền không phù hợp với bên Nợ/Có của tài khoản tiền.');
-      add('B03', row.b03, row.period, amount * BigInt(sign), row.cashEvidence ? ref + ' · ' + row.cashEvidence : ref, 'journal');
+      const evidence = row.cashEvidence ? ref + ' · ' + row.cashEvidence : ref;
+      add('B03', row.b03, row.period, amount * BigInt(sign), evidence, 'journal');
+      if (row.b03LoanReceipt) add('B03', '33', row.period, amount, evidence, 'journal');
     }
   });
   if (trial.size && currentImported) {
@@ -226,7 +236,7 @@ function readJournal(input: StatementsInput, add: Add, issues: string[]) {
   }
 }
 
-export function buildStatements(input: StatementsInput): StatementReport {
+export function buildStatements(input: StatementsInput, pending: PendingMapping = {}): StatementReport {
   const issues: string[] = [];
   if (!calendarDate(input.start) || !calendarDate(input.end) || input.start > input.end) {
     issues.push('Ngày bắt đầu hoặc kết thúc kỳ báo cáo không hợp lệ.');
@@ -252,9 +262,9 @@ export function buildStatements(input: StatementsInput): StatementReport {
       for (const ref of references) entry.sources.push(ref);
     } else values.set(key, { value: amount, sources: references, origin });
   };
-  const control = readTrial(input, add, issues);
+  const control = readTrial(input, add, issues, pending);
   readCustomers(input, add, issues, control);
-  readJournal(input, add, issues);
+  readJournal(input, add, issues, pending);
   eachSource(input.lines, issues, 'Chỉ tiêu bổ sung', row => {
     validPeriod(row.period);
     add(row.form, row.code, row.period, parseFixed(row.amount, scale), row.source, 'line');
