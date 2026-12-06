@@ -34,3 +34,10 @@
 - File: src/accounting/tt99-upload.worker.ts, src/accounting/tt99-upload-client.ts, src/TT99Panel.tsx, tests/e2e/accounting-tt58.spec.ts.
 - Chưa tách phép tính TT99, chưa giải quyết giới hạn giải nén/ZIP trong thư viện import, chưa có performance/memory test hoặc rà soát bảo mật đầy đủ. Dừng và timeout không thay thế kiểm soát ZIP bomb.
 - Windows: đã xác minh Git checkout local; chưa xác minh máy có HTKK ở các vị trí cài đặt đã kiểm tra. Chưa có môi trường thực nghiệm để bật XML.
+
+## Batch B01a-DNN và dependency
+- Thêm kiểm tra độc lập B01a-DNN (hoạt động liên tục, mẫu mặc định) từ TSV, cơ sở Công báo 1103+1104 mục 2.2.1, kiểm các tổng/hao mòn/dự phòng/200=500. B02-DNN vẫn kiểm riêng. Không tăng độ bao phủ sang B01b, B03, B09/F01 hoặc khẳng định đối chiếu được với sổ.
+- npm audit ban đầu 6 high và 1 moderate ở cây dependency của dev/CLI. Cập nhật Vite 6.4.6, Wrangler 4.171.0 theo kết quả audit; npm ci PASS, npm audit còn 0 ở lockfile tại thời điểm chạy. Không coi npm audit là kiểm tra bảo mật toàn ứng dụng.
+- npm test 111/111 PASS, build production PASS, Wrangler dry-run PASS (không phát hành). Chromium hồi quy với local-assets trước bổ sung B01a: 34/34 PASS, gồm hủy nhập TT99. Bài test B01a bổ sung đang chạy kiểm tra cùng suite.
+- Chưa nghiệm thu: luồng từ sổ kế toán tự động, đủ bộ TT133 và kiểm toán lại TT99, các đối chiếu mức sổ, bảo vệ giải nén, memory/load, schema và round-trip HTKK. Không merge/deploy.
+- Wrangler D1 local PASS: 0001_accounts.sql, 8 lệnh thành công trong DB thử nghiệm rỗng; không có migration mới, không truy cập D1 production. Các ca Chromium TT133/TT58 và hủy nhập TT99 trên code batch mới đều PASS; toàn suite đang chạy kiểm tra hồi quy.

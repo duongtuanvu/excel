@@ -14,7 +14,7 @@ export type Amount =
   | { status: 'missing' | 'not-applicable'; evidence: readonly EvidenceRef[] };
 export type LegalReference = { document: string; section: string; page?: number; url: string };
 export type Term = { code: string; sign: 1 | -1 };
-export type Indicator = { code: string; label: string; reference: LegalReference } &
+export type Indicator = { code: string; label: string; reference: LegalReference; sign?: 'non-positive' } &
   ({ input: string; terms?: never } | { input?: never; terms: readonly Term[] });
 export type Form = { id: string; title: string; indicators: readonly Indicator[] };
 export type FormData = Partial<Record<Period, Readonly<Record<string, Observation | undefined>>>>;

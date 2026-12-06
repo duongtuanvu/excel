@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { hasValue, moneyText } from './accounting/core';
 import { TT58_FORMS } from './accounting/tt58';
-import { TT133_B02 } from './accounting/tt133';
+import { TT133_B02, TT133_B01A } from './accounting/tt133';
 import { tt58Obligation } from './accounting/regimes';
 import type { TT58Context } from './accounting/regimes';
 import { checkTT58Snapshot } from './accounting/snapshot';
@@ -42,9 +42,10 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const [law, setLaw] = useState<TT58Context['otherLegalRequirement']>('unknown');
   const [election, setElection] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  const [validationRegime, setValidationRegime] = useState<'TT58' | 'TT133'>('TT58');
-  const isTT133 = mode === 'validate' && validationRegime === 'TT133';
-  const forms = isTT133 ? [TT133_B02] : TT58_FORMS;
+  const [validationRegime, setValidationRegime] = useState<'TT58' | 'TT133' | 'TT133_B01A'>('TT58');
+  const isTT133 = mode === 'validate' && validationRegime !== 'TT58';
+  const tt133Balance = isTT133 && validationRegime === 'TT133_B01A';
+  const forms = isTT133 ? [tt133Balance ? TT133_B01A : TT133_B02] : TT58_FORMS;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [snapshot, setSnapshot] = useState<TT58Snapshot | null>(null);
@@ -83,7 +84,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       }
       const bytes = await file.arrayBuffer();
       const data = readTT58Tsv(file.name,new TextDecoder('utf-8',{fatal:true}).decode(bytes),mode,forms);
-      const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' ? context : undefined,mode,data,validationRegime:isTT133 ? 'TT133' : undefined});
+      const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' ? context : undefined,mode,data,validationRegime:isTT133 ? 'TT133' : undefined,validationForm:tt133Balance ? 'B01a-DNN' : undefined});
       if (sequence === now.current) setSnapshot(completed);
     } catch (e) { if (sequence === now.current) setError(e instanceof Error ? e.message : 'Không đọc được tệp.'); }
     finally { setBusy(false); }
@@ -97,7 +98,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   return <main className="tt99 finance-beta" aria-label={t.title}>
     <header className="tt-head"><div><p className="tt-kicker">Thử nghiệm · {isTT133 ? '133/2016/TT-BTC' : '58/2026/TT-BTC'}</p><h1>{t.title}</h1>
       <p>{mode === 'compile' ? 'Lập B01-DNSN và B02-DNSN từ chỉ tiêu đã tổng hợp có căn cứ, chưa nhập sổ tự động.'
-        : (isTT133 ? 'Chỉ kiểm tra số học B02-DNN mẫu mặc định. Chưa kiểm tra đủ bộ TT133.' : 'Kiểm tra độc lập mã chỉ tiêu và số học B01-DNSN/B02-DNSN.') + ' Chép số từ báo cáo đã lập vào mẫu TSV; chưa đọc trực tiếp tệp MISA, FAST, Excel hoặc XML.'}</p>
+        : (isTT133 ? 'Chỉ kiểm tra số học '+forms[0].id+' mẫu mặc định. Chưa kiểm tra đủ bộ TT133.' : 'Kiểm tra độc lập mã chỉ tiêu và số học B01-DNSN/B02-DNSN.') + ' Chép số từ báo cáo đã lập vào mẫu TSV; chưa đọc trực tiếp tệp MISA, FAST, Excel hoặc XML.'}</p>
       <p>Không gửi dữ liệu ra ngoài. Chưa đối chiếu sổ. Không xuất XML HTKK hoặc báo cáo chính thức.</p>
     </div></header>
     {error && <p role="alert" className="tt-message tt-danger">{error}</p>}
@@ -123,9 +124,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         {eligibility && <p className="finance-wide">{obligationText[eligibility.status]} {eligibility.books.length > 0 && 'Sổ: ' + eligibility.books.join(', ') + '.'}</p>}
       </>}
       {mode === 'validate' && <label className="field">Chọn chế độ kiểm tra<select value={validationRegime} onChange={e=>{
-        const next = e.target.value === 'TT133' ? 'TT133' : 'TT58';
-        reset(); setValidationRegime(next);setFile(null);setSelectedForm(next === 'TT133' ? TT133_B02.id : TT58_FORMS[0].id);
-      }}><option value="TT58">TT58 · B01/B02-DNSN</option><option value="TT133">TT133 · B02-DNN</option></select></label>}
+        const next = e.target.value === 'TT133_B01A' ? 'TT133_B01A' : e.target.value === 'TT133' ? 'TT133' : 'TT58';
+        reset(); setValidationRegime(next);setFile(null);setSelectedForm(next === 'TT133_B01A' ? TT133_B01A.id : next === 'TT133' ? TT133_B02.id : TT58_FORMS[0].id);
+      }}><option value="TT58">TT58 · B01/B02-DNSN</option><option value="TT133_B01A">TT133 · B01a-DNN</option><option value="TT133">TT133 · B02-DNN</option></select></label>}
       <label className="field finance-wide">{isTT133 ? 'Tệp báo cáo TT133 TSV' : t.input}<input key={validationRegime} accept=".tsv,text/tab-separated-values" type="file" onChange={changeFile}/></label>
       <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
       <div className="tt-actions finance-wide">
@@ -152,7 +153,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       <nav className="tt-actions" aria-label="Biểu mẫu">{forms.map(f=><button key={f.id} className="button" type="button" aria-pressed={selectedForm===f.id} onClick={()=>setSelectedForm(f.id)}>{f.id}</button>)}</nav>
       <div className="finance-table" tabIndex={0} role="region" aria-label={'Bảng '+selectedForm}>
         <table><caption>{forms.find(f=>f.id===selectedForm)?.title} · BẢN NHÁP</caption>
-          <thead><tr><th>Mã</th><th>Chỉ tiêu</th><th>{selectedForm==='B01-DNSN'?'Số cuối năm':'Năm nay'}</th><th>{selectedForm==='B01-DNSN'?'Số đầu năm':'Năm trước'}</th></tr></thead>
+          <thead><tr><th>Mã</th><th>Chỉ tiêu</th><th>{selectedForm.toLowerCase().startsWith('b01')?'Số cuối năm':'Năm nay'}</th><th>{selectedForm.toLowerCase().startsWith('b01')?'Số đầu năm':'Năm trước'}</th></tr></thead>
           <tbody>{forms.find(f=>f.id===selectedForm)?.indicators.map(f=><tr key={f.code} id={'finance-indicator-'+selectedForm+'-'+f.code}>
             <th scope="row">{f.code}</th><td>{f.label}</td>{snapshot.calculation.rows.filter(r=>r.form===selectedForm&&r.code===f.code).map(r=><td key={r.period}>
               {hasValue(r.value) ? moneyText(r.value.units) : r.value.status === 'not-applicable' ? 'Không áp dụng' : 'Chưa có dữ liệu'}

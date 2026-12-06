@@ -30,3 +30,6 @@ Căn cứ Công báo 1103+1104, mục 2.3.3 (tr.35–38), kiểm cả năm nay v
 | 50, 51, 60 | 50=30+40; thuế 821 theo chiều kết chuyển (đảo chiều ghi âm); 60=50−51. Không áp mã 52 của TT99 |
 
 Ma trận có cả nguồn để kiểm tra; không tự map tài khoản người dùng vào TT133 khi chưa có sổ chi tiết. B01a/B01b, B03, B09, F01 và các biến thể TT133 chưa triển khai.
+
+### B01a-DNN (TT133) hoạt động liên tục, mẫu mặc định
+Nguồn: Công báo 1103+1104, mục 2.2.1, tr.13–20. Definition tại src/accounting/tt133.ts giữ mã, nhóm nguồn và căn cứ từng dòng. Kiểm tổng 120/130/140/150/160/180/200/300/400/500, so 200=500; kiểm dấu các khoản dự phòng, hao mòn và cổ phiếu quỹ theo mẫu. Không tự bù chênh lệch, không thay số đầu kỳ. Chưa hỗ trợ B01b-DNN hoặc doanh nghiệp không đáp ứng giả định hoạt động liên tục.

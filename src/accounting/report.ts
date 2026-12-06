@@ -1,12 +1,12 @@
 import { amount, exactTotal, hasValue, missing, moneyText, PERIODS } from './core.ts';
 import type { Amount, Form, Issue, LegalReference, Period, ReportData } from './core.ts';
 import { TT58_FORMS, tt58Ref } from './tt58.ts';
-import { TT133_B02 } from './tt133.ts';
+import { TT133_B02, TT133_B01A } from './tt133.ts';
 
 type Row = { form: string; code: string; period: Period; value: Amount };
 type Reader = (form: string, code: string, period: Period) => Amount;
 
-type FormSet = { forms: readonly Form[]; reference: LegalReference; balance?: true };
+type FormSet = { forms: readonly Form[]; reference: LegalReference; balance?: { form: string; asset: string; funding: string; reference: LegalReference } };
 
 function inspect({forms, reference, balance}: FormSet, data: ReportData, mode: 'compile' | 'validate') {
   const issues: Issue[] = [];
@@ -52,6 +52,10 @@ function inspect({forms, reference, balance}: FormSet, data: ReportData, mode: '
         id: 'INDICATOR_UNAVAILABLE', form: form.id, code: definition.code, period, reference: definition.reference, evidence: value.evidence,
         message: value.status === 'missing' ? 'Chưa có số liệu hoặc thiếu căn cứ để tính.' : 'Cần xác minh căn cứ không áp dụng; không quy về 0.',
       });
+      if (definition.sign === 'non-positive' && hasValue(value) && value.units > 0n) issues.push({
+        status: 'ERROR', id: 'INVALID_SIGN', form: form.id, code: definition.code, period, reference: definition.reference,
+        evidence: value.evidence, actual: moneyText(value.units), message: 'Chỉ tiêu phải được trình bày âm hoặc bằng 0.',
+      });
       if (mode === 'validate' && definition.terms) {
         const formula = definition.terms.map((t, i) => (t.sign < 0 ? ' − ' : i ? ' + ' : '') + t.code).join('');
         let expected: Amount;
@@ -73,8 +77,8 @@ function inspect({forms, reference, balance}: FormSet, data: ReportData, mode: '
   const indexed = new Map(rows.map(row => [JSON.stringify([row.form,row.code,row.period]),row.value]));
   const read: Reader = (form, code, period) => indexed.get(JSON.stringify([form,code,period])) ?? missing;
   if (balance) for (const period of PERIODS) issues.push(compare({
-    id: 'BALANCE', form: 'B01-DNSN', code: '200', period, reference: tt58Ref('Điều 10.2.2.1.b3', 110), formula: '200 = 500',
-  }, read('B01-DNSN','200',period), read('B01-DNSN','500',period)));
+    id: 'BALANCE', form: balance.form, code: balance.asset, period, reference: balance.reference, formula: balance.asset + ' = ' + balance.funding,
+  }, read(balance.form,balance.asset,period), read(balance.form,balance.funding,period)));
   return { rows, issues };
 }
 
@@ -89,9 +93,16 @@ function compare(rule: Pick<Issue, 'id' | 'form' | 'code' | 'period' | 'referenc
     actual: moneyText(actual.units), expected: moneyText(expected.units), difference: moneyText(diff) };
 }
 
-const tt58: FormSet = {forms:TT58_FORMS,reference:tt58Ref('Điều 10.2.1',106),balance:true};
+const tt58: FormSet = {forms:TT58_FORMS,reference:tt58Ref('Điều 10.2.1',106),balance:{form:'B01-DNSN',asset:'200',funding:'500',reference:tt58Ref('Điều 10.2.2.1.b3',110)}};
 const tt133Income: FormSet = {forms:[TT133_B02],reference:TT133_B02.indicators[0].reference};
 
+const tt133Balance: FormSet = {forms:[TT133_B01A],reference:TT133_B01A.indicators[0].reference,
+  balance:{form:'B01a-DNN',asset:'200',funding:'500',reference:TT133_B01A.indicators.at(-1)!.reference}};
+
+export const buildTT133BaseBalance = (sources: ReportData) => inspect(tt133Balance,sources,'compile');
+export const validateTT133BaseBalance = (report: ReportData) => ({
+  ...inspect(tt133Balance,report,'validate'), coverage:'B01a-DNN-only', ledgerReconciliation:'NOT_VERIFIABLE',
+} as const);
 export const buildTT58 = (sources: ReportData) => inspect(tt58, sources, 'compile');
 export const buildTT133BaseIncome = (sources: ReportData) => inspect(tt133Income,sources,'compile');
 export const validateTT133BaseIncome = (report: ReportData) => ({

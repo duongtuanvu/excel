@@ -77,3 +77,15 @@ test('TT99 can cancel a local import worker without modifying the open project',
     await expect(page.getByRole('button',{name:'Dừng nhập tệp'})).toHaveCount(0);
   } finally { unpause(); }
 });
+
+test('TT133 B01a exposes exact balance mismatch and sign error without changing reported values', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT133_B01A');
+  const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01a-DNN\t152\tHiện tại\t12\t','B01a-DNN\t200\tHiện tại\t1000\t','B01a-DNN\t500\tHiện tại\t999\t'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'can-doi.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/Lệch 1 VND/)).toBeVisible();
+  await expect(page.getByText(/Chỉ tiêu phải được trình bày âm hoặc bằng 0/)).toBeVisible();
+  await expect(page.getByRole('table',{name:/Báo cáo tình hình tài chính/}).getByRole('cell',{name:/^999/})).toBeVisible();
+});

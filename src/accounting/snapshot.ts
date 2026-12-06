@@ -1,5 +1,5 @@
 import type { ReportData } from './core.ts';
-import { buildTT58, validateTT58, validateTT133BaseIncome } from './report.ts';
+import { buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance } from './report.ts';
 import { REGIMES, tt58Obligation } from './regimes.ts';
 import type { TT58Context } from './regimes.ts';
 
@@ -15,6 +15,7 @@ export type TT58SnapshotInput = {
   context?: TT58Context;
   mode: 'compile' | 'validate';
   validationRegime?: 'TT133';
+  validationForm?: 'B01a-DNN';
   data: ReportData;
 };
 
@@ -41,11 +42,14 @@ async function sha256(input: unknown) {
 }
 
 export async function checkTT58Snapshot(input: TT58SnapshotInput) {
-  if (input.mode === 'compile' && input.validationRegime) throw new Error('Chế độ này chỉ hỗ trợ kiểm tra B02-DNN.');
+  if ((input.mode === 'compile' && input.validationRegime) || (input.validationForm && input.validationRegime !== 'TT133'))
+    throw new Error('Không hỗ trợ lập hoặc kiểm bộ mẫu đã chọn.');
   const regime = input.validationRegime ?? 'TT58';
   const payload = { ...structuredClone(input), regime, ruleset: REGIMES[regime].ruleset };
   const calculation = payload.mode === 'compile' ? buildTT58(payload.data)
-    : regime === 'TT133' ? validateTT133BaseIncome(payload.data) : validateTT58(payload.data);
+    : regime === 'TT133'
+      ? (payload.validationForm === 'B01a-DNN' ? validateTT133BaseBalance(payload.data) : validateTT133BaseIncome(payload.data))
+      : validateTT58(payload.data);
   const obligation = payload.context ? tt58Obligation(payload.context) : null;
   return freeze({ payload, calculation, obligation, checkedAt: new Date().toISOString(),
     fingerprint: await sha256(payload), release: 'DRAFT_ONLY' as const, ledgerReconciliation: 'NOT_VERIFIABLE' as const });
