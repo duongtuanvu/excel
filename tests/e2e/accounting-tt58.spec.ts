@@ -113,3 +113,21 @@ test('TT133 B03 direct checks the exchange adjustment and preserves the reported
   await expect(page.getByText(/50 \+ 60 \+ 61.*Lệch 30 VND/)).toBeVisible();
   await expect(page.getByRole('table',{name:/lưu chuyển tiền tệ.*trực tiếp/i}).getByRole('cell',{name:/^230/})).toBeVisible();
 });
+
+test('TT133 B01a+B03 reconciles same-period opening and closing cash only after user confirms scope', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01a+B03');
+  const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01a-DNN\t110\tHiện tại\t101\t','B01a-DNN\t110\tSo sánh\t50\t',
+    'B03-DNN\t60\tHiện tại\t50\t','B03-DNN\t70\tHiện tại\t100\t'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'doi-chieu.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  const check = page.getByRole('button',{name:'Kiểm tra số học'});
+  await expect(check).toBeDisabled();
+  await page.getByRole('checkbox',{name:/Hai báo cáo cùng doanh nghiệp/}).check();
+  await check.click();
+  const link = page.getByText(/B03\.70 = B01a-DNN\.110.*Lệch -1 VND/).getByRole('link',{name:'B03-DNN · 70'});
+  await link.click();
+  await expect(page.getByRole('table',{name:/lưu chuyển tiền tệ.*trực tiếp/i})).toBeVisible();
+  await page.getByRole('checkbox',{name:/Hai báo cáo cùng doanh nghiệp/}).uncheck();
+  await expect(page.getByRole('region',{name:'Kết quả kiểm tra'})).toHaveCount(0);
+});

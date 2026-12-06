@@ -89,3 +89,21 @@ test('TT133 B03 direct ties signed operating, investing, financing, and exchange
   const {'61':_missing,...partial} = cash;
   assert.ok(check(partial).issues.some(x=>x.code==='70'&&x.id==='FORMULA'&&x.status==='NOT_VERIFIABLE'));
 });
+
+test('TT133 cash reconciliation uses opening and closing balance, not the comparison cash-flow year',async()=>{
+  const {checkTT58Snapshot} = await import('../src/accounting/snapshot.ts');
+  const metadata = {company:'Demo',address:'Demo',start:'2026-01-01',end:'2026-12-31',unit:'VND'} as const;
+  const data = {'B01b-DNN':{current:input({'110':'9007199254740993.01'}),comparison:input({'110':'100'})},
+    'B03-DNN':{current:input({'60':'100','70':'9007199254740993.00'}),comparison:input({'60':'1','70':'2'})}};
+  const base = {metadata,data,mode:'validate',validationRegime:'TT133',validationForm:'B01b+B03'} as const;
+  await assert.rejects(checkTT58Snapshot(base),/cùng doanh nghiệp/);
+  const result = await checkTT58Snapshot({...base,comparableStatements:true});
+  const checks = result.calculation.issues.filter(i=>i.id==='CASH_BALANCE_RECONCILIATION');
+  assert.equal(checks.length,2);
+  assert.ok(checks.every(i=>i.period==='current'));
+  assert.equal(checks.find(i=>i.code==='60')?.status,'PASS');
+  assert.equal(checks.find(i=>i.code==='70')?.difference,'-0.01');
+  const missing = await checkTT58Snapshot({...base,data:{'B03-DNN':data['B03-DNN']},comparableStatements:true});
+  assert.ok(missing.calculation.issues.filter(i=>i.id==='CASH_BALANCE_RECONCILIATION').every(i=>i.status==='NOT_VERIFIABLE'));
+  assert.equal(result.release,'DRAFT_ONLY');
+});

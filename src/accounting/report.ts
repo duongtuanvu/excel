@@ -8,7 +8,8 @@ import { TT133_B01B } from './tt133-b01b.ts';
 type Row = { form: string; code: string; period: Period; value: Amount };
 type Reader = (form: string, code: string, period: Period) => Amount;
 
-type FormSet = { forms: readonly Form[]; reference: LegalReference; balance?: { form: string; asset: string; funding: string; reference: LegalReference } };
+type BalanceRule = { form: string; asset: string; funding: string; reference: LegalReference };
+type FormSet = { forms: readonly Form[]; reference: LegalReference; balance?: BalanceRule };
 
 function inspect({forms, reference, balance}: FormSet, data: ReportData, mode: 'compile' | 'validate') {
   const issues: Issue[] = [];
@@ -127,3 +128,19 @@ const tt133CashFlow: FormSet = {forms:[TT133_B03_DIRECT],reference:TT133_B03_DIR
 export const validateTT133DirectCashFlow = (report: ReportData) => ({
   ...inspect(tt133CashFlow,report,'validate'), coverage:'B03-DNN-direct-only', ledgerReconciliation:'NOT_VERIFIABLE',
 } as const);
+
+
+/** Only compare the current cash-flow period to this year's matching balance-sheet dates.
+ *  The opening balance on that sheet is not the opening cash of the comparison year. */
+export function validateTT133CashFlowAgainstBalance(data: ReportData, balanceId: 'B01a-DNN' | 'B01b-DNN') {
+  const selected = balanceId === 'B01a-DNN' ? tt133Balance : tt133ClassifiedBalance;
+  const report = inspect({...selected,forms:[...selected.forms,TT133_B03_DIRECT]},data,'validate');
+  const read: Reader = (form,code,period) =>
+    report.rows.find(row=>row.form===form && row.code===code && row.period===period)?.value ?? missing;
+  const checks = ([['60','comparison'],['70','current']] as const).map(([code,period]) => compare({
+    id:'CASH_BALANCE_RECONCILIATION',form:'B03-DNN',code,period:'current',
+    formula:'B03.'+code+' = '+balanceId+'.110 ('+(period==='current'?'cuối năm':'đầu năm')+')',
+    reference:TT133_B03_DIRECT.indicators.find(def=>def.code===code)!.reference,
+  },read('B03-DNN',code,'current'),read(balanceId,'110',period)));
+  return {...report,issues:[...report.issues,...checks],coverage:'B01-and-B03-DNN-direct',ledgerReconciliation:'NOT_VERIFIABLE'} as const;
+}

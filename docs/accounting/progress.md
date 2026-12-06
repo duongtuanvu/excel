@@ -54,3 +54,9 @@
 - File: src/accounting/{tt133-b03,regimes,report,snapshot}.ts, src/AccountingPanel.tsx, tests/accounting-tt133.test.ts, tests/e2e/accounting-tt58.spec.ts, README và chỉ dẫn pháp lý.
 - Local: 113/113 npm test, build:local PASS, 7/7 Chromium BCTC. WebKit local không khởi chạy do thiếu GTK/Graphene/WOFF2; chờ CI. Không có migration hoặc thay đổi production.
 - Tiếp theo: đối chiếu B03.60/70 với B01.110 khi tài liệu cùng kỳ/cùng đơn vị; rà soát phương pháp gián tiếp bằng cả công thức và mẫu trình bày gốc. F01/B09, giải trình đầy đủ, và HTKK chưa nghiệm thu.
+
+## Phase 3 · Đối chiếu B01a/B01b và B03-DNN
+- Hai chế độ đối chiếu đọc B01 và B03 trực tiếp trong một TSV. Xác nhận cùng doanh nghiệp, kỳ, đơn vị trước khi chạy; đổi file hoặc bỏ xác nhận xóa kết quả. Không áp sai cột năm trước. Tham chiếu Công báo 1103+1104, mục 2.4.4.4 tr.56.
+- Lỗi chênh lệch tiền đầu/cuối năm có liên kết tới dòng B03 và bằng chứng từ các giá trị đã chép; thiếu một vế hiển thị NOT_VERIFIABLE. Bảng vẫn giữ nguyên số báo cáo; không đồng nghĩa với đối chiếu sổ.
+- File: src/accounting/{report,snapshot}.ts, src/AccountingPanel.tsx, tests/accounting-tt133.test.ts, tests/e2e/accounting-tt58.spec.ts, docs/accounting.
+- Local: 114/114 npm test, build:local PASS, 8/8 Chromium BCTC. Kiểm thử rộng và CI theo SHA trên nhánh; không thay đổi D1 hay production. Phương pháp gián tiếp, F01/B09, TT99/TT58 đầy đủ và HTKK vẫn chưa nghiệm thu.

@@ -44,3 +44,6 @@ Căn cứ [Công báo 1103+1104, Phụ lục 2 I.2, tr.85–87](https://congbao.
 Căn cứ [Công báo 1103+1104, mục 2.4.4, tr.42–56](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=41) và Điều 71.1.b. Đây là mẫu khuyến khích, không biến việc thiếu B03 thành lỗi thiếu báo cáo bắt buộc.
 - 20 = tổng 01–07; 30 = tổng 21–25; 40 = tổng 31–35; 50 = 20 + 30 + 40; 70 = 50 + 60 + 61. Các khoản chi được cộng theo dấu đã trình bày. 22 có thể âm nếu chi phí thực chi vượt tiền thu; 61 có thể lãi hoặc lỗ.
 - Chỉ kiểm số đã chép của phương pháp trực tiếp. Không mặc định một mẫu B03 bất kỳ là trực tiếp. Chọn đúng phương pháp trước khi dùng mẫu TSV. Chưa đối chiếu 60/70 với hai cột mã 110 B01, chưa xác minh mẫu gián tiếp hoặc tự tổng hợp từ sổ.
+
+#### Đối chiếu B01a/B01b với B03 trực tiếp
+Mục 2.4.4.4, Công báo 1103+1104 tr.56: B03 mã 60 hiện tại đối chiếu B01 mã 110 đầu năm; B03 mã 70 hiện tại đối chiếu B01 mã 110 cuối năm. Chỉ bật khi người dùng xác nhận cùng doanh nghiệp/kỳ/đơn vị. Không đối chiếu B03 năm trước với B01 kỳ hiện tại và không tự quy đổi đơn vị hoặc thay số nguồn. Thiếu số một vế là NOT_VERIFIABLE, không phải PASS.
