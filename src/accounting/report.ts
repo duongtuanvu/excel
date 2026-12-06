@@ -2,6 +2,7 @@ import { amount, exactTotal, hasValue, missing, moneyText, PERIODS } from './cor
 import type { Amount, Form, Issue, LegalReference, Period, ReportData } from './core.ts';
 import { TT58_FORMS, tt58Ref } from './tt58.ts';
 import { TT133_B02, TT133_B01A } from './tt133.ts';
+import { TT133_B01B } from './tt133-b01b.ts';
 
 type Row = { form: string; code: string; period: Period; value: Amount };
 type Reader = (form: string, code: string, period: Period) => Amount;
@@ -114,3 +115,9 @@ export function validateTT58(report: ReportData) {
   const result = inspect(tt58, report, 'validate');
   return { ...result, ledgerReconciliation: 'NOT_VERIFIABLE' } as const;
 }
+
+const tt133ClassifiedBalance: FormSet = {forms:[TT133_B01B],reference:TT133_B01B.indicators[0].reference,
+  balance:{form:'B01b-DNN',asset:'300',funding:'600',reference:TT133_B01B.indicators.at(-1)!.reference}};
+export const validateTT133ClassifiedBalance = (report: ReportData) => ({
+  ...inspect(tt133ClassifiedBalance,report,'validate'), coverage:'B01b-DNN-only', ledgerReconciliation:'NOT_VERIFIABLE',
+} as const);

@@ -1,5 +1,5 @@
 import type { ReportData } from './core.ts';
-import { buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance } from './report.ts';
+import { buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance } from './report.ts';
 import { REGIMES, tt58Obligation } from './regimes.ts';
 import type { TT58Context } from './regimes.ts';
 
@@ -15,7 +15,7 @@ export type TT58SnapshotInput = {
   context?: TT58Context;
   mode: 'compile' | 'validate';
   validationRegime?: 'TT133';
-  validationForm?: 'B01a-DNN';
+  validationForm?: 'B01a-DNN' | 'B01b-DNN';
   data: ReportData;
 };
 
@@ -48,7 +48,7 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
   const payload = { ...structuredClone(input), regime, ruleset: REGIMES[regime].ruleset };
   const calculation = payload.mode === 'compile' ? buildTT58(payload.data)
     : regime === 'TT133'
-      ? (payload.validationForm === 'B01a-DNN' ? validateTT133BaseBalance(payload.data) : validateTT133BaseIncome(payload.data))
+      ? (payload.validationForm === 'B01a-DNN' ? validateTT133BaseBalance(payload.data) : payload.validationForm === 'B01b-DNN' ? validateTT133ClassifiedBalance(payload.data) : validateTT133BaseIncome(payload.data))
       : validateTT58(payload.data);
   const obligation = payload.context ? tt58Obligation(payload.context) : null;
   return freeze({ payload, calculation, obligation, checkedAt: new Date().toISOString(),

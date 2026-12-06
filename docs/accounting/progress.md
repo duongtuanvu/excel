@@ -41,3 +41,10 @@
 - npm test 111/111 PASS, build production PASS, Wrangler dry-run PASS (không phát hành). Chromium hồi quy với local-assets trước bổ sung B01a: 34/34 PASS, gồm hủy nhập TT99. Bài test B01a bổ sung đang chạy kiểm tra cùng suite.
 - Chưa nghiệm thu: luồng từ sổ kế toán tự động, đủ bộ TT133 và kiểm toán lại TT99, các đối chiếu mức sổ, bảo vệ giải nén, memory/load, schema và round-trip HTKK. Không merge/deploy.
 - Wrangler D1 local PASS: 0001_accounts.sql, 8 lệnh thành công trong DB thử nghiệm rỗng; không có migration mới, không truy cập D1 production. Các ca Chromium TT133/TT58 và hủy nhập TT99 trên code batch mới đều PASS; toàn suite đang chạy kiểm tra hồi quy.
+
+## Phase 3 · B01b-DNN: kiểm tra độc lập
+- Thêm 65 mã theo mẫu TT133 mặc định hoạt động liên tục. Kiểm 16 phương trình tổng hợp, 8 dấu âm và 300=600 ở cả hai cột. TSV chọn đúng mẫu, thay mẫu bỏ kết quả cũ, không sửa số người dùng đã chép.
+- Nguồn: Công báo 1103+1104, mục 2.2.2 và Phụ lục 2 I.2 tr.85–87. Chưa đối chiếu sổ/kỳ hạn hoặc các mẫu tùy chỉnh, chưa xuất chính thức.
+- File: src/accounting/{tt133-b01b,regimes,report,snapshot}.ts, src/AccountingPanel.tsx, tests/accounting-tt133.test.ts, tests/e2e/accounting-tt58.spec.ts.
+- Kết quả local: npm test 112/112, build:local PASS, 6/6 ca Chromium BCTC. Ca B01b phát hiện chênh 0.01 VND trên số trên 2^53, không xem cột thiếu là đạt. CI theo SHA nhánh; không merge, deploy hoặc đổi D1.
+- Tiếp theo: TT133 B03/F01/B09, đối chiếu nhiều báo cáo và sổ; hoàn thiện TT99/TT58; xác minh XML trên HTKK thật.

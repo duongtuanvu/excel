@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react';
 import { hasValue, moneyText } from './accounting/core';
 import { TT58_FORMS } from './accounting/tt58';
 import { TT133_B02, TT133_B01A } from './accounting/tt133';
+import { TT133_B01B } from './accounting/tt133-b01b';
 import { tt58Obligation } from './accounting/regimes';
 import type { TT58Context } from './accounting/regimes';
 import { checkTT58Snapshot } from './accounting/snapshot';
@@ -33,6 +34,8 @@ const obligationText = {
   REQUIRED: 'Thuộc trường hợp lập BCTC năm theo khai báo; bản thử nghiệm này không dùng để nộp.',
 };
 
+const tt133Forms = { 'B01a-DNN':TT133_B01A, 'B01b-DNN':TT133_B01B, 'B02-DNN':TT133_B02 } as const;
+
 export default function AccountingPanel({mode}: {mode: Mode}) {
   const t = panelText[mode];
   const [meta, setMeta] = useState<TT58ReportMetadata>({company:'',address:'',start:'',end:'',unit:'VND'});
@@ -42,10 +45,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const [law, setLaw] = useState<TT58Context['otherLegalRequirement']>('unknown');
   const [election, setElection] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  const [validationRegime, setValidationRegime] = useState<'TT58' | 'TT133' | 'TT133_B01A'>('TT58');
+  const [validationRegime, setValidationRegime] = useState<keyof typeof tt133Forms | 'TT58'>('TT58');
   const isTT133 = mode === 'validate' && validationRegime !== 'TT58';
-  const tt133Balance = isTT133 && validationRegime === 'TT133_B01A';
-  const forms = isTT133 ? [tt133Balance ? TT133_B01A : TT133_B02] : TT58_FORMS;
+  const forms = isTT133 ? [tt133Forms[validationRegime]] : TT58_FORMS;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [snapshot, setSnapshot] = useState<TT58Snapshot | null>(null);
@@ -84,7 +86,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       }
       const bytes = await file.arrayBuffer();
       const data = readTT58Tsv(file.name,new TextDecoder('utf-8',{fatal:true}).decode(bytes),mode,forms);
-      const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' ? context : undefined,mode,data,validationRegime:isTT133 ? 'TT133' : undefined,validationForm:tt133Balance ? 'B01a-DNN' : undefined});
+      const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' ? context : undefined,mode,data,validationRegime:isTT133 ? 'TT133' : undefined,validationForm:isTT133 && validationRegime !== 'B02-DNN' ? validationRegime : undefined});
       if (sequence === now.current) setSnapshot(completed);
     } catch (e) { if (sequence === now.current) setError(e instanceof Error ? e.message : 'Không đọc được tệp.'); }
     finally { setBusy(false); }
@@ -124,9 +126,10 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         {eligibility && <p className="finance-wide">{obligationText[eligibility.status]} {eligibility.books.length > 0 && 'Sổ: ' + eligibility.books.join(', ') + '.'}</p>}
       </>}
       {mode === 'validate' && <label className="field">Chọn chế độ kiểm tra<select value={validationRegime} onChange={e=>{
-        const next = e.target.value === 'TT133_B01A' ? 'TT133_B01A' : e.target.value === 'TT133' ? 'TT133' : 'TT58';
-        reset(); setValidationRegime(next);setFile(null);setSelectedForm(next === 'TT133_B01A' ? TT133_B01A.id : next === 'TT133' ? TT133_B02.id : TT58_FORMS[0].id);
-      }}><option value="TT58">TT58 · B01/B02-DNSN</option><option value="TT133_B01A">TT133 · B01a-DNN</option><option value="TT133">TT133 · B02-DNN</option></select></label>}
+        const v = e.target.value;
+        const next = v === 'B01a-DNN' || v === 'B01b-DNN' || v === 'B02-DNN' ? v : 'TT58';
+        reset(); setValidationRegime(next);setFile(null);setSelectedForm(next === 'TT58' ? TT58_FORMS[0].id : next);
+      }}><option value="TT58">TT58 · B01/B02-DNSN</option>{Object.keys(tt133Forms).map(id=><option key={id} value={id}>TT133 · {id}</option>)}</select></label>}
       <label className="field finance-wide">{isTT133 ? 'Tệp báo cáo TT133 TSV' : t.input}<input key={validationRegime} accept=".tsv,text/tab-separated-values" type="file" onChange={changeFile}/></label>
       <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
       <div className="tt-actions finance-wide">

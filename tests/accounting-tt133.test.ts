@@ -43,3 +43,30 @@ test('TT133 B01a defaults: depreciation and inventory provisions reduce assets, 
   assert.ok(bad.issues.some(i=>i.code==='152'&&i.id==='INVALID_SIGN'));
   assert.ok(bad.issues.some(i=>i.id==='BALANCE'&&i.difference==='1'));
 });
+
+test('TT133 B01b checks 300 = 600, short/long groups, signed reserves and missing data',async()=>{
+  const {validateTT133ClassifiedBalance} = await import('../src/accounting/report.ts');
+  // Account-independent report fixture: current assets 142, long-term assets 158,
+  // debts 80 (50 short, 30 long), capital 220. Opening column deliberately absent.
+  const asset = {'110':'100','121':'25','122':'-5','123':'0','120':'20',
+    '131':'25','132':'0','133':'0','134':'0','135':'-3','130':'22',
+    '141':'0','142':'0','140':'0','151':'0','152':'0','150':'0','100':'142',
+    '211':'10','212':'0','213':'0','214':'0','215':'-2','210':'8',
+    '221':'200','222':'-50','220':'150','231':'0','232':'0','230':'0','240':'0',
+    '251':'0','252':'0','253':'0','250':'0','260':'0','200':'158','300':'300'};
+  const funding = {'411':'50','412':'0','413':'0','414':'0','415':'0','416':'0','417':'0','418':'0','410':'50',
+    '421':'0','422':'0','423':'0','424':'0','425':'30','426':'0','427':'0','420':'30','400':'80',
+    '511':'220','512':'0','513':'0','514':'0','515':'0','516':'0','517':'0','500':'220','600':'300'};
+  const check = (values: Record<string,string>) => validateTT133ClassifiedBalance({'B01b-DNN':{current:input(values)}});
+  const good = check({...asset,...funding});
+  assert.equal(good.rows.length,130);
+  assert.equal(good.issues.filter(i=>i.period==='current').length,17);
+  assert.ok(good.issues.filter(i=>i.period==='current').every(i=>i.status==='PASS'));
+  assert.ok(good.issues.filter(i=>i.period==='comparison').every(i=>i.status==='NOT_VERIFIABLE'));
+  const bad = check({...asset,...funding,'215':'2','600':'299'});
+  assert.ok(bad.issues.some(i=>i.code==='215'&&i.id==='INVALID_SIGN'));
+  assert.ok(bad.issues.some(i=>i.code==='210'&&i.id==='FORMULA'&&i.difference==='-4'));
+  assert.ok(bad.issues.some(i=>i.id==='BALANCE'&&i.formula==='300 = 600'&&i.difference==='1'));
+  const missing = check({...asset,...funding,'425':''});
+  assert.ok(missing.issues.some(i=>i.code==='420'&&i.id==='FORMULA'&&i.status==='NOT_VERIFIABLE'));
+});

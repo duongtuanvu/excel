@@ -47,7 +47,7 @@ test('independent BCTC validator shows a one-dong error and does not offer offic
 test('validator offers TT133 B02 explicitly and requires a fresh file after switching', async ({page})=>{
   await page.goto('/');
   await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
-  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT133');
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B02-DNN');
   await expect(page.getByText('Chỉ kiểm tra số học B02-DNN mẫu mặc định.',{exact:false})).toBeVisible();
   const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B02-DNN\t50\tHiện tại\t100\t','B02-DNN\t51\tHiện tại\t20\t','B02-DNN\t60\tHiện tại\t81\t'].join('\n');
   await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'bao-cao.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
@@ -81,11 +81,23 @@ test('TT99 can cancel a local import worker without modifying the open project',
 test('TT133 B01a exposes exact balance mismatch and sign error without changing reported values', async ({page})=>{
   await page.goto('/');
   await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
-  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT133_B01A');
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01a-DNN');
   const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01a-DNN\t152\tHiện tại\t12\t','B01a-DNN\t200\tHiện tại\t1000\t','B01a-DNN\t500\tHiện tại\t999\t'].join('\n');
   await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'can-doi.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
   await page.getByRole('button',{name:'Kiểm tra số học'}).click();
   await expect(page.getByText(/Lệch 1 VND/)).toBeVisible();
   await expect(page.getByText(/Chỉ tiêu phải được trình bày âm hoặc bằng 0/)).toBeVisible();
   await expect(page.getByRole('table',{name:/Báo cáo tình hình tài chính/}).getByRole('cell',{name:/^999/})).toBeVisible();
+});
+
+test('TT133 B01b checks the classified balance without inferring missing ledger details', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01b-DNN');
+  const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01b-DNN\t300\tHiện tại\t9007199254740993.01\t','B01b-DNN\t600\tHiện tại\t9007199254740993.00\t'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'phan-loai.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/300 = 600.*Lệch 0\.01 VND/)).toBeVisible();
+  await expect(page.getByRole('table',{name:/ngắn hạn \/ dài hạn/}).getByRole('cell',{name:/^9007199254740993\.01/})).toBeVisible();
+  await expect(page.getByText(/Đối chiếu sổ: chưa thực hiện/)).toBeVisible();
 });
