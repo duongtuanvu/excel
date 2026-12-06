@@ -1,5 +1,5 @@
 import type { ReportData } from './core.ts';
-import { buildTT58, validateTT58 } from './report.ts';
+import { buildTT58, validateTT58, validateTT133BaseIncome } from './report.ts';
 import { REGIMES, tt58Obligation } from './regimes.ts';
 import type { TT58Context } from './regimes.ts';
 
@@ -14,6 +14,7 @@ export type TT58SnapshotInput = {
   metadata: TT58ReportMetadata;
   context?: TT58Context;
   mode: 'compile' | 'validate';
+  validationRegime?: 'TT133';
   data: ReportData;
 };
 
@@ -40,8 +41,11 @@ async function sha256(input: unknown) {
 }
 
 export async function checkTT58Snapshot(input: TT58SnapshotInput) {
-  const payload = { ...structuredClone(input), regime: 'TT58' as const, ruleset: REGIMES.TT58.ruleset };
-  const calculation = payload.mode === 'compile' ? buildTT58(payload.data) : validateTT58(payload.data);
+  if (input.mode === 'compile' && input.validationRegime) throw new Error('Chế độ này chỉ hỗ trợ kiểm tra B02-DNN.');
+  const regime = input.validationRegime ?? 'TT58';
+  const payload = { ...structuredClone(input), regime, ruleset: REGIMES[regime].ruleset };
+  const calculation = payload.mode === 'compile' ? buildTT58(payload.data)
+    : regime === 'TT133' ? validateTT133BaseIncome(payload.data) : validateTT58(payload.data);
   const obligation = payload.context ? tt58Obligation(payload.context) : null;
   return freeze({ payload, calculation, obligation, checkedAt: new Date().toISOString(),
     fingerprint: await sha256(payload), release: 'DRAFT_ONLY' as const, ledgerReconciliation: 'NOT_VERIFIABLE' as const });
@@ -50,5 +54,6 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
 export type TT58Snapshot = Awaited<ReturnType<typeof checkTT58Snapshot>>;
 
 export async function snapshotMatches(snapshot: TT58Snapshot, input: TT58SnapshotInput) {
-  return snapshot.fingerprint === await sha256({ ...input, regime: 'TT58', ruleset: REGIMES.TT58.ruleset });
+  const regime = input.validationRegime ?? 'TT58';
+  return snapshot.fingerprint === await sha256({ ...input, regime, ruleset: REGIMES[regime].ruleset });
 }

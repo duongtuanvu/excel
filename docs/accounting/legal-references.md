@@ -7,3 +7,7 @@ Mốc rà soát: 06/12/2026. Hồ sơ kỹ thuật, chưa thay thế rà soát c
 - [Cổng HTKK của Cục Thuế](https://web.gdt.gov.vn/wps/portal/home/hotrokekhai): kiểm kê phiên bản và mẫu thật riêng, xem [HTKK](htkk-compatibility.md).
 
 Không suy ra chính sách làm tròn hoặc nghĩa vụ nộp thuế từ template, hai thông tư khác nhau hay mã của phần mềm kế toán. Chỉ tuyên bố đã xác minh đến mức thể hiện trong ma trận.
+
+### Đối chiếu bổ sung
+- [Công báo 1103+1104, bản PDF chính thức](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=2): kiểm trực tiếp Điều 71 và phần hướng dẫn 2.3.3, tr.35–38, cho B02-DNN. Đã đọc bản quét ký số TT46 trang 3–4; Điều 3 đặt điều kiện và quy chế đối với chỉ tiêu bổ sung, không thay các công thức B02 mặc định đã đối chiếu. Điều này không xác minh cấu hình riêng của từng doanh nghiệp.
+- TT99 Phụ lục IV: đối chiếu B02 tại Công báo 1577+1578 tr.45–46. B03 gián tiếp bắt đầu tr.50, không mô phỏng bằng bảng B03 trực tiếp.

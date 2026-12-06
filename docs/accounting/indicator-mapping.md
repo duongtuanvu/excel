@@ -17,3 +17,16 @@ TT58 có mã trùng với thông tư khác nhưng khác nghĩa (ví dụ B01/110
 
 TT99: kiểm kê tại src/tt99-forms.ts, tt99-mapping.ts, tt99-engine.ts, tt99-notes.ts, tt99-note-outline.ts. Các map từ mã tài khoản hiện có là đầu vào audit chứ không là bằng chứng pháp lý. B03 chỉ trực tiếp. B09 có dàn mục và một số bảng lấy từ chỉ tiêu/công nợ nhưng không đủ mọi bảng chi tiết. Chưa ký duyệt từng mã với PL IV.
 TT133: lập danh mục riêng từ Điều 71 và phụ lục; xác minh mẫu B01a/B01b và nghĩa vụ F01 trước khi thêm công thức. Chưa có mapping dùng được.
+
+### B02-DNN (TT133) mặc định
+Căn cứ Công báo 1103+1104, mục 2.3.3 (tr.35–38), kiểm cả năm nay và năm trước.
+| Mã | Công thức / căn cứ đầu vào |
+|---|---|
+| 01, 02 | Có 511 trừ phần thuế gián thu; giảm trừ theo Nợ 511 đối ứng 111, 112, 131, không gộp thuế gián thu |
+| 10, 11, 20 | 10=01−02; 11 từ Có 632 đối ứng Nợ 911; 20=10−11 |
+| 21, 22, 23, 24 | Doanh thu tài chính 515; chi phí tài chính 635; lãi vay là phần chi tiết 635; quản lý kinh doanh 642 |
+| 30 | 20+21−22−24; không trừ 23 lần thứ hai |
+| 31, 32, 40 | 711, 811 (xử lý riêng chênh lệch thanh lý TSCĐ); 40=31−32 |
+| 50, 51, 60 | 50=30+40; thuế 821 theo chiều kết chuyển (đảo chiều ghi âm); 60=50−51. Không áp mã 52 của TT99 |
+
+Ma trận có cả nguồn để kiểm tra; không tự map tài khoản người dùng vào TT133 khi chưa có sổ chi tiết. B01a/B01b, B03, B09, F01 và các biến thể TT133 chưa triển khai.

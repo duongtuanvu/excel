@@ -31,6 +31,8 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:e2e -- tests/e2e/accounting-tt58.spec.ts --browser=webkit
       - name: Upload failed synthetic test diagnostics
         if: failure()
         uses: actions/upload-artifact@v4

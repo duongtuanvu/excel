@@ -1,11 +1,14 @@
 import { amount, exactTotal, hasValue, missing, moneyText, PERIODS } from './core.ts';
-import type { Amount, Form, Issue, Period, ReportData } from './core.ts';
+import type { Amount, Form, Issue, LegalReference, Period, ReportData } from './core.ts';
 import { TT58_FORMS, tt58Ref } from './tt58.ts';
+import { TT133_B02 } from './tt133.ts';
 
 type Row = { form: string; code: string; period: Period; value: Amount };
 type Reader = (form: string, code: string, period: Period) => Amount;
 
-function inspect(forms: readonly Form[], data: ReportData, mode: 'compile' | 'validate') {
+type FormSet = { forms: readonly Form[]; reference: LegalReference; balance?: true };
+
+function inspect({forms, reference, balance}: FormSet, data: ReportData, mode: 'compile' | 'validate') {
   const issues: Issue[] = [];
   const rows: Row[] = [];
   for (const form of forms) for (const period of PERIODS) {
@@ -65,11 +68,11 @@ function inspect(forms: readonly Form[], data: ReportData, mode: 'compile' | 'va
   const known = new Set(forms.map(f => f.id));
   for (const id of Object.keys(data)) {
     if (!known.has(id)) issues.push({ status: 'ERROR', id: 'UNKNOWN_FORM', form: id, code: '', period: 'current',
-      reference: tt58Ref('Điều 10.2.1', 106), evidence: [], message: 'Biểu mẫu không thuộc bộ TT58.' });
+      reference, evidence: [], message: 'Biểu mẫu chưa được hỗ trợ trong bộ kiểm tra này.' });
   }
   const indexed = new Map(rows.map(row => [JSON.stringify([row.form,row.code,row.period]),row.value]));
   const read: Reader = (form, code, period) => indexed.get(JSON.stringify([form,code,period])) ?? missing;
-  for (const period of PERIODS) issues.push(compare({
+  if (balance) for (const period of PERIODS) issues.push(compare({
     id: 'BALANCE', form: 'B01-DNSN', code: '200', period, reference: tt58Ref('Điều 10.2.2.1.b3', 110), formula: '200 = 500',
   }, read('B01-DNSN','200',period), read('B01-DNSN','500',period)));
   return { rows, issues };
@@ -86,10 +89,17 @@ function compare(rule: Pick<Issue, 'id' | 'form' | 'code' | 'period' | 'referenc
     actual: moneyText(actual.units), expected: moneyText(expected.units), difference: moneyText(diff) };
 }
 
-export const buildTT58 = (sources: ReportData) => inspect(TT58_FORMS, sources, 'compile');
+const tt58: FormSet = {forms:TT58_FORMS,reference:tt58Ref('Điều 10.2.1',106),balance:true};
+const tt133Income: FormSet = {forms:[TT133_B02],reference:TT133_B02.indicators[0].reference};
+
+export const buildTT58 = (sources: ReportData) => inspect(tt58, sources, 'compile');
+export const buildTT133BaseIncome = (sources: ReportData) => inspect(tt133Income,sources,'compile');
+export const validateTT133BaseIncome = (report: ReportData) => ({
+  ...inspect(tt133Income,report,'validate'), coverage: 'B02-DNN-only', ledgerReconciliation: 'NOT_VERIFIABLE',
+} as const);
 
 /** Independent arithmetic pass. Does not attest agreement with any ledger or correctness of the selected regime. */
 export function validateTT58(report: ReportData) {
-  const result = inspect(TT58_FORMS, report, 'validate');
+  const result = inspect(tt58, report, 'validate');
   return { ...result, ledgerReconciliation: 'NOT_VERIFIABLE' } as const;
 }

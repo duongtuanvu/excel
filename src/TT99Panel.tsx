@@ -4,7 +4,7 @@ import { UiIcon } from './UiIcons';
 import { ErrorMessage } from './ErrorText';
 import { parseFixed } from './financial-decimal';
 import { parseTT99Upload } from './tt99-import';
-import { buildMappedStatements } from './tt99-project';
+import { buildMappedStatements, changeTT99Project } from './tt99-project';
 import { mapAccountingSources } from './tt99-mapping';
 import type { MappingDecision } from './tt99-mapping';
 import TT99MappingReview from './TT99MappingReview';
@@ -237,8 +237,12 @@ export default function TT99Panel() {
   }, [dirty]);
 
   function changeProject(patch: Partial<TT99Project>, resetReviews = true) {
-    setProject(p => ({...p, ...patch, ...(resetReviews ? {notesCompletion: {}} : {})}));
-    setDirty(true);setNotice('');setError('');
+    const scopeChanged = (patch.start !== undefined && patch.start !== start)
+      || (patch.end !== undefined && patch.end !== end)
+      || (patch.jointStock !== undefined && patch.jointStock !== jointStock);
+    setProject(p => changeTT99Project(p, patch, resetReviews));
+    setDirty(true);setNotice(scopeChanged && Object.keys(mappingDecisions ?? {}).length
+      ? 'Đã bỏ xác nhận phân loại cũ. Vui lòng duyệt lại theo kỳ hoặc loại doanh nghiệp mới.' : '');setError('');
   }
   function changeDecision(key: string, decision?: MappingDecision) {
     const next = {...mappingDecisions};

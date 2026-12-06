@@ -28,6 +28,18 @@ export function emptyTT99Project(): TT99Project {
   };
 }
 
+/** Approvals are scoped to the approved financial period and company form. */
+export function changeTT99Project(project: TT99Project, patch: Partial<TT99Project>, resetNotes = true): TT99Project {
+  const changedScope = (patch.start !== undefined && patch.start !== project.start)
+    || (patch.end !== undefined && patch.end !== project.end)
+    || (patch.jointStock !== undefined && patch.jointStock !== project.jointStock);
+  return {
+    ...project, ...patch,
+    ...(resetNotes || changedScope ? {notesCompletion: {}} : {}),
+    ...(changedScope ? {mappingDecisions: undefined} : {}),
+  };
+}
+
 export function buildMappedStatements(project: TT99Project, mapping = mapAccountingSources(project, project.mappingDecisions)) {
   const pending: Record<FormId, Set<string>> = { B01: new Set(), B02: new Set(), B03: new Set() };
   const issues = [...mapping.issues];

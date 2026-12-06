@@ -5,6 +5,7 @@ import type { TT58Snapshot } from './snapshot.ts';
 import { TT58_FORMS } from './tt58.ts';
 
 export function exportTT58Draft(snapshot: TT58Snapshot): ArrayBuffer {
+  if (snapshot.payload.regime !== 'TT58' || snapshot.payload.mode !== 'compile') throw new Error('Chỉ xuất bản nháp được lập theo TT58.');
   const book = XLSX.utils.book_new();
   const m = snapshot.payload.metadata;
   for (const form of TT58_FORMS) {

@@ -1,7 +1,7 @@
 import { expect, test } from './account-fixture';
 import { tt58Template } from '../../src/accounting/tt58-tsv';
 
-test('TT58 draft is local on mobile, retains amount and invalidates export after changing the period', async ({ page }) => {
+test('TT58 draft is local on mobile, retains amount and invalidates export after changing the period', async ({ page, browserName }) => {
   await page.setViewportSize({width:375,height:812});
   const outward: string[] = [];
   page.on('request',r=>{ if ((r.postData() ?? '').includes('9007199254740993.01')) outward.push(r.url()); });
@@ -19,7 +19,11 @@ test('TT58 draft is local on mobile, retains amount and invalidates export after
   const tsv = tt58Template('compile').replace('B01-DNSN\t110\tHiện tại\t\t','B01-DNSN\t110\tHiện tại\t9007199254740993.01\tS2d!D5');
   await panel.getByLabel('Tệp chỉ tiêu nguồn TSV').setInputFiles({name:'mau.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
   await panel.getByRole('button',{name:'Lập và kiểm tra bản nháp'}).click();
-  await expect(panel.getByText('9007199254740993.01',{exact:true})).toBeVisible();
+  await expect(panel.getByRole('cell',{name:/9007199254740993[.]01/})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  if (process.env.KYSHEET_PDF_TEST_FILE && browserName === 'chromium') {
+    await page.pdf({path:process.env.KYSHEET_PDF_TEST_FILE,preferCSSPageSize:true});
+  }
   const download = page.waitForEvent('download');
   await panel.getByRole('button',{name:'Xuất Excel bản nháp'}).click();
   expect((await download).suggestedFilename()).toContain('BAN-NHAP');
@@ -38,4 +42,18 @@ test('independent BCTC validator shows a one-dong error and does not offer offic
   await expect(panel.getByText(/Lệch 1 VND/)).toBeVisible();
   await expect(panel.getByText(/Đối chiếu sổ: chưa thực hiện/)).toBeVisible();
   await expect(panel.getByRole('button',{name:/Xuất/})).toHaveCount(0);
+});
+
+test('validator offers TT133 B02 explicitly and requires a fresh file after switching', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT133');
+  await expect(page.getByText('Chỉ kiểm tra số học B02-DNN mẫu mặc định.',{exact:false})).toBeVisible();
+  const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B02-DNN\t50\tHiện tại\t100\t','B02-DNN\t51\tHiện tại\t20\t','B02-DNN\t60\tHiện tại\t81\t'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'bao-cao.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/Lệch 1 VND/)).toBeVisible();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT58');
+  await expect(page.getByRole('button',{name:'Kiểm tra số học'})).toBeDisabled();
+  await expect(page.getByText(/Lệch 1 VND/)).toHaveCount(0);
 });

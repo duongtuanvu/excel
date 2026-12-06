@@ -62,3 +62,22 @@ test('Excel numeric codes preserve the leading zero in B02 and B03', () => {
   assert.equal(sources.journal![0].b03,'01');
   assert.equal(sources.lines![0].code,'02');
 });
+
+test('changing TT99 period/company form invalidates mapping approvals while keeping source rows', async () => {
+  const {changeTT99Project} = await import('../src/tt99-project.ts');
+  const p = emptyTT99Project();
+  p.mappingDecisions = { example: { code:'110',basis:'debit',evidence:'Sổ đã duyệt' } };
+  p.notesCompletion = { I:true };
+  p.start = '2026-01-01';
+  p.end = '2026-12-31';
+  for (const patch of [{ start:'2026-04-01' }, { end:'2026-11-30' }, { jointStock:true }]) {
+    const next = changeTT99Project(p,patch);
+    assert.equal(next.mappingDecisions,undefined);
+    assert.deepEqual(next.notesCompletion,{});
+    assert.equal(next.trial,p.trial);
+    assert.equal(next.journal,p.journal);
+  }
+  assert.equal(changeTT99Project(p,{ name:'Cập nhật tên hiển thị' }).mappingDecisions,p.mappingDecisions);
+  assert.equal(changeTT99Project(p,{ start:p.start }).mappingDecisions,p.mappingDecisions);
+  assert.ok(p.mappingDecisions?.example);
+});
