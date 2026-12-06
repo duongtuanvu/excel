@@ -7,6 +7,56 @@ import type { FormId } from '../../src/tt99-types';
 
 const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
+test('MISA journal needs one supplier review for two payments and preserves the amounts on export and reopen', async ({page}, testInfo) => {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
+    ['Báo cáo phát sinh theo từng cặp định khoản'],
+    ['Ngày hạch toán', 'Số chứng từ', 'Diễn giải', 'TK Nợ', 'TK Có', 'Số tiền'],
+    ['05/01/2026', 'UNC01', 'Thanh toán công nợ', '331', '1121', 3000000],
+    ['07/01/2026', 'UNC02', 'Thanh toán công nợ', '331', '1121', 2000000],
+    ['10/01/2026', 'UNC03', 'Nộp thuế TNDN', '3334', '1121', 700000],
+  ]), 'Cặp định khoản');
+  await page.goto('/');
+  await page.getByRole('button', {name: 'BCTC TT99', exact:true}).click();
+  await page.getByLabel('Ngày bắt đầu năm tài chính').fill('2026-01-01');
+  await page.getByLabel('Ngày kết thúc năm tài chính').fill('2026-12-31');
+  await page.getByLabel('Nhập sổ kế toán').setInputFiles({
+    name:'nhat-ky-MISA.xlsx', mimeType, buffer:XLSX.write(book, {type:'buffer', bookType:'xlsx'}),
+  });
+  const review = page.getByRole('region', {name:'Phân loại sổ kế toán'});
+  const group = review.getByRole('button', {name:/B03-DN.*331.*2 dòng/});
+  await group.click();
+  await expect(review.getByText(/UNC01/).first()).toBeVisible();
+  await expect(review.getByText(/UNC02/).first()).toBeVisible();
+  await review.getByLabel('Chỉ tiêu báo cáo').selectOption('02');
+  await review.getByLabel(/Căn cứ phân loại/).fill('Đã đối chiếu UNC01 và UNC02 với hóa đơn mua hàng hóa.');
+  await review.getByRole('button', {name:'Duyệt nhóm',exact:true}).click();
+  await page.getByRole('button',{name:'B03-DN',exact:true}).click();
+  const payment = page.locator('tr[data-code="02"]').getByRole('button').first();
+  await expect(payment).toHaveText('-5.000.000');
+  await expect(page.locator('tr[data-code="05"]').getByRole('button').first()).toHaveText('-700.000');
+  const download = async (button: string, file: string) => {
+    const ready = page.waitForEvent('download');
+    await page.getByRole('button',{name:button,exact:true}).click();
+    const path = testInfo.outputPath(file);
+    await (await ready).saveAs(path);
+    return readFileSync(path);
+  };
+  const draft = XLSX.read(await download('Xuất bản nháp Excel', 'MISA-nhap.xlsx'),{type:'buffer'});
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(draft.Sheets['B03-DN'],{header:1});
+  expect(rows.find(row => row[1] === '02')?.[3]).toBe(-5000000);
+  const saved = await download('Lưu hồ sơ', 'MISA.json');
+  await page.reload();
+  await page.getByRole('button',{name:'BCTC TT99',exact:true}).click();
+  await page.getByLabel('Tệp hồ sơ TT99').setInputFiles({name:'MISA.json',mimeType:'application/json',buffer:saved});
+  await review.getByRole('button',{name:/Đã duyệt/}).click();
+  await group.click();
+  await review.getByRole('button',{name:'Hủy duyệt'}).click();
+  await page.getByRole('button',{name:'B03-DN',exact:true}).click();
+  await expect(payment).toHaveText('Cần bổ sung');
+  await expect(page.getByRole('button',{name:'Xuất BCTC Excel',exact:true})).toBeDisabled();
+});
+
 test('retain the draft measure when checking the source or changing to TT99', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('filtered-count')).toHaveText('180');

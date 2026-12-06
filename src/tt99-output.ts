@@ -4,7 +4,8 @@ import { losslessNumericCell } from './import-number.ts';
 import { fitStatementPages } from './tt99-print.ts';
 import { TT99_SHEETS } from './tt99-import-schema.ts';
 import { noteReference, TT99_REFERENCE } from './tt99-notes.ts';
-import { emptyTT99Project, evaluateTT99Project } from './tt99-project.ts';
+import { buildMappedStatements, emptyTT99Project, evaluateTT99Project } from './tt99-project.ts';
+import { mapAccountingSources, mappingDecisionValid } from './tt99-mapping.ts';
 import type { TT99Project } from './tt99-project.ts';
 import type { FormId, PeriodKey, StatementRow } from './tt99-types.ts';
 
@@ -151,7 +152,8 @@ function appendNotes(x: Spreadsheet, book: WorkBook, p: TT99Project, result: Ret
 }
 
 export async function exportTT99Workbook(project: TT99Project, mode: ExportMode): Promise<ArrayBuffer> {
-  const result = evaluateTT99Project(project);
+  const mapping = mapAccountingSources(project, project.mappingDecisions);
+  const result = evaluateTT99Project(project, buildMappedStatements(project, mapping));
   if (mode === 'final' && result.issues.length) throw new Error('Chưa thể xuất BCTC. ' + result.issues[0]);
   const x = XLSX;
   const book = x.utils.book_new();
@@ -173,6 +175,23 @@ export async function exportTT99Workbook(project: TT99Project, mode: ExportMode)
       }
     }
     x.utils.book_append_sheet(book,worksheet(x,evidence,[12,12,20,30,94]),'Nguồn số liệu');
+    if (mapping.groups.length) {
+      const approvals: Cells = [['Biểu','Nhóm','Dòng sổ và chứng từ','Trạng thái','Mã chỉ tiêu','Dấu','Cách lấy số dư','Căn cứ duyệt','Lý do cần kiểm tra']];
+      const basisLabels = {debit:'Nợ', credit:'Có', minusDebit:'Âm Nợ', minusCredit:'Âm Có'};
+      for (const group of mapping.groups) for (const row of group.rows) {
+        const individual = project.mappingDecisions?.[row.key];
+        const decision = individual ?? project.mappingDecisions?.[group.key];
+        if (mappingDecisionValid(group, decision)) {
+          appendLongRow(approvals, [group.form, group.label, row.source, individual ? 'Đã duyệt riêng' : 'Đã duyệt nhóm',
+            decision.code === 'skip' ? 'Loại trừ' : decision.code,
+            decision.code === 'skip' ? null : decision.sign ?? group.sign ?? null,
+            decision.basis ? basisLabels[decision.basis] : null, decision.evidence ?? null, group.reason]);
+        } else {
+          appendLongRow(approvals, [group.form, group.label, row.source, 'Chờ duyệt', null, null, null, null, group.reason]);
+        }
+      }
+      x.utils.book_append_sheet(book, worksheet(x,approvals,[10,28,66,20,16,9,18,60,72]), 'Duyệt ngoại lệ');
+    }
   }
   book.Workbook = { Names: statementForms.map((name,index) => ({
     Name:'_xlnm.Print_Titles', Sheet:index, Ref:"'" + name + "-DN'!$9:$9",
@@ -190,10 +209,11 @@ export async function createTT99Template(): Promise<ArrayBuffer> {
     ['Cách dùng','Giữ tiêu đề. Chỉ nạp bảng có dữ liệu. Có thể dùng một file Excel nhiều sheet hoặc CSV UTF-8 riêng theo từng bảng.'],
     ['Số tiền','Dùng số hoặc văn bản thập phân chuẩn, không có dấu nhóm nghìn. Nhập số dài dưới dạng văn bản để Excel giữ nguyên.'],
     ['Cân đối phát sinh','Mỗi dòng một tài khoản. Cung cấp đủ sáu số dư, phát sinh Nợ/Có. Chỉ lấy một cấp tài khoản cho mỗi khoản tiền.'],
-    ['Phân loại B01','Chọn mã chỉ tiêu chi tiết từ danh mục dưới đây; cơ sở lấy số dư: Nợ, Có, Âm Nợ, Âm Có.'],
+    ['Phân loại B01','Có thể để trống mã B01 và cách lấy số dư để KySheet phân loại và đưa số dư cần xác minh vào danh sách duyệt.'],
     ['Chi tiết TK 131','Mỗi khách hàng và kỳ hạn có số dư riêng. Kỳ Hiện tại ứng với cuối năm; So sánh ứng với đầu năm.'],
     ['Ví dụ TK 131','Khách A, Ngắn hạn, dư Nợ 100000000; khách B, Ngắn hạn, dư Có 30000000. B01 mã 131 và 312 tương ứng.'],
-    ['Nhật ký','Một dòng cho mỗi cặp tài khoản đối ứng, ngày YYYY-MM-DD hoặc ô ngày Excel. Mã và dấu thể hiện cách ghi lên B02/B03.'],
+    ['Nhật ký','Mỗi dòng mẫu là một cặp tài khoản đối ứng. Có thể để trống mã và dấu B02/B03. KySheet tự phân loại, giữ mã nhập sẵn và hiển thị nghiệp vụ cần duyệt.'],
+    ['Sổ MISA','Có thể nhập trực tiếp bảng cân đối tài khoản, nhật ký chung đủ hai bên hoặc báo cáo phát sinh theo từng cặp định khoản. Chọn kỳ báo cáo trước khi nhập.'],
     ['Đối chiếu phát sinh','Khi nạp cả nhật ký năm nay và cân đối phát sinh, nhập đủ nhật ký để đối chiếu tổng phát sinh Nợ/Có từng tài khoản, kể cả bút toán kết chuyển.'],
     ['Dấu','Dùng 1 hoặc -1 theo quy ước trình bày. Ví dụ khoản chi trả nhà cung cấp vào mã 02 B03 mang dấu âm. Với khoản loại trừ đã kiểm tra, nhập skip ở cột mã tương ứng.'],
     ['Căn cứ dòng tiền','Với bút toán dòng tiền không qua TK 111/112/113, điền dấu và giải thích chứng từ chứng minh khoản tương đương tiền hoặc thanh toán trực tiếp.'],

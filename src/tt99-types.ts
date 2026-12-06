@@ -29,6 +29,7 @@ export interface TrialRow {
   closingDebit: string;
   closingCredit: string;
   b01?: string;
+  mappingEvidence?: string;
   basis?: 'debit' | 'credit' | 'minusDebit' | 'minusCredit';
   source: string;
 }
@@ -36,14 +37,19 @@ export interface TrialRow {
 /** Split postings with one debit and one credit leg; classified amounts have statement presentation signs. */
 export interface JournalRow {
   date: string;
+  voucher?: string;
+  description?: string;
   debitAccount: string;
   creditAccount: string;
   amount: string;
   b02?: string;
+  b02Evidence?: string;
   b02Sign?: 1 | -1;
   b03?: string;
   b03Sign?: 1 | -1;
   cashEvidence?: string;
+  /** Direct loan disbursement to a supplier also has a financing inflow. */
+  b03LoanReceipt?: true;
   period: PeriodKey;
   source: string;
 }

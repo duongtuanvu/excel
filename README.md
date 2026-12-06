@@ -2,13 +2,14 @@
 
 ## Lập BCTC năm theo Thông tư 99
 
-Mở **BCTC TT99 → Tải mẫu nhập sổ**. Chế độ này lập BCTC riêng năm bằng VND cho doanh nghiệp đáp ứng giả định hoạt động liên tục, với năm tài chính bắt đầu từ ngày 01/01/2026 trở đi. B03-DN sử dụng phương pháp trực tiếp. [Biểu mẫu gốc trong Phụ lục IV](https://congbao.chinhphu.vn/van-ban/thong-tu-so-99-2025-tt-btc-46529/59652.htm)
+Mở **BCTC TT99** để lập BCTC riêng năm bằng VND cho doanh nghiệp hoạt động liên tục, với năm tài chính bắt đầu từ ngày 01/01/2026 trở đi. B03-DN sử dụng phương pháp trực tiếp. [Biểu mẫu tại Phụ lục IV](https://congbao.chinhphu.vn/van-ban/thong-tu-so-99-2025-tt-btc-46529/59652.htm)
 
 1. Điền doanh nghiệp, địa chỉ và ngày đầu/cuối năm tài chính. Chọn loại hình cổ phần nếu áp dụng.
-2. Dùng các tiêu đề trong mẫu để nhập bảng cân đối số phát sinh, nhật ký, công nợ TK 131 theo khách hàng và kỳ hạn, hoặc chỉ tiêu bổ sung có căn cứ. Gán mã chỉ tiêu và dấu theo nghiệp vụ thực tế. B01 so sánh cuối năm với đầu năm. B02 và B03 so sánh năm nay với năm trước.
-3. Chọn ô của một chỉ tiêu để xem nguồn hoặc bổ sung số liệu. Kiểm tra từng mục trong **Đối chiếu trước khi xuất**. Giá trị chưa xác định hiển thị **Cần bổ sung**. Chỉ xác nhận số 0 sau khi đã kiểm tra sổ.
-4. Mở **B09-DN**, điền các chính sách và bảng chi tiết áp dụng cho doanh nghiệp, rồi rà soát từng mục. Có thể chèn khung nội dung hoặc dán bảng từ Excel để giữ các cột.
-5. **Xuất bản nháp Excel** kèm danh sách chênh lệch và căn cứ. **Xuất BCTC Excel** tạo bốn biểu sau khi đạt các phép đối chiếu và hoàn thiện thuyết minh. **Lưu hồ sơ** tải tệp JSON gồm số liệu và căn cứ về máy. Dùng **Mở hồ sơ** để làm tiếp. Dữ liệu của chế độ này chỉ xử lý tại thiết bị.
+2. Trên MISA, xuất bảng cân đối tài khoản và nhật ký bằng VND. Trong AMIS, có thể chọn **Tổng hợp → Báo cáo → Sổ sách kế toán → Báo cáo phát sinh theo từng cặp định khoản**. Trên KySheet, chọn **Nhập sổ**. Với nhật ký xuất hai dòng cho một bút toán, KySheet đối chiếu hai vế theo chứng từ. Nếu một chứng từ nhiều Nợ, nhiều Có thiếu thông tin đối ứng, hãy xuất lại báo cáo theo cặp. [Hướng dẫn MISA](https://helpact.misa.vn/kb/bo-sung-bao-cao-phat-sinh-theo-tung-cap-dinh-khoan/)
+3. Trong **Phân loại sổ kế toán**, kiểm tra các nhóm chờ duyệt. Ví dụ, khoản Nợ 331/Có 112 có thể là thanh toán tiền hàng hoặc tiền mua thiết bị. Xem các chứng từ trong nhóm rồi chọn chỉ tiêu, ghi căn cứ và duyệt. Có thể duyệt riêng một dòng hoặc sửa quyết định đã lưu. Các chỉ tiêu trên B01, B02 và B03 cập nhật theo quyết định.
+4. Bổ sung sổ chi tiết TK 131 theo khách hàng và kỳ hạn, cùng số liệu ngoài sổ nếu cần. **Tải mẫu nhập sổ** cung cấp các tiêu đề cho nguồn bổ sung và tệp Excel khác. Chọn ô báo cáo để xem dòng sổ gốc. Đối chiếu số dư đầu năm/cuối năm trên B01 và số so sánh năm trước trên B02/B03. Chỉ xác nhận số 0 sau khi đã kiểm tra sổ.
+5. Mở **B09-DN**, điền các chính sách và bảng chi tiết áp dụng cho doanh nghiệp, rồi rà soát từng mục. Có thể chèn khung nội dung hoặc dán bảng từ Excel để giữ các cột.
+6. **Xuất bản nháp Excel** kèm danh sách chênh lệch và căn cứ. **Xuất BCTC Excel** tạo bốn biểu sau khi đạt các phép đối chiếu và hoàn thiện thuyết minh. **Lưu hồ sơ** tải tệp JSON gồm số liệu, quyết định phân loại và căn cứ về máy. Dùng **Mở hồ sơ** để làm tiếp. Dữ liệu của chế độ này chỉ xử lý tại thiết bị.
 
 ## Chạy báo cáo kỳ mới
 

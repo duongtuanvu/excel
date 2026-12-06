@@ -1,5 +1,7 @@
 import { buildStatements } from './tt99-engine.ts';
-import type { InputLine, JournalRow, Receivable, StatementsInput, TrialRow } from './tt99-types.ts';
+import { mapAccountingSources } from './tt99-mapping.ts';
+import type { MappingDecision } from './tt99-mapping.ts';
+import type { FormId, InputLine, JournalRow, Receivable, StatementsInput, TrialRow } from './tt99-types.ts';
 import { buildNotes, noteIds } from './tt99-notes.ts';
 
 export interface TT99Project extends StatementsInput {
@@ -12,6 +14,7 @@ export interface TT99Project extends StatementsInput {
   jointStock: boolean;
   trial: TrialRow[];
   journal: JournalRow[];
+  mappingDecisions?: Record<string, MappingDecision>;
   notes: Record<string, string>;
   notesCompletion: Record<string, boolean>;
 }
@@ -25,7 +28,19 @@ export function emptyTT99Project(): TT99Project {
   };
 }
 
-export function evaluateTT99Project(project: TT99Project, report = buildStatements(project),
+export function buildMappedStatements(project: TT99Project, mapping = mapAccountingSources(project, project.mappingDecisions)) {
+  const pending: Record<FormId, Set<string>> = { B01: new Set(), B02: new Set(), B03: new Set() };
+  const issues = [...mapping.issues];
+  for (const group of mapping.groups) {
+    if (group.resolved) continue;
+    for (const source of group.sources) pending[group.form].add(source);
+    issues.push(group.form + ' · ' + group.label + ' — ' + group.reason);
+  }
+  const report = buildStatements({ ...project, trial: mapping.trial, journal: mapping.journal }, pending);
+  return { forms: report.forms, issues: [...issues, ...report.issues] };
+}
+
+export function evaluateTT99Project(project: TT99Project, report = buildMappedStatements(project),
   notes = buildNotes(report.forms, project.notes, project.notesCompletion,project.receivables)) {
   const issues = [...report.issues];
   if (!project.name.trim()) issues.push('Thiếu tên doanh nghiệp.');
@@ -83,6 +98,22 @@ function sign(value: unknown, where: string) {
   return fail(where);
 }
 
+function readDecisions(raw: unknown): Record<string, MappingDecision> {
+  const decisions: Record<string, MappingDecision> = Object.create(null);
+  const entries = Object.entries(record(raw, 'phân loại'));
+  if (entries.length > 300_000) return fail('số lượng quyết định phân loại');
+  for (const [key, value] of entries) {
+    readText(key, 'khóa phân loại', 100_000);
+    if (!key || ['__proto__', 'constructor', 'prototype'].includes(key)) return fail('khóa phân loại');
+    const decision = record(value, 'quyết định phân loại');
+    const basis = decision.basis === undefined ? undefined
+      : enumValue(decision.basis, ['debit','credit','minusDebit','minusCredit'] as const, 'cách lấy số dư');
+    const evidence = decision.evidence === undefined ? undefined : readText(decision.evidence, 'căn cứ duyệt', 32_767);
+    decisions[key] = { code: code(decision.code, 'mã đã duyệt'), sign: sign(decision.sign, 'dấu đã duyệt'), basis, evidence };
+  }
+  return decisions;
+}
+
 function readRows<T>(data: Record<string, unknown>, key: string, parse: (row: Record<string, unknown>, where: string) => T): T[] {
   const rows = data[key];
   if (!Array.isArray(rows) || rows.length > 100_000) return fail(key);
@@ -99,9 +130,11 @@ export function parseTT99Project(text: string): TT99Project {
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return fail('JSON'); }
   const envelope = record(raw, 'định dạng');
-  if (envelope.format !== fileFormat || envelope.version !== 1) return fail('phiên bản');
+  if (envelope.format !== fileFormat || (envelope.version !== 1 && envelope.version !== 2)) return fail('phiên bản');
   const data = record(envelope.project, 'nội dung');
   const project = emptyTT99Project();
+  if ((envelope.version === 2) !== (data.mappingDecisions !== undefined)) return fail('phiên bản phân loại');
+  if (envelope.version === 2) project.mappingDecisions = readDecisions(data.mappingDecisions);
   for (const key of ['name','address','preparer','chief','representative','start','end','approvalDate'] as const) {
     project[key] = readText(data[key], key, 500);
   }
@@ -119,12 +152,17 @@ export function parseTT99Project(text: string): TT99Project {
     account: code(r.account,p), openingDebit: money(r,'openingDebit',p), openingCredit: money(r,'openingCredit',p),
     debit: money(r,'debit',p), credit: money(r,'credit',p), closingDebit: money(r,'closingDebit',p), closingCredit: money(r,'closingCredit',p),
     b01: optionalCode(r.b01,p), basis: r.basis === undefined ? undefined : enumValue(r.basis,['debit','credit','minusDebit','minusCredit'] as const,p),
+    mappingEvidence: r.mappingEvidence === undefined ? undefined : readText(r.mappingEvidence,p,32_767),
     source: source(r,p),
   }));
   project.journal = readRows<JournalRow>(data,'journal',(r,p) => ({
     period: period(r,p), date: readText(r.date,p,10), debitAccount: code(r.debitAccount,p), creditAccount: code(r.creditAccount,p),
     amount: money(r,'amount',p), b02: optionalCode(r.b02,p), b03: optionalCode(r.b03,p),
     b02Sign: sign(r.b02Sign,p), b03Sign: sign(r.b03Sign,p), source: source(r,p),
+    b02Evidence: r.b02Evidence === undefined ? undefined : readText(r.b02Evidence,p,32_767),
+    description: r.description === undefined ? undefined : readText(r.description,p,32_767),
+    voucher: r.voucher === undefined ? undefined : readText(r.voucher,p,32_767),
+    b03LoanReceipt: r.b03LoanReceipt === undefined || r.b03LoanReceipt === true ? r.b03LoanReceipt : fail(p),
     cashEvidence: r.cashEvidence === undefined ? undefined : readText(r.cashEvidence,p,32_767),
   }));
   const notes = record(data.notes, 'thuyết minh');
@@ -141,7 +179,7 @@ export function parseTT99Project(text: string): TT99Project {
 }
 
 export function serializeTT99Project(project: TT99Project) {
-  const serialized = JSON.stringify({ format: fileFormat, version: 1, project });
+  const serialized = JSON.stringify({ format: fileFormat, version: project.mappingDecisions === undefined ? 1 : 2, project });
   // Anything offered for download must be readable again by this same version.
   parseTT99Project(serialized);
   return serialized;

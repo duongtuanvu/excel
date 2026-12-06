@@ -7,6 +7,9 @@ import { readSheetRows, readSourceWorkbook } from './workbook-input.ts';
 import { TT99_SHEETS } from './tt99-import-schema.ts';
 import type { TT99Sources } from './tt99-import-schema.ts';
 import type { PeriodKey, TrialRow } from './tt99-types.ts';
+import { findMisaLayout, label } from './misa-layout.ts';
+import type { MisaPeriod, MisaRole } from './misa-layout.ts';
+import { readMisaSheet } from './misa-import.ts';
 
 type Role = keyof TT99Sources;
 type RowReader = (header: string, optional?: boolean) => string;
@@ -89,10 +92,11 @@ function addRow(out: TT99Sources, role: Role, read: RowReader, ref: string) {
 }
 
 /** The caller replaces only the roles present in a successfully parsed file. */
-export function readTT99File(name: string, bytes: ArrayBuffer): TT99Sources {
+export function readTT99Upload(name: string, bytes: ArrayBuffer, options?: MisaPeriod): { sources: TT99Sources; nativeRoles: MisaRole[] } {
   const book = readSourceWorkbook(name, bytes);
   if (book.SheetNames.length > 32) throw new Error('Workbook vượt giới hạn 32 sheet.');
   const out: TT99Sources = {};
+  const nativeRoles: MisaRole[] = [];
   let totalCells = 0;
   for (const sheet of book.SheetNames) {
     if (normalize(sheet) === 'hướng dẫn') continue;
@@ -107,16 +111,40 @@ export function readTT99File(name: string, bytes: ArrayBuffer): TT99Sources {
     totalCells += (range.e.r - range.s.r + 1) * (range.e.c - range.s.c + 1);
     if (totalCells > LIMITS.cells) throw new Error('Workbook TT99 vượt giới hạn 1 triệu ô.');
     const rows = readSheetRows(ws, sheet, range, true);
-    const headers = (rows.shift() ?? []).map(value => normalize(String(value ?? '')));
+    const headers = (rows[0] ?? []).map(value => normalize(String(value ?? '')));
     const role = roles.find(key => TT99_SHEETS[key].headers.slice(0, requiredHeaders[key]).every(h => headers.includes(normalize(h))));
-    if (!role) throw new Error(sheet + ': Tiêu đề không khớp mẫu TT99. Hãy dùng các tên cột trong tệp mẫu.');
+    const hasMappingColumns = headers.some(h => ['ma b01', 'ma b02', 'ma b03', 'cach lay so du', 'dau b02', 'dau b03', 'can cu dong tien'].includes(label(h)));
+    if (!role || (role === 'trial' && !hasMappingColumns)) {
+      const native = findMisaLayout(rows);
+      if (native) {
+        const nativeHeaders = rows.slice(native.header, native.endHeader + 1).flat().map(label);
+        if (nativeHeaders.some(h => /^ma b0[123]$|^dau b0[23]$|^cach lay so du$|^can cu dong tien$/.test(h))) {
+          throw new Error(sheet + ': Sổ có cột phân loại BCTC. Dùng tiêu đề theo mẫu TT99 để giữ các mã đã gán.');
+        }
+        if (out[native.role]) throw new Error(sheet + ': Có nhiều sheet cùng loại ' + TT99_SHEETS[native.role].name + '. Hãy gộp các dòng cùng loại.');
+        // In printed ledgers MISA may merge identifying fields vertically.
+        // Copy only explicit merged identifiers, never accounts or money.
+        const ids = new Set([native.columns.date, native.columns.voucher, native.columns.branch, native.columns.voucherType]);
+        for (const merge of ws['!merges'] ?? []) {
+          const column = merge.s.c - range.s.c, first = merge.s.r - range.s.r;
+          if (merge.s.c !== merge.e.c || !ids.has(column) || first <= native.endHeader || !rows[first]) continue;
+          const last = Math.min(merge.e.r - range.s.r, rows.length - 1);
+          for (let r = first + 1; r <= last; r++) rows[r][column] ??= rows[first][column];
+        }
+        const at = (r: number) => name + ' · ' + sheet + '!' + (range.s.r + r + 1);
+        Object.assign(out, readMisaSheet(rows, native, at, options));
+        nativeRoles.push(native.role);
+        continue;
+      }
+    }
+    if (!role) throw new Error(sheet + ': Chưa nhận diện được tiêu đề. Dùng bảng cân đối tài khoản, nhật ký có ngày hạch toán và cặp Nợ/Có, hoặc tệp mẫu TT99.');
     if (out[role]) throw new Error(sheet + ': Có nhiều sheet cùng loại ' + TT99_SHEETS[role].name + '. Hãy gộp các dòng cùng loại.');
     const valid = new Set(TT99_SHEETS[role].headers.map(normalize));
     const invalid = headers.find(h => !valid.has(h));
     if (invalid !== undefined || new Set(headers).size !== headers.length) throw new Error(sheet + ': Có tiêu đề trống, lạ hoặc trùng: ' + (invalid || 'hãy kiểm tra dòng tiêu đề') + '.');
     out[role] = [];
     const indices = new Map(headers.map((h, index) => [h, index]));
-    for (const [index, row] of rows.entries()) {
+    for (const [index, row] of rows.slice(1).entries()) {
       if (!row.some(v => v != null && String(v).trim() !== '')) continue;
       const r = range.s.r + index + 1;
       const ref = name + ' · ' + sheet + '!' + (r + 1);
@@ -132,10 +160,18 @@ export function readTT99File(name: string, bytes: ArrayBuffer): TT99Sources {
     }
   }
   if (!Object.keys(out).length) throw new Error('Thiếu bảng nguồn TT99. Hãy nhập ít nhất một sheet theo mẫu.');
-  return out;
+  return { sources: out, nativeRoles };
 }
 
-export async function parseTT99File(file: File): Promise<TT99Sources> {
+export function readTT99File(name: string, bytes: ArrayBuffer, options?: MisaPeriod): TT99Sources {
+  return readTT99Upload(name, bytes, options).sources;
+}
+
+export async function parseTT99Upload(file: File, options?: MisaPeriod) {
   if (file.size > LIMITS.fileBytes) throw new Error('File TT99 vượt giới hạn 25 MiB.');
-  return readTT99File(file.name, await file.arrayBuffer());
+  return readTT99Upload(file.name, await file.arrayBuffer(), options);
+}
+
+export async function parseTT99File(file: File, options?: MisaPeriod): Promise<TT99Sources> {
+  return (await parseTT99Upload(file, options)).sources;
 }
