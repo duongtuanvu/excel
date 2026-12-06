@@ -49,6 +49,7 @@ const hasValue = (f: Filter) => f.operator !== 'empty' && f.operator !== 'notEmp
 
 type FocusSection = 'all' | 'report' | 'pivot' | 'prep';
 const TT99Panel = lazy(() => import('./TT99Panel'));
+const AccountingPanel = lazy(() => import('./AccountingPanel'));
 
 function download(bytes: BlobPart, name: string, mime: string) {
   const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
@@ -113,6 +114,8 @@ export default function App({ session, saveSettings, refreshSettings, logout, sa
   const [dashboardOpen,setDashboardOpen]=useState(false);
   const [tt99Mode, setTt99Mode] = useState<'unopened' | 'open' | 'hidden'>('unopened');
   const tt99Open = tt99Mode === 'open';
+  const [accountingMode, setAccountingMode] = useState<'compile' | 'validate' | null>(null);
+  const financeOpen = tt99Open || accountingMode !== null;
   const [focusSection,setFocusSection]=useState<FocusSection>('all');
   const [accountBusy, setAccountBusy] = useState(false);
   const [profiling, setProfiling] = useState(false);
@@ -438,14 +441,19 @@ export default function App({ session, saveSettings, refreshSettings, logout, sa
         <div><strong>KySheet<span className="version"> v0.8.0</span></strong><small>EXCEL REPORT STUDIO</small></div>
       </div>
       <nav className="mode-switcher" aria-label="Chế độ làm việc">
-        <button type="button" className={'mode-pill' + (!dashboardOpen && !tt99Open ? ' active' : '')} disabled={locked || dashboardOpen} aria-pressed={!dashboardOpen && !tt99Open} onClick={() => tt99Open && setTt99Mode('hidden')}><UiIcon name="chart" size={14}/><span>Báo cáo</span></button>
-        <button type="button" className={'mode-pill' + (dashboardOpen ? ' active' : '')} disabled={locked || dashboardOpen} aria-pressed={dashboardOpen} onClick={() => { if (tt99Open) setTt99Mode('hidden'); setDashboardOpen(true); }}><UiIcon name="dashboard" size={14}/><span>Dashboard Designer</span></button>
-        <button type="button" className={'mode-pill' + (tt99Open ? ' active' : '')} disabled={dashboardOpen} aria-pressed={tt99Open} onClick={() => setTt99Mode('open')}><UiIcon name="table" size={14}/><span>BCTC TT99</span></button>
+        <button type="button" className={'mode-pill' + (!dashboardOpen && !financeOpen ? ' active' : '')} disabled={locked || dashboardOpen} aria-pressed={!dashboardOpen && !financeOpen} onClick={() => { if (tt99Open) setTt99Mode('hidden'); setAccountingMode(null); }}><UiIcon name="chart" size={14}/><span>Báo cáo</span></button>
+        <button type="button" className={'mode-pill' + (dashboardOpen ? ' active' : '')} disabled={locked || dashboardOpen} aria-pressed={dashboardOpen} onClick={() => { if (tt99Open) setTt99Mode('hidden'); setAccountingMode(null); setDashboardOpen(true); }}><UiIcon name="dashboard" size={14}/><span>Dashboard Designer</span></button>
+        <button type="button" className={'mode-pill' + (tt99Open ? ' active' : '')} disabled={dashboardOpen} aria-pressed={tt99Open} onClick={() => { setAccountingMode(null); setTt99Mode('open'); }}><UiIcon name="table" size={14}/><span>BCTC TT99</span></button>
+        {(['compile','validate'] as const).map(mode => <button type="button" key={mode}
+          className={'mode-pill' + (accountingMode === mode ? ' active' : '')} disabled={dashboardOpen} aria-pressed={accountingMode === mode}
+          onClick={() => { if (tt99Open) setTt99Mode('hidden'); setAccountingMode(mode); }}>
+          <UiIcon name={mode === 'compile' ? 'table' : 'check'} size={14}/><span>{mode === 'compile' ? 'Lập BCTC TT58' : 'Kiểm tra BCTC'}</span>
+        </button>)}
       </nav>
       <div className="header-right">
         <span className="privacy" title="Dữ liệu Excel chỉ xử lý trong trình duyệt"><UiIcon name="shield" size={14}/> Local-first</span>
-        {!dashboardOpen && !tt99Open && <button className="button icon-button" onClick={() => setConfigOpen(v => !v)} title="Hiện / ẩn thanh cấu hình" aria-label="Hiện hoặc ẩn cấu hình" aria-expanded={configOpen}><UiIcon name="sliders" size={16}/></button>}
-        {!tt99Open && <button className="button primary" disabled={locked} onClick={() => fileInput.current?.click()}><UiIcon name="upload" size={15}/> <span>Import Excel</span></button>}
+        {!dashboardOpen && !financeOpen && <button className="button icon-button" onClick={() => setConfigOpen(v => !v)} title="Hiện / ẩn thanh cấu hình" aria-label="Hiện hoặc ẩn cấu hình" aria-expanded={configOpen}><UiIcon name="sliders" size={16}/></button>}
+        {!financeOpen && <button className="button primary" disabled={locked} onClick={() => fileInput.current?.click()}><UiIcon name="upload" size={15}/> <span>Import Excel</span></button>}
         <button type="button" ref={userButton} className="user-trigger" aria-label="Mở không gian cá nhân" aria-haspopup="dialog" onClick={() => setUserOpen(true)}>
           <span className="user-avatar">{initials(user.data.profile.displayName)}</span><span className="user-trigger-copy"><strong>{user.data.profile.displayName}</strong><small>{user.data.profile.workspace}</small></span><span className="user-trigger-chevron" aria-hidden="true"><UiIcon name="chevronDown" size={14}/></span>
         </button>
@@ -472,7 +480,8 @@ export default function App({ session, saveSettings, refreshSettings, logout, sa
     <input ref={replaceInput} hidden type="file" accept=".xlsx,.xls,.csv,.tsv" aria-label="Chọn file thay thế" onChange={e=>{importFile(e.target.files?.[0],true);e.target.value='';}}/>
     <input ref={templateInput} hidden type="file" accept=".json,application/json" aria-label="Chọn mẫu JSON" onChange={e => { void openTemplate(e.target.files?.[0]); e.target.value = ''; }}/>
     {tt99Mode !== 'unopened' && <div hidden={!tt99Open}><Suspense fallback={<p role="status" className="empty">Đang mở hồ sơ BCTC…</p>}><TT99Panel/></Suspense></div>}
-    <div hidden={tt99Open}>
+    {accountingMode && <Suspense fallback={<p role="status" className="empty">Đang mở BCTC…</p>}><AccountingPanel key={accountingMode} mode={accountingMode}/></Suspense>}
+    <div hidden={financeOpen}>
     {dashboardOpen?<DashboardDesigner active={source} sources={sources} config={config} workspace={session.settings.workspace} saved={session.settings.dashboards??[]} disabled={locked} onQuery={queryDashboard} onSave={saveDashboards} onRun={(d,...args)=>executePeriod(...args,d)} onClose={()=>setDashboardOpen(false)}/>:<div className={'layout ' + (!configOpen ? 'wide' : '')}>
       {configOpen && <aside className="sidebar" aria-label="Cấu hình báo cáo">
         <div className="sidebar-title"><span>WORKSPACE</span><span className="engine-pill"><span className={'dot ' + (!source ? 'inactive' : '')}/>{source ? 'Sẵn sàng' : 'Khởi tạo'}</span></div>

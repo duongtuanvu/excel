@@ -9,3 +9,14 @@
 - File: 6 tài liệu trong docs/accounting/, lockfile và cấu hình CI dùng npm ci.
 - HTKK: chưa có cặp XML mẫu chuẩn và kết quả round-trip, export XML chính thức bị khóa. Không dùng dữ liệu/tài khoản thật.
 - Tiếp theo: làm phần độc lập đã có căn cứ (registry, BigInt/snapshot/validator, TT58 Điều 10); tiếp tục xác minh TT99/TT133 thay vì giả lập công thức. SHA chuẩn nhìn tại lịch sử nhánh; chưa phát hành.
+
+## Phase 1–5: lát cắt TT58 chạy được, chưa nghiệm thu các phase
+- Core dùng BigInt từ fixed-point có sẵn. Phân biệt số 0/không phát sinh/thiếu/không áp dụng và giữ nguồn; mọi phép cộng trừ kết quả kiểm tra chính xác tới chữ số lưu trữ, không dùng tolerance.
+- Registry dùng ngày bắt đầu kỳ và bốn nhánh sổ Điều 5–8, phân biệt nghĩa vụ theo Điều 10; chặn ngoại lệ chưa rà soát. Delivery chỉ mở bản nháp, không gọi kết quả là chuẩn nộp.
+- TypeScript định nghĩa đầy đủ 19 mã trên hai mẫu TT58 theo Điều 10. B01 đối chiếu 200=500; B01 và B02 tính tổng công thức. Mẫu TSV chứa chỉ tiêu đã tổng hợp, không giả nhận import sổ kế toán hoặc MISA/FAST. Báo trùng mã/kỳ và tham chiếu dòng; số liệu thiếu không được bù bằng 0.
+- Kiểm tra độc lập cho số chép từ báo cáo TT58, hiện chênh lệch ngay cả 0,000001, không chỉnh số người dùng nhập. Đối chiếu sổ ở trạng thái NOT_VERIFIABLE.
+- Snapshot SHA-256 ghim dữ liệu, căn cứ, kỳ và phiên bản; thay file/kỳ/cấu hình mất bản kiểm tra đang mở. Excel nháp và bản in/lưu PDF đều đọc cùng snapshot, không tính lại. Không có endpoint ghi dữ liệu tài chính.
+- File: src/accounting/, src/AccountingPanel.tsx, src/App.tsx, src/styles.css, tests/accounting-tt58.test.ts, tests/e2e/accounting-tt58.spec.ts.
+- Test: npm test PASS 107 ca ở lát cắt TT58, gồm golden tự tính, kiểm tra số lớn hơn 2^53, trường hợp lỗ, lỗi lệch nhỏ, TSV, snapshot và Excel round-trip. Typecheck/Vite build PASS; Chromium bị sandbox từ chối tạo socket trong lần đầu chạy, tiếp tục kiểm tra bằng trình chạy phù hợp. PDF text/visual, WebKit, HTKK và nghiệm thu toàn hệ thống chưa xác minh.
+- TT133: máy cloud đã thử bản PDF theo tài liệu VBPL/Công báo; một số URL tài liệu trả 503 hoặc timeout. Không bật template TT133 bằng công thức TT99. TT99: đã tải đủ 10 phần Công báo, đối chiếu mẫu B02 ở Công báo 1577+1578 tr.45–46 (khớp các phép tổng đang liệt kê trong source); chưa rà toàn bộ các quy tắc đầu vào. B03 gián tiếp và B09 đầy đủ còn mở.
+- GitHub: Phase 0 ở 7742765a5c80a17e7eb4cf3eb9a33e561dd518a7. SHA của lát cắt này xem lịch sử nhánh. CI mới chưa chốt. Không cập nhật production.

@@ -1,0 +1,54 @@
+import type { ReportData } from './core.ts';
+import { buildTT58, validateTT58 } from './report.ts';
+import { REGIMES, tt58Obligation } from './regimes.ts';
+import type { TT58Context } from './regimes.ts';
+
+export type TT58ReportMetadata = {
+  company: string;
+  address: string;
+  start: string;
+  end: string;
+  unit: 'VND';
+};
+export type TT58SnapshotInput = {
+  metadata: TT58ReportMetadata;
+  context?: TT58Context;
+  mode: 'compile' | 'validate';
+  data: ReportData;
+};
+
+function canonical(value: unknown): string {
+  if (typeof value === 'bigint') return JSON.stringify(value.toString());
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  return '{' + Object.entries(value).filter(([, v]) => v !== undefined)
+    .sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0)
+    .map(([k,v]) => JSON.stringify(k) + ':' + canonical(v)).join(',') + '}';
+}
+
+function freeze<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    for (const v of Object.values(value)) freeze(v);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+async function sha256(input: unknown) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical(input)))),
+    v => v.toString(16).padStart(2,'0')).join('');
+}
+
+export async function checkTT58Snapshot(input: TT58SnapshotInput) {
+  const payload = { ...structuredClone(input), regime: 'TT58' as const, ruleset: REGIMES.TT58.ruleset };
+  const calculation = payload.mode === 'compile' ? buildTT58(payload.data) : validateTT58(payload.data);
+  const obligation = payload.context ? tt58Obligation(payload.context) : null;
+  return freeze({ payload, calculation, obligation, checkedAt: new Date().toISOString(),
+    fingerprint: await sha256(payload), release: 'DRAFT_ONLY' as const, ledgerReconciliation: 'NOT_VERIFIABLE' as const });
+}
+
+export type TT58Snapshot = Awaited<ReturnType<typeof checkTT58Snapshot>>;
+
+export async function snapshotMatches(snapshot: TT58Snapshot, input: TT58SnapshotInput) {
+  return snapshot.fingerprint === await sha256({ ...input, regime: 'TT58', ruleset: REGIMES.TT58.ruleset });
+}

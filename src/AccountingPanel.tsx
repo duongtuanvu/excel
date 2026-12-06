@@ -1,0 +1,158 @@
+import { useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
+import { hasValue, moneyText } from './accounting/core';
+import { TT58_FORMS } from './accounting/tt58';
+import { tt58Obligation } from './accounting/regimes';
+import type { TT58Context } from './accounting/regimes';
+import { checkTT58Snapshot } from './accounting/snapshot';
+import type { TT58Snapshot, TT58ReportMetadata } from './accounting/snapshot';
+import { readTT58Tsv, tt58Template, TT58_TSV_BYTES } from './accounting/tt58-tsv';
+import { exportTT58Draft } from './accounting/tt58-excel';
+import TT58DraftPrint from './accounting/TT58DraftPrint';
+import './tt99.css';
+import './accounting/panel.css';
+
+function download(blob: Blob, name: string) {
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(href),30_000);
+}
+const panelText = {
+  compile: { title: 'Lập BCTC TT58', input: 'Tệp chỉ tiêu nguồn TSV', template: 'Mẫu nhập chỉ tiêu', action: 'Lập và kiểm tra bản nháp' },
+  validate: { title: 'Kiểm tra BCTC', input: 'Tệp báo cáo TT58 TSV', template: 'Mẫu chép số từ BCTC', action: 'Kiểm tra số học' },
+};
+type Mode = keyof typeof panelText;
+const obligationText = {
+  OUT_OF_SCOPE: 'Nằm ngoài phạm vi TT58 của KySheet.',
+  REVIEW_REQUIRED: 'Chưa đủ căn cứ xác định nghĩa vụ lập BCTC hoặc có quy định khác cần kiểm tra.',
+  INTERNAL_ONLY: 'Lập BCTC lưu nội bộ theo lựa chọn quản lý; không mặc định phải nộp.',
+  NOT_REQUIRED: 'Không bắt buộc lập BCTC để nộp theo trường hợp đã chọn.',
+  REQUIRED: 'Thuộc trường hợp lập BCTC năm theo khai báo; bản thử nghiệm này không dùng để nộp.',
+};
+
+export default function AccountingPanel({mode}: {mode: Mode}) {
+  const t = panelText[mode];
+  const [meta, setMeta] = useState<TT58ReportMetadata>({company:'',address:'',start:'',end:'',unit:'VND'});
+  const [qualification, setQualification] = useState<TT58Context['microEnterprise']>(null);
+  const [vat, setVat] = useState<TT58Context['vat']>(null);
+  const [corporateTax, setCorporateTax] = useState<TT58Context['corporateTax']>(null);
+  const [law, setLaw] = useState<TT58Context['otherLegalRequirement']>('unknown');
+  const [election, setElection] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [snapshot, setSnapshot] = useState<TT58Snapshot | null>(null);
+  const [selectedForm, setSelectedForm] = useState(TT58_FORMS[0].id);
+  const [checksOnly, setChecksOnly] = useState(true);
+  const now = useRef(0);
+  const context: TT58Context = {start:meta.start,microEnterprise:qualification,vat,corporateTax,managementElection:election,otherLegalRequirement:law};
+  const eligibility = meta.start ? tt58Obligation(context) : null;
+  function reset() { now.current++; setSnapshot(null); setError(''); }
+  function changeMeta(event: ChangeEvent<HTMLInputElement>, field: 'company'|'address'|'start'|'end') {
+    reset(); setMeta(p => ({...p,[field]:event.target.value}));
+  }
+  function changeFile(event: ChangeEvent<HTMLInputElement>) {
+    reset(); const incoming = event.target.files?.[0] ?? null;
+    if (incoming && (!/\.tsv$/i.test(incoming.name) || incoming.size > TT58_TSV_BYTES)) {
+      setFile(null); event.target.value = ''; setError('Chỉ nhận tệp .tsv tối đa 128 KiB theo mẫu KySheet.');
+    } else setFile(incoming);
+  }
+  async function run() {
+    if (!file || busy) return;
+    const sequence = ++now.current;
+    setSnapshot(null); setError(''); setBusy(true);
+    try {
+      if (mode === 'compile') {
+        if (!meta.company.trim() || !meta.address.trim() || !meta.start || !meta.end || meta.start > meta.end)
+          throw new Error('Nhập đủ tên, địa chỉ và kỳ báo cáo hợp lệ.');
+        if (!eligibility || !['INTERNAL_ONLY','REQUIRED'].includes(eligibility.status))
+          throw new Error('Chưa xác định trường hợp lập BCTC TT58 phù hợp.');
+        const end = new Date(meta.end + 'T00:00:00Z');
+        if (!Number.isFinite(end.getTime()) || end.toISOString().slice(0,10) !== meta.end) throw new Error('Ngày kết thúc không hợp lệ.');
+        // KySheet beta handles completed 12-month annual periods only, not short/long exceptional periods.
+        const nextStart = new Date(meta.start + 'T00:00:00Z');
+        nextStart.setUTCFullYear(nextStart.getUTCFullYear() + 1);
+        nextStart.setUTCDate(nextStart.getUTCDate() - 1);
+        if (nextStart.toISOString().slice(0,10) !== meta.end) throw new Error('Bản thử nghiệm chỉ hỗ trợ kỳ kế toán năm đủ 12 tháng.');
+      }
+      const bytes = await file.arrayBuffer();
+      const data = readTT58Tsv(file.name,new TextDecoder('utf-8',{fatal:true}).decode(bytes),mode);
+      const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' ? context : undefined,mode,data});
+      if (sequence === now.current) setSnapshot(completed);
+    } catch (e) { if (sequence === now.current) setError(e instanceof Error ? e.message : 'Không đọc được tệp.'); }
+    finally { setBusy(false); }
+  }
+  function excel() {
+    if (!snapshot || busy) return;
+    try { download(new Blob([exportTT58Draft(snapshot)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'KySheet-TT58-BAN-NHAP.xlsx'); }
+    catch { setError('Không tạo được tệp Excel bản nháp.'); }
+  }
+
+  return <main className="tt99 finance-beta" aria-label={t.title}>
+    <header className="tt-head"><div><p className="tt-kicker">Thử nghiệm · 58/2026/TT-BTC</p><h1>{t.title}</h1>
+      <p>{mode === 'compile' ? 'Lập B01-DNSN và B02-DNSN từ chỉ tiêu đã tổng hợp có căn cứ, chưa nhập sổ tự động.'
+        : 'Kiểm tra độc lập mã chỉ tiêu và số học B01-DNSN/B02-DNSN. Chép số từ báo cáo đã lập vào mẫu TSV; chưa đọc trực tiếp tệp MISA, FAST, Excel hoặc XML.'}</p>
+      <p>Không gửi dữ liệu ra ngoài. Chưa đối chiếu sổ. Không xuất XML HTKK hoặc báo cáo chính thức.</p>
+    </div></header>
+    {error && <p role="alert" className="tt-message tt-danger">{error}</p>}
+    <fieldset disabled={busy} className="finance-inputs">
+      {mode === 'compile' && <>
+        <label className="field">Tên doanh nghiệp<input maxLength={180} value={meta.company} onChange={e=>changeMeta(e,'company')}/></label>
+        <label className="field">Địa chỉ doanh nghiệp<input maxLength={350} value={meta.address} onChange={e=>changeMeta(e,'address')}/></label>
+        <label className="field">Bắt đầu kỳ<input type="date" min="2026-07-01" value={meta.start} onChange={e=>changeMeta(e,'start')}/></label>
+        <label className="field">Kết thúc kỳ<input type="date" min={meta.start || '2026-07-01'} value={meta.end} onChange={e=>changeMeta(e,'end')}/></label>
+        <label className="field">Doanh nghiệp siêu nhỏ<select value={qualification === null ? '' : String(qualification)} onChange={e=>{reset();setQualification(e.target.value === '' ? null : e.target.value === 'true');}}>
+          <option value="">Chưa xác định</option><option value="true">Đã xác định</option><option value="false">Không phải</option>
+        </select></label>
+        <label className="field">Thuế GTGT<select value={vat ?? ''} onChange={e=>{reset();setVat((e.target.value || null) as TT58Context['vat']);}}>
+          <option value="">Chọn phương pháp</option><option value="turnover">Tỷ lệ trên doanh thu</option><option value="deduction">Khấu trừ</option>
+        </select></label>
+        <label className="field">Thuế TNDN<select value={corporateTax ?? ''} onChange={e=>{reset();setCorporateTax((e.target.value || null) as TT58Context['corporateTax']);}}>
+          <option value="">Chọn phương pháp</option><option value="turnover">Tỷ lệ trên doanh thu</option><option value="taxable-income">Trên thu nhập tính thuế</option>
+        </select></label>
+        <label className="field">Quy định khác về lập/nộp BCTC<select value={law} onChange={e=>{reset();setLaw(e.target.value as TT58Context['otherLegalRequirement']);}}>
+          <option value="unknown">Chưa rà soát</option><option value="none">Đã rà soát, không có</option><option value="present">Có quy định khác</option>
+        </select></label>
+        {corporateTax === 'turnover' && <label className="tt-check"><input type="checkbox" checked={election} onChange={e=>{reset();setElection(e.target.checked);}}/> Chọn sổ Điều 6/8 để lập báo cáo quản trị nội bộ</label>}
+        {eligibility && <p className="finance-wide">{obligationText[eligibility.status]} {eligibility.books.length > 0 && 'Sổ: ' + eligibility.books.join(', ') + '.'}</p>}
+      </>}
+      <label className="field finance-wide">{t.input}<input accept=".tsv,text/tab-separated-values" type="file" onChange={changeFile}/></label>
+      <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
+      <div className="tt-actions finance-wide">
+        <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF'+tt58Template(mode)],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-TT58-'+mode+'.tsv')}>{t.template}</button>
+        <button className="button primary" type="button" disabled={!file} onClick={()=>void run()}>{t.action}</button>
+        {snapshot && mode === 'compile' && <>
+          <button className="button" type="button" onClick={excel}>Xuất Excel bản nháp</button>
+          <button className="button" type="button" onClick={()=>window.print()}>In / lưu PDF bản nháp</button>
+        </>}
+      </div>
+    </fieldset>
+    {snapshot && mode === 'compile' && <TT58DraftPrint snapshot={snapshot}/>}
+    {busy && <p role="status">Đang kiểm tra tệp…</p>}
+    {snapshot && <>
+      <section aria-label="Kết quả kiểm tra" className="finance-results">
+        <h2>Kết quả kiểm tra</h2>
+        <p role="status">{snapshot.calculation.issues.filter(i=>i.status==='PASS').length} đạt · {snapshot.calculation.issues.filter(i=>i.status==='ERROR').length} lỗi · {snapshot.calculation.issues.filter(i=>i.status==='NOT_VERIFIABLE'||i.status==='REVIEW_REQUIRED').length} mục chưa xác minh. Đối chiếu sổ: chưa thực hiện.</p>
+        <label className="tt-check"><input type="checkbox" checked={checksOnly} onChange={e=>setChecksOnly(e.target.checked)}/> Ẩn phép kiểm tra đạt</label>
+        <ul>{snapshot.calculation.issues.filter(i=>!checksOnly || i.status!=='PASS').map((i,index)=><li key={index}>
+          <a href={'#finance-indicator-'+i.form+'-'+i.code} onClick={()=>{if (i.form !== selectedForm) setSelectedForm(i.form);}}>{i.form} · {i.code || 'Bộ mẫu'}</a> · {i.period === 'current' ? 'Hiện tại' : 'So sánh'} · {i.status}: {i.message}
+          {i.formula && ' ('+i.formula+')'} {i.difference != null && 'Lệch '+i.difference+' VND.'} <a href={i.reference.url} target="_blank" rel="noreferrer">{i.reference.section}</a>
+        </li>)}</ul>
+      </section>
+      <nav className="tt-actions" aria-label="Biểu mẫu">{TT58_FORMS.map(f=><button key={f.id} className="button" type="button" aria-pressed={selectedForm===f.id} onClick={()=>setSelectedForm(f.id)}>{f.id}</button>)}</nav>
+      <div className="finance-table" tabIndex={0} role="region" aria-label={'Bảng '+selectedForm}>
+        <table><caption>{TT58_FORMS.find(f=>f.id===selectedForm)?.title} · BẢN NHÁP</caption>
+          <thead><tr><th>Mã</th><th>Chỉ tiêu</th><th>{selectedForm==='B01-DNSN'?'Số cuối năm':'Năm nay'}</th><th>{selectedForm==='B01-DNSN'?'Số đầu năm':'Năm trước'}</th></tr></thead>
+          <tbody>{TT58_FORMS.find(f=>f.id===selectedForm)?.indicators.map(f=><tr key={f.code} id={'finance-indicator-'+selectedForm+'-'+f.code}>
+            <th scope="row">{f.code}</th><td>{f.label}</td>{snapshot.calculation.rows.filter(r=>r.form===selectedForm&&r.code===f.code).map(r=><td key={r.period}>
+              {hasValue(r.value) ? moneyText(r.value.units) : r.value.status === 'not-applicable' ? 'Không áp dụng' : 'Chưa có dữ liệu'}
+              {r.value.evidence.length > 0 && <details><summary>Nguồn</summary>{r.value.evidence.map((x,i)=><p key={i}>{x.sourceId} · {x.location}</p>)}</details>}
+            </td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </>}
+  </main>;
+}

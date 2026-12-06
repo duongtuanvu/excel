@@ -1,0 +1,41 @@
+import * as XLSX from 'xlsx';
+import { losslessNumericCell } from '../import-number.ts';
+import { hasValue, moneyText } from './core.ts';
+import type { TT58Snapshot } from './snapshot.ts';
+import { TT58_FORMS } from './tt58.ts';
+
+export function exportTT58Draft(snapshot: TT58Snapshot): ArrayBuffer {
+  const book = XLSX.utils.book_new();
+  const m = snapshot.payload.metadata;
+  for (const form of TT58_FORMS) {
+    const end = form.id === 'B01-DNSN' ? 'Số cuối năm' : 'Năm nay';
+    const prior = form.id === 'B01-DNSN' ? 'Số đầu năm' : 'Năm trước';
+    const rows: (string | number | null)[][] = [
+      ['BẢN NHÁP — CHƯA ĐỐI CHIẾU SỔ'], ['Đơn vị',m.company], ['Địa chỉ',m.address],
+      [form.id + ' · TT58/2026/TT-BTC'], [form.title], ['Kỳ',m.start,m.end], ['Đơn vị tính',m.unit],
+      ['Mã','Chỉ tiêu',end,prior],
+    ];
+    for (const def of form.indicators) {
+      const values = snapshot.calculation.rows.filter(row => row.form === form.id && row.code === def.code);
+      rows.push([def.code,def.label,...values.map(row => hasValue(row.value) ? losslessNumericCell(moneyText(row.value.units)) : null)]);
+    }
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [{wch:14},{wch:53},{wch:27},{wch:27}];
+    XLSX.utils.book_append_sheet(book,ws,form.id);
+  }
+  const audit: (string | null)[][] = [
+    ['BẢN NHÁP — Không dùng để nộp'],
+    ['Snapshot SHA-256',snapshot.fingerprint], ['Phiên bản quy tắc',snapshot.payload.ruleset],
+    ['Đối chiếu sổ','NOT_VERIFIABLE'], ['Thời điểm kiểm tra',snapshot.checkedAt],
+    ['Trạng thái','Phép kiểm tra','Mẫu','Mã','Kỳ','Hiện tại','Kỳ vọng','Lệch','Ghi chú','Căn cứ'],
+  ];
+  for (const x of snapshot.calculation.issues) audit.push([x.status,x.id,x.form,x.code,x.period,x.actual ?? null,
+    x.expected ?? null,x.difference ?? null,x.message,x.reference.document + ' · ' + x.reference.section]);
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(audit),'Kiểm tra');
+  const refs = [['Mẫu','Mã','Kỳ','Trạng thái','Nguồn','Vị trí']];
+  for (const row of snapshot.calculation.rows) for (const ref of row.value.evidence) refs.push(
+    [row.form,row.code,row.period,row.value.status,ref.sourceId,ref.location],
+  );
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(refs),'Nguồn số liệu');
+  return XLSX.write(book,{type:'array',bookType:'xlsx',compression:true}) as ArrayBuffer;
+}

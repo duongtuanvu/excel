@@ -1,0 +1,95 @@
+import { amount, exactTotal, hasValue, missing, moneyText, PERIODS } from './core.ts';
+import type { Amount, Form, Issue, Period, ReportData } from './core.ts';
+import { TT58_FORMS, tt58Ref } from './tt58.ts';
+
+type Row = { form: string; code: string; period: Period; value: Amount };
+type Reader = (form: string, code: string, period: Period) => Amount;
+
+function inspect(forms: readonly Form[], data: ReportData, mode: 'compile' | 'validate') {
+  const issues: Issue[] = [];
+  const rows: Row[] = [];
+  for (const form of forms) for (const period of PERIODS) {
+    const entries = data[form.id]?.[period];
+    const index = new Map(form.indicators.map(definition => [definition.code, definition]));
+    const states = new Map<string, Amount>();
+    const computing = new Set<string>();
+    const read = (code: string): Amount => {
+      const cached = states.get(code);
+      if (cached) return cached;
+      const definition = index.get(code);
+      if (!definition) throw new Error('Thiếu định nghĩa mã chỉ tiêu ' + code);
+      if (computing.has(code)) throw new Error('Có vòng lặp trong công thức tại mã ' + code);
+      computing.add(code);
+      let value = missing;
+      try {
+        const entry = entries && Object.hasOwn(entries, code) ? entries[code] : undefined;
+        if (mode === 'compile' && definition.terms) {
+          if (entry && entry.status !== 'missing') issues.push({
+            status: 'ERROR', id: 'INPUT_FOR_DERIVED', form: form.id, code, period, reference: definition.reference,
+            evidence: [], message: 'Chỉ tiêu tổng hợp được tính; không nhận số nhập trực tiếp.',
+          });
+          value = exactTotal(definition.terms, read);
+        } else value = amount(entry);
+      } catch (e) {
+        issues.push({ status: 'ERROR', id: 'INVALID_VALUE', form: form.id, code, period, reference: definition.reference,
+          evidence: [], message: e instanceof Error ? e.message : 'Số liệu không hợp lệ.' });
+      } finally { computing.delete(code); }
+      states.set(code, value);
+      return value;
+    };
+    for (const code of Object.keys(entries ?? {})) if (!index.has(code)) issues.push({
+      status: 'ERROR', id: 'UNKNOWN_INDICATOR', form: form.id, code, period, reference: form.indicators[0].reference,
+      evidence: [], message: 'Mã chỉ tiêu không có trong mẫu này.',
+    });
+    for (const definition of form.indicators) {
+      const value = read(definition.code);
+      rows.push({ form: form.id, code: definition.code, period, value });
+      if (!hasValue(value)) issues.push({
+        status: value.status === 'missing' ? 'NOT_VERIFIABLE' : 'REVIEW_REQUIRED',
+        id: 'INDICATOR_UNAVAILABLE', form: form.id, code: definition.code, period, reference: definition.reference, evidence: value.evidence,
+        message: value.status === 'missing' ? 'Chưa có số liệu hoặc thiếu căn cứ để tính.' : 'Cần xác minh căn cứ không áp dụng; không quy về 0.',
+      });
+      if (mode === 'validate' && definition.terms) {
+        const formula = definition.terms.map((t, i) => (t.sign < 0 ? ' − ' : i ? ' + ' : '') + t.code).join('');
+        let expected: Amount;
+        try { expected = exactTotal(definition.terms, read); }
+        catch {
+          issues.push({ status: 'ERROR', id: 'TOTAL_OVERFLOW', form: form.id, code: definition.code, period,
+            reference: definition.reference, formula, evidence: value.evidence, message: 'Kết quả tính vượt giới hạn số.' });
+          continue;
+        }
+        issues.push(compare({ id: 'FORMULA', form: form.id, code: definition.code, period, reference: definition.reference, formula }, value, expected));
+      }
+    }
+  }
+  const known = new Set(forms.map(f => f.id));
+  for (const id of Object.keys(data)) {
+    if (!known.has(id)) issues.push({ status: 'ERROR', id: 'UNKNOWN_FORM', form: id, code: '', period: 'current',
+      reference: tt58Ref('Điều 10.2.1', 106), evidence: [], message: 'Biểu mẫu không thuộc bộ TT58.' });
+  }
+  const indexed = new Map(rows.map(row => [JSON.stringify([row.form,row.code,row.period]),row.value]));
+  const read: Reader = (form, code, period) => indexed.get(JSON.stringify([form,code,period])) ?? missing;
+  for (const period of PERIODS) issues.push(compare({
+    id: 'BALANCE', form: 'B01-DNSN', code: '200', period, reference: tt58Ref('Điều 10.2.2.1.b3', 110), formula: '200 = 500',
+  }, read('B01-DNSN','200',period), read('B01-DNSN','500',period)));
+  return { rows, issues };
+}
+
+function compare(rule: Pick<Issue, 'id' | 'form' | 'code' | 'period' | 'reference' | 'formula'>, actual: Amount, expected: Amount): Issue {
+  const evidence = [...actual.evidence, ...expected.evidence];
+  if (!hasValue(actual) || !hasValue(expected)) return {
+    ...rule, evidence, status: 'NOT_VERIFIABLE', message: 'Thiếu dữ liệu đối chiếu; không thể kết luận đạt.',
+  };
+  const diff = actual.units - expected.units;
+  return { ...rule, evidence, status: diff === 0n ? 'PASS' : 'ERROR',
+    message: diff === 0n ? 'Số liệu khớp phép kiểm tra.' : 'Số liệu lệch phép kiểm tra.',
+    actual: moneyText(actual.units), expected: moneyText(expected.units), difference: moneyText(diff) };
+}
+
+export const buildTT58 = (sources: ReportData) => inspect(TT58_FORMS, sources, 'compile');
+
+/** Independent arithmetic pass. Does not attest agreement with any ledger or correctness of the selected regime. */
+export function validateTT58(report: ReportData) {
+  const result = inspect(TT58_FORMS, report, 'validate');
+  return { ...result, ledgerReconciliation: 'NOT_VERIFIABLE' } as const;
+}

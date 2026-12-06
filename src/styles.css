@@ -965,7 +965,7 @@ tfoot th { background: #eaf5ee; color: #19563f; font-weight: 750; }
   .brand-icon { width: 34px; height: 34px; }
   .brand strong { font-size: .95rem; }
   .version { display: none; }
-  .mode-switcher { order: 3; width: 100%; }
+  .mode-switcher { order: 3; width: 100%; flex-wrap: wrap; }
   .mode-pill { flex: 1; justify-content: center; padding: 6px 8px; font-size: .74rem; }
   .header-right { gap: 5px; margin-left: auto; }
   .header-right .primary span { display: none; }
@@ -1048,7 +1048,7 @@ tfoot th { background: #eaf5ee; color: #19563f; font-weight: 750; }
   .pipeline-source small { margin-left: 0; }
 }
 @media (max-width: 400px) {
-  .mode-switcher .mode-pill { min-width: 0; padding-inline: 5px; }
+  .mode-switcher .mode-pill { flex: 1 0 auto; min-width: 0; padding-inline: 5px; }
   .mode-switcher .mode-pill svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

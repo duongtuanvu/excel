@@ -1,0 +1,41 @@
+import { expect, test } from './account-fixture';
+import { tt58Template } from '../../src/accounting/tt58-tsv';
+
+test('TT58 draft is local on mobile, retains amount and invalidates export after changing the period', async ({ page }) => {
+  await page.setViewportSize({width:375,height:812});
+  const outward: string[] = [];
+  page.on('request',r=>{ if ((r.postData() ?? '').includes('9007199254740993.01')) outward.push(r.url()); });
+  await page.goto('/');
+  await page.getByRole('button',{name:'Lập BCTC TT58'}).click();
+  const panel = page.getByRole('main',{name:'Lập BCTC TT58'});
+  await panel.getByLabel('Tên doanh nghiệp').fill('Doanh nghiệp kiểm thử');
+  await panel.getByLabel('Địa chỉ doanh nghiệp').fill('Dữ liệu tổng hợp');
+  await panel.getByLabel('Bắt đầu kỳ').fill('2026-07-01');
+  await panel.getByLabel('Kết thúc kỳ').fill('2027-06-30');
+  await panel.getByLabel('Doanh nghiệp siêu nhỏ').selectOption('true');
+  await panel.getByLabel('Thuế GTGT').selectOption('deduction');
+  await panel.getByLabel('Thuế TNDN').selectOption('taxable-income');
+  await panel.getByLabel('Quy định khác về lập/nộp BCTC').selectOption('none');
+  const tsv = tt58Template('compile').replace('B01-DNSN\t110\tHiện tại\t\t','B01-DNSN\t110\tHiện tại\t9007199254740993.01\tS2d!D5');
+  await panel.getByLabel('Tệp chỉ tiêu nguồn TSV').setInputFiles({name:'mau.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await panel.getByRole('button',{name:'Lập và kiểm tra bản nháp'}).click();
+  await expect(panel.getByText('9007199254740993.01',{exact:true})).toBeVisible();
+  const download = page.waitForEvent('download');
+  await panel.getByRole('button',{name:'Xuất Excel bản nháp'}).click();
+  expect((await download).suggestedFilename()).toContain('BAN-NHAP');
+  await panel.getByLabel('Kết thúc kỳ').fill('2027-06-29');
+  await expect(panel.getByRole('button',{name:'Xuất Excel bản nháp'})).toHaveCount(0);
+  expect(outward).toEqual([]);
+});
+
+test('independent BCTC validator shows a one-dong error and does not offer official export', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  const panel = page.getByRole('main',{name:'Kiểm tra BCTC'});
+  const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B02-DNSN\t01\tHiện tại\t100\t','B02-DNSN\t02\tHiện tại\t40\t','B02-DNSN\t03\tHiện tại\t61\t'].join('\n');
+  await panel.getByLabel('Tệp báo cáo TT58 TSV').setInputFiles({name:'bao-cao.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await panel.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(panel.getByText(/Lệch 1 VND/)).toBeVisible();
+  await expect(panel.getByText(/Đối chiếu sổ: chưa thực hiện/)).toBeVisible();
+  await expect(panel.getByRole('button',{name:/Xuất/})).toHaveCount(0);
+});
