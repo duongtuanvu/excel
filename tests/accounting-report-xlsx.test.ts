@@ -129,3 +129,24 @@ test('printed form marker can identify a nonstandard sheet name, preserving the 
   ws.E2.v='Nghìn VND';
   await assert.rejects(read(),/Đơn vị tính.*VND/);
 });
+
+test('printed B03 keeps row coordinates and refuses a mismatched explicit cash flow method',async()=>{
+  const direct=tt99CheckForms('cash-direct').find(f=>f.id==='B03-DN')!;
+  const book=XLSX.utils.book_new();
+  const sheet=XLSX.utils.aoa_to_sheet([
+    ['Mẫu số B03-DN'],['(Theo phương pháp trực tiếp) (*)'],['Đơn vị tính: VND'],
+    ['Chỉ tiêu','Mã số','Thuyết minh','Năm nay','Năm trước'],
+    ['I. Lưu chuyển tiền từ hoạt động kinh doanh'],
+    ['1. Tiền thu từ bán hàng, cung cấp dịch vụ và doanh thu khác','01',null,101,100],
+    ['II. Lưu chuyển tiền từ hoạt động đầu tư'],
+    ['2. Tiền thu từ thanh lý, nhượng bán TSCĐ và các tài sản dài hạn khác','22',null,11,10],
+  ]);
+  XLSX.utils.book_append_sheet(book,sheet,'LCTT');
+  const read=()=>readFinancialReportXlsx('lk.xlsx',bytes(book),[direct]);
+  assert.equal((await read())['B03-DN']?.current?.['22']?.evidence?.location,'LCTT!D8');
+  sheet.A2.v='(Theo phương pháp gián tiếp)';
+  await assert.rejects(read(),/phương pháp lưu chuyển tiền.*không khớp/);
+  sheet.A2.v='Phương pháp trực tiếp';
+  sheet.D7={t:'n',v:5};
+  await assert.rejects(read(),/LCTT!D7.*không tự bỏ qua/);
+});

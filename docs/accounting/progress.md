@@ -262,3 +262,7 @@
 ## TT133 B09 V.10/V.13a: thuế còn phải nộp và vốn chủ sở hữu
 - Đối chiếu số thuế tại ngày báo cáo với B01, tách khỏi chi phí trên B02 và tiền thực nộp. Kiểm các cột vốn chủ, đúng dấu, và đối chiếu cột gộp quỹ/lợi nhuận bằng cả hai mã B01 tương ứng. Không suy diễn số dư hay thay đổi số liệu đầu/cuối năm.
 - PASS 172 unit/integration, 3 ca Chromium, typecheck/Vite. Không merge/deploy.
+
+## Excel: kiểm phương pháp B03 và nhận tiêu đề nhóm không có dữ liệu
+- Nếu file ghi rõ trực tiếp/gián tiếp, phương pháp phải khớp chế độ đã chọn. Chỉ bỏ qua nhãn nhóm in đúng mẫu khi cả dòng không có ô dữ liệu; nếu có số/mã cùng dòng thì báo đúng ô đó. Không thay số liệu hoặc tự chọn phương pháp.
+- PASS 173 unit/integration, 3 Chromium gồm ca từ chối tệp B03 sai phương pháp, typecheck/Vite. Full hồi quy ở batch V.5/V.14 trước đó: 74/74 Chromium. Tệp gốc MISA/FAST vẫn chưa xác minh.

@@ -869,3 +869,25 @@ test('TT133 B09 compares the combined funds and retained earnings to both explic
   await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
   await expect(issue.getByText(/von-chu.tsv.*Lỗ chưa phân phối/)).toBeVisible();
 });
+
+test('XLSX B03 with a declared indirect method cannot enter the direct checker',async({page})=>{
+  const XLSX=await import('xlsx');
+  const book=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([
+    ['Mẫu số B03-DN'],
+    ['(Theo phương pháp gián tiếp) (*)'],
+    ['Đơn vị tính: VND'],
+    ['Chỉ tiêu','Mã số','Thuyết minh','Năm nay','Năm trước'],
+    ['II. Lưu chuyển tiền từ hoạt động đầu tư'],
+    ['2. Tiền thu từ thanh lý, nhượng bán TSCĐ và các tài sản dài hạn khác','22',null,11,10],
+  ]),'Bao cao dong tien');
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('cash-direct');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'lctt.xlsx',
+    mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx',compression:true}) as Buffer});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByRole('alert')).toContainText('phương pháp lưu chuyển tiền in trên tệp không khớp phương pháp đã chọn');
+});

@@ -35,7 +35,20 @@ function printedForm(raw:unknown):string|undefined {
   return match[1].replace(/\s+/g,'').replace(/[‐‑–—]/g,'-')
     .replace(/^([bf]\d{2}[ab]?)-([a-z]+)$/,(_,code:string,suffix:string)=>code[0].toUpperCase()+code.slice(1)+'-'+suffix.toUpperCase());
 }
-type WorksheetForm = Pick<Form,'id'|'indicators'>;
+const cashSections=new Set([
+  'i. lưu chuyển tiền từ hoạt động kinh doanh',
+  'ii. lưu chuyển tiền từ hoạt động đầu tư',
+  'iii. lưu chuyển tiền từ hoạt động tài chính',
+]);
+function printedSection(id:string,label:unknown):boolean {
+  const normalized=key(label);
+  return id.startsWith('B01')?(normalized==='tài sản'||normalized==='nguồn vốn'):
+    id.startsWith('B03')&&cashSections.has(normalized);
+}
+function cashMethod(raw:unknown):string|undefined {
+  return /^(?:\()?\s*(?:theo\s+)?phương pháp (trực tiếp|gián tiếp)(?=\s*(?:$|[()*]))/.exec(key(raw))?.[1];
+}
+type WorksheetForm = Pick<Form,'id'|'title'|'indicators'>;
 const headers = (id:string) => id.startsWith('B09') ? ['cuối năm / năm nay','đầu năm / năm trước']
   : id.startsWith('B01') ? ['số cuối năm','số đầu năm'] : ['năm nay','năm trước'];
 export async function readFinancialReportXlsx(name:string,bytes:ArrayBuffer,forms:readonly WorksheetForm[]):Promise<ReportData> {
@@ -63,7 +76,14 @@ export async function readFinancialReportXlsx(name:string,bytes:ArrayBuffer,form
     const layouts=preview.map(row=>rowLayout(row,wanted,!form.id.startsWith('B09')));
     const header=layouts.findIndex(Boolean), layout=layouts[header];
     if(!layout) throw new Error('Sheet '+id+': cần các cột Mã, Chỉ tiêu và đúng hai cột kỳ theo mẫu KySheet hoặc bố cục biểu mẫu có cột Thuyết minh.');
-    const units=grid.slice(0,header).flatMap(statedUnits);
+    const preamble=grid.slice(0,header);
+    if(form.id.startsWith('B03')) {
+      const methods=[...new Set(preamble.flatMap(row=>row.map(cashMethod).filter(Boolean)))];
+      const selected=/\((trực tiếp|gián tiếp)\)/.exec(key(form.title))?.[1];
+      if(methods.length>1||(methods.length===1&&selected&&methods[0]!==selected))
+        throw new Error('Sheet '+id+': phương pháp lưu chuyển tiền in trên tệp không khớp phương pháp đã chọn.');
+    }
+    const units=preamble.flatMap(statedUnits);
     if(!units.length||units.some(unit=>!currencies.has(unit)))
       throw new Error('Sheet '+id+': phải ghi rõ Đơn vị tính | VND trước tiêu đề.');
     const seen=new Set<string>();
@@ -73,6 +93,11 @@ export async function readFinancialReportXlsx(name:string,bytes:ArrayBuffer,form
     for(let i=header+1;i<grid.length;i++){
       const row=grid[i];
       if(row.every(c=>c==null||c==='')) continue;
+      if(layout.official&&printedSection(form.id,row[layout.label])){
+        if(row.every((value,column)=>column===layout.label||value==null||value==='')) continue;
+        const cell=utils.encode_cell({r:i,c:row.findIndex((value,column)=>column!==layout.label&&value!=null&&value!=='')});
+        throw new Error(id+'!'+cell+': dòng tiêu đề nhóm có dữ liệu ngoài nhãn, không tự bỏ qua.');
+      }
       // Only a matching numbered legend immediately below the known printed header.
       if(layout.official && i===header+1 && [1,2,3,4,5].every((v,c)=>String(row[c]??'').trim()===String(v))
         && row.slice(5).every(c=>c==null||c==='')) continue;
