@@ -60,3 +60,46 @@ test('TT133 optional draft B03 reconciles opening and closing against the select
   assert.equal(checks.find(i=>i.code==='70')?.difference,'-1');
   assert.ok(XLSX.read(exportAccountingDraft(snapshot)).SheetNames.includes('B03-DNN'));
 });
+
+test('TT99 cash flow distinguishes the two methods and counts TT99 investing/financing subdivisions', async()=>{
+  const {TT99_B03_DIRECT,TT99_B03_INDIRECT} = await import('../src/accounting/tt99-b03.ts');
+  const shared:Record<string,string> = {'20':'160','21':'-28','22':'4','23':'-10','24':'2','25':'-12','26':'6','27':'8','30':'-30',
+    '31':'10','32':'-5','33':'40','34':'-7','35':'-9','36':'-4','40':'25','50':'155','60':'200','61':'-5','70':'350'};
+  const direct:Record<string,string> = {'01':'400','02':'-130','03':'-90','04':'-10','05':'-8','06':'2','07':'-4',...shared};
+  const indirect:Record<string,string> = {'01':'140','02':'30','03':'2','04':'-3','05':'-9','06':'10','07':'0','08':'170',
+    '09':'-6','10':'-5','11':'20','12':'1','13':'0','14':'-10','15':'-8','16':'2','17':'-4',...shared};
+  const check = async (cash:'cash-direct'|'cash-indirect',values:Record<string,string>) => checkTT58Snapshot({
+    metadata,mode:'validate',validationRegime:'TT99',tt99Check:cash,data:readTT58Tsv('b03.tsv',
+      ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ',...Object.entries(values).map(([code,v])=>`B03-DN\t${code}\tHiện tại\t${v}\t`)].join('\n'),
+      'validate',cash==='cash-direct' ? [TT99_B03_DIRECT] : [TT99_B03_INDIRECT]),
+  });
+  for (const [mode,values,count] of [['cash-direct',direct,5],['cash-indirect',indirect,6]] as const) {
+    const snapshot = await check(mode,values);
+    const current = snapshot.calculation.issues.filter(i=>i.period==='current');
+    assert.equal(current.length,count);
+    assert.ok(current.every(x=>x.status==='PASS'));
+    const bad = await check(mode,{...values,'35':'9','70':'351'});
+    assert.ok(bad.calculation.issues.some(i=>i.code==='35'&&i.id==='INVALID_SIGN'));
+    assert.ok(bad.calculation.issues.some(i=>i.code==='70'&&i.difference==='1'));
+    const {'27':_missing,...partial} = values;
+    assert.ok((await check(mode,partial)).calculation.issues.some(i=>i.code==='30'&&i.id==='FORMULA'&&i.status==='NOT_VERIFIABLE'));
+  }
+  await assert.rejects(check('cash-direct',indirect),/Sai mẫu, mã chỉ tiêu hoặc kỳ/);
+});
+
+test('TT99 B01 uses the correct company variant, negative provisions and 280 = 440', async()=>{
+  const data = {'B01-DN':{current:Object.fromEntries(Object.entries({
+    '280':'500','440':'499','411':'500','411a':'200','411b':'299','124':'10',
+    '420':'-30','420a':'-25','420b':'-5',
+  }).map(([code,text])=>[code,{status:'value',text,evidence:{sourceId:'mẫu',location:code}}] as const))}};
+  const stock = await checkTT58Snapshot({metadata,mode:'validate',validationRegime:'TT99',tt99Check:'balance-stock',data});
+  assert.equal(stock.calculation.rows.length,252);
+  assert.ok(stock.calculation.issues.some(i=>i.code==='411'&&i.id==='FORMULA'&&i.difference==='1'));
+  assert.ok(stock.calculation.issues.some(i=>i.code==='280'&&i.id==='BALANCE'&&i.difference==='1'));
+  assert.ok(stock.calculation.issues.some(i=>i.code==='124'&&i.id==='INVALID_SIGN'));
+  assert.ok(stock.calculation.issues.some(i=>i.code==='420'&&i.id==='FORMULA'&&i.status==='PASS'));
+  const ordinary = await checkTT58Snapshot({metadata,mode:'validate',validationRegime:'TT99',tt99Check:'balance',data});
+  assert.equal(ordinary.calculation.rows.length,248);
+  assert.ok(ordinary.calculation.issues.some(i=>i.code==='411a'&&i.id==='UNKNOWN_INDICATOR'));
+  assert.ok(!ordinary.calculation.issues.some(i=>i.code==='411'&&i.id==='FORMULA'));
+});

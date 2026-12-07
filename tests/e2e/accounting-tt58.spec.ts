@@ -169,3 +169,36 @@ test('TT99 B02 independent validation flags deferred-tax mismatch and does not e
   await expect(page.getByText(/50 − 51 − 52.*Lệch -10 VND/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Xuất Excel bản nháp'})).toHaveCount(0);
 });
+
+test('TT99 indirect B03 uses a separate worksheet shape and cannot reuse a direct file',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  const method = page.getByLabel('Mẫu TT99 kiểm tra');
+  const upload = (s:string)=>page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'cash.tsv',mimeType:'text/tab-separated-values',
+    buffer:Buffer.from(['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ',s].join('\n'))});
+  const go = page.getByRole('button',{name:'Kiểm tra số học'});
+  await method.selectOption('cash-direct');
+  await upload('B03-DN\t01\tHiện tại\t400\t');
+  await method.selectOption('cash-indirect');
+  await expect(go).toBeDisabled();
+  await upload(['B03-DN\t01\tHiện tại\t140\t','B03-DN\t02\tHiện tại\t30\t','B03-DN\t03\tHiện tại\t2\t','B03-DN\t04\tHiện tại\t-3\t',
+    'B03-DN\t05\tHiện tại\t-9\t','B03-DN\t06\tHiện tại\t10\t','B03-DN\t07\tHiện tại\t0\t','B03-DN\t08\tHiện tại\t171\t'].join('\n'));
+  await go.click();
+  await expect(page.getByText(/01 \+ 02 \+ 03 \+ 04 \+ 05 \+ 06 \+ 07.*Lệch 1 VND/)).toBeVisible();
+  await expect(page.getByRole('table',{name:/lưu chuyển tiền tệ.*gián tiếp/i})).toBeVisible();
+});
+
+test('TT99 B01 stock variant checks capital breakdown and balance inequality',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('balance-stock');
+  const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t280\tHiện tại\t500\t','B01-DN\t440\tHiện tại\t499\t',
+    'B01-DN\t411\tHiện tại\t500\t','B01-DN\t411a\tHiện tại\t200\t','B01-DN\t411b\tHiện tại\t298\t'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'balance.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/411a \+ 411b.*Lệch 2 VND/)).toBeVisible();
+  await expect(page.getByText(/280 = 440.*Lệch 1 VND/)).toBeVisible();
+  await expect(page.getByRole('columnheader',{name:'Số đầu năm'})).toBeVisible();
+});

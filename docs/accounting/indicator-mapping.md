@@ -47,3 +47,7 @@ Căn cứ [Công báo 1103+1104, mục 2.4.4, tr.42–56](https://congbao.chinhp
 
 #### Đối chiếu B01a/B01b với B03 trực tiếp
 Mục 2.4.4.4, Công báo 1103+1104 tr.56: B03 mã 60 hiện tại đối chiếu B01 mã 110 đầu năm; B03 mã 70 hiện tại đối chiếu B01 mã 110 cuối năm. Chỉ bật khi người dùng xác nhận cùng doanh nghiệp/kỳ/đơn vị. Không đối chiếu B03 năm trước với B01 kỳ hiện tại và không tự quy đổi đơn vị hoặc thay số nguồn. Thiếu số một vế là NOT_VERIFIABLE, không phải PASS.
+
+### TT99: kiểm độc lập B01-DN và B03-DN
+- B01-DN: đối chiếu 126 mã với mẫu hoạt động liên tục (Công báo 1577+1578 tr.32–39); các tổng đối chiếu phần hướng dẫn mục 2, Công báo 1579+1580. Dùng chung định nghĩa biểu đã rà với luồng lập TT99, không dùng chung kết quả tính hoặc mapping sổ. Kiểm 280=440, chỉ tiêu điều chỉnh giảm và tách 411a/411b khi chọn công ty cổ phần. Không áp dụng cho B01-DNKLT.
+- B03-DN: hai phương pháp chọn riêng. Mẫu Công báo 1577+1578 tr.47–52, công thức mục 4 Công báo 1581+1582. Trực tiếp: 20 tổng 01–07; gián tiếp: 08 tổng 01–07 và 20 tổng 08–17. Cả hai: 30 tổng 21–27; 40 tổng 31–36; 50 = 20+30+40; 70 = 50+60+61. Không dùng cấu trúc TT133. Chưa đối chiếu với sổ hoặc ghép bộ BCTC.

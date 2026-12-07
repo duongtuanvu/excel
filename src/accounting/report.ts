@@ -1,3 +1,5 @@
+import { TT99_B01, TT99_B01_STOCK } from './tt99-b01.ts';
+import { TT99_B03_DIRECT, TT99_B03_INDIRECT } from './tt99-b03.ts';
 import { TT99_B02 } from './tt99-b02.ts';
 import { TT133_B03_DIRECT } from './tt133-b03.ts';
 import { amount, exactTotal, hasValue, missing, moneyText, PERIODS } from './core.ts';
@@ -165,3 +167,16 @@ export const validateTT99BaseIncome = (data: ReportData) => ({
   ...inspect({forms:[TT99_B02],reference:TT99_B02.indicators[0].reference},data,'validate'),
   coverage:'B02-DN-arithmetic-only',ledgerReconciliation:'NOT_VERIFIABLE',
 } as const);
+
+
+export const tt99ValidatorForms = {income:TT99_B02,balance:TT99_B01,'balance-stock':TT99_B01_STOCK,'cash-direct':TT99_B03_DIRECT,'cash-indirect':TT99_B03_INDIRECT} as const;
+export type TT99Check = keyof typeof tt99ValidatorForms;
+export function validateTT99Statement(data:ReportData,check:Exclude<TT99Check,'income'>) {
+  const form = tt99ValidatorForms[check];
+  const reference = form.indicators[0].reference;
+  const balance = form.id === 'B01-DN'
+    ? {form:form.id,asset:'280',funding:'440',reference:{...reference,section:'Phụ lục IV · B01-DN · 280 = 440',page:39}}
+    : undefined;
+  return {...inspect({forms:[form],reference,balance},data,'validate'),
+    coverage:check,ledgerReconciliation:'NOT_VERIFIABLE'} as const;
+}

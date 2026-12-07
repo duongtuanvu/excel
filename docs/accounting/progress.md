@@ -65,3 +65,10 @@
 - Mục **Lập BCTC** chọn TT58 hoặc TT133. TT133 cần xác nhận phạm vi/hoạt động liên tục và kỳ 12 tháng, chọn một B01a hoặc B01b, lập cùng B02; có tùy chọn B03 trực tiếp, đối chiếu tiền đầu/cuối kỳ. Chỉ nhận chỉ tiêu đã tổng hợp có căn cứ, không tự map từ sổ. Excel/PDF dùng chung snapshot; bản nháp ghi rõ thiếu B09/F01, không nộp.
 - Mục **Kiểm tra BCTC** có B02-DN TT99 độc lập, đúng mã 21 (lãi/lỗ BĐSĐT), loại mã 24 khỏi phép trừ lặp và tính riêng thuế hoãn lại mã 52. Không xác minh EPS hoặc nguồn sổ. Công báo 1577+1578 tr.45–46; TT133 Điều 71, Công báo 1103+1104.
 - Local: 117 unit/integration PASS, tsc/Vite PASS, 10 Chromium BCTC PASS. Đã mở lại Excel để so số lớn và xác nhận nội dung bản in có nhãn bản nháp. Không deploy, không đổi D1.
+
+## Kiểm TT99 B01-DN và B03-DN độc lập
+- B01 mẫu hoạt động liên tục: đối chiếu 126 mã và 28 công thức (gồm 411a+411b của cổ phần) trực tiếp với các phần biểu mẫu/hướng dẫn của Công báo. Kiểm dấu các chỉ tiêu điều chỉnh giảm, hai cột đầu/cuối năm và tài sản 280 = nguồn vốn 440. Không áp dụng B01-DNKLT.
+- B03-DN có hai chế độ riêng (không dùng cấu trúc TT133). Kiểm công thức kinh doanh, đầu tư, tài chính, tỷ giá và tiền cuối kỳ; số thiếu không thành 0. Thay phương pháp yêu cầu nạp đúng TSV mới.
+- File: src/accounting/{tt99-b01,tt99-b03,regimes,report,snapshot}.ts, src/AccountingPanel.tsx, tests/accounting-regimes-workflow.test.ts, tests/e2e/accounting-tt58.spec.ts. Mẫu, số liệu và căn cứ xem indicator-mapping.md.
+- Kiểm thử local: 119 unit/integration PASS, gồm biến thể vốn cổ phần, sai dấu, sai số, thiếu dòng, chọn sai phương pháp. Chạy Chromium và build/dry-run; kết quả cuối theo SHA và CI của nhánh.
+- Không tuyên bố đã đối chiếu sổ, kiểm tra B09, hoặc nghiệm thu XML. Tiếp theo: TT133 gián tiếp/F01/B09, đối chiếu và nhập sổ TT58, rà soát hoàn chỉnh nguồn kế toán TT99 và HTKK round-trip.
