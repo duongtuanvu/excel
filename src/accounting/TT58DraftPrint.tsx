@@ -1,19 +1,20 @@
 import { createPortal } from 'react-dom';
 import { hasValue, moneyText } from './core';
 import type { TT58Snapshot } from './snapshot';
-import { TT58_FORMS } from './tt58';
+import { draftSnapshotForms } from './snapshot';
+import { REGIMES } from './regimes';
 
 const date = (value: string) => value.split('-').reverse().join('/');
 export default function TT58DraftPrint({snapshot}: {snapshot: TT58Snapshot}) {
   const {metadata} = snapshot.payload;
   return createPortal(<div className="finance-paper">
-    {TT58_FORMS.map(form=><section key={form.id}>
-      <header><strong>BẢN NHÁP · KHÔNG DÙNG ĐỂ NỘP</strong><p>{form.id} · Thông tư 58/2026/TT-BTC</p>
+    {draftSnapshotForms(snapshot).map(form=><section key={form.id}>
+      <header><strong>BẢN NHÁP · KHÔNG DÙNG ĐỂ NỘP</strong><p>{form.id} · Thông tư {REGIMES[snapshot.payload.regime].document}</p>
         <h1>{form.title}</h1>
         <p>Đơn vị báo cáo: {metadata.company}<br/>Địa chỉ: {metadata.address}<br/>
           Kỳ kế toán: {date(metadata.start)} – {date(metadata.end)} · Đơn vị: VND</p>
       </header>
-      <table><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th>{form.id==='B01-DNSN'?'Số cuối năm':'Năm nay'}</th><th>{form.id==='B01-DNSN'?'Số đầu năm':'Năm trước'}</th></tr></thead>
+      <table><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th>{form.id.startsWith('B01')?'Số cuối năm':'Năm nay'}</th><th>{form.id.startsWith('B01')?'Số đầu năm':'Năm trước'}</th></tr></thead>
         <tbody>{form.indicators.map(def=><tr key={def.code}><td>{def.code}</td><td>{def.label}</td>
           {snapshot.calculation.rows.filter(r=>r.form===form.id&&r.code===def.code).map(r=><td key={r.period}>
             {hasValue(r.value) ? moneyText(r.value.units) : r.value.status==='not-applicable' ? 'Không áp dụng' : ''}

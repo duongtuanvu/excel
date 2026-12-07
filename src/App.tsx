@@ -447,7 +447,7 @@ export default function App({ session, saveSettings, refreshSettings, logout, sa
         {(['compile','validate'] as const).map(mode => <button type="button" key={mode}
           className={'mode-pill' + (accountingMode === mode ? ' active' : '')} disabled={dashboardOpen} aria-pressed={accountingMode === mode}
           onClick={() => { if (tt99Open) setTt99Mode('hidden'); setAccountingMode(mode); }}>
-          <UiIcon name={mode === 'compile' ? 'table' : 'check'} size={14}/><span>{mode === 'compile' ? 'Lập BCTC TT58' : 'Kiểm tra BCTC'}</span>
+          <UiIcon name={mode === 'compile' ? 'table' : 'check'} size={14}/><span>{mode === 'compile' ? 'Lập BCTC' : 'Kiểm tra BCTC'}</span>
         </button>)}
       </nav>
       <div className="header-right">

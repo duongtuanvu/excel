@@ -6,8 +6,8 @@ test('TT58 draft is local on mobile, retains amount and invalidates export after
   const outward: string[] = [];
   page.on('request',r=>{ if ((r.postData() ?? '').includes('9007199254740993.01')) outward.push(r.url()); });
   await page.goto('/');
-  await page.getByRole('button',{name:'Lập BCTC TT58'}).click();
-  const panel = page.getByRole('main',{name:'Lập BCTC TT58'});
+  await page.getByRole('button',{name:'Lập BCTC'}).click();
+  const panel = page.getByRole('main',{name:'Lập BCTC'});
   await panel.getByLabel('Tên doanh nghiệp').fill('Doanh nghiệp kiểm thử');
   await panel.getByLabel('Địa chỉ doanh nghiệp').fill('Dữ liệu tổng hợp');
   await panel.getByLabel('Bắt đầu kỳ').fill('2026-07-01');
@@ -130,4 +130,42 @@ test('TT133 B01a+B03 reconciles same-period opening and closing cash only after 
   await expect(page.getByRole('table',{name:/lưu chuyển tiền tệ.*trực tiếp/i})).toBeVisible();
   await page.getByRole('checkbox',{name:/Hai báo cáo cùng doanh nghiệp/}).uncheck();
   await expect(page.getByRole('region',{name:'Kết quả kiểm tra'})).toHaveCount(0);
+});
+
+test('TT133 draft scopes the form, checks cash, and labels Excel/PDF output as draft', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Lập BCTC',exact:true}).click();
+  const panel = page.getByRole('main',{name:'Lập BCTC',exact:true});
+  await panel.getByLabel('Thông tư lập bản nháp').selectOption('TT133');
+  await panel.getByLabel('Mẫu tình hình tài chính').selectOption('B01b-DNN');
+  await panel.getByLabel('Thêm B03-DNN theo phương pháp trực tiếp').check();
+  await panel.getByLabel('Tên doanh nghiệp').fill('Doanh nghiệp mô phỏng');
+  await panel.getByLabel('Địa chỉ doanh nghiệp').fill('Địa chỉ mẫu');
+  await panel.getByLabel('Bắt đầu kỳ').fill('2026-01-01');
+  await panel.getByLabel('Kết thúc kỳ').fill('2026-12-31');
+  const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01b-DNN\t110\tSo sánh\t100\tSổ đầu năm',
+    'B02-DNN\t01\tHiện tại\t1000\tSổ doanh thu','B03-DNN\t60\tHiện tại\t99\tSổ tiền'].join('\n');
+  await panel.getByLabel('Tệp chỉ tiêu nguồn TSV').setInputFiles({name:'tt133.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  const compile = panel.getByRole('button',{name:'Lập và kiểm tra bản nháp'});
+  await expect(compile).toBeDisabled();
+  await panel.getByLabel('Doanh nghiệp thuộc phạm vi TT133 và hoạt động liên tục').check();
+  await compile.click();
+  await expect(panel.getByText(/B03\.60 = B01b-DNN\.110.*Lệch -1 VND/)).toBeVisible();
+  const downloaded = page.waitForEvent('download');
+  await panel.getByRole('button',{name:'Xuất Excel bản nháp'}).click();
+  expect((await downloaded).suggestedFilename()).toBe('KySheet-TT133-BAN-NHAP.xlsx');
+  await page.emulateMedia({media:'print'});
+  await expect(page.locator('.finance-paper').getByText('B03-DNN · Thông tư 133/2016/TT-BTC')).toBeVisible();
+});
+
+test('TT99 B02 independent validation flags deferred-tax mismatch and does not export official files', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B02-DN\t50\tHiện tại\t360\t',
+    'B02-DN\t51\tHiện tại\t30\t','B02-DN\t52\tHiện tại\t-10\t','B02-DN\t60\tHiện tại\t330\t'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'tt99.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/50 − 51 − 52.*Lệch -10 VND/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Xuất Excel bản nháp'})).toHaveCount(0);
 });

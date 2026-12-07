@@ -2,18 +2,19 @@ import * as XLSX from 'xlsx';
 import { losslessNumericCell } from '../import-number.ts';
 import { hasValue, moneyText } from './core.ts';
 import type { TT58Snapshot } from './snapshot.ts';
-import { TT58_FORMS } from './tt58.ts';
+import { draftSnapshotForms } from './snapshot.ts';
+import { REGIMES } from './regimes.ts';
 
-export function exportTT58Draft(snapshot: TT58Snapshot): ArrayBuffer {
-  if (snapshot.payload.regime !== 'TT58' || snapshot.payload.mode !== 'compile') throw new Error('Chỉ xuất bản nháp được lập theo TT58.');
+export function exportAccountingDraft(snapshot: TT58Snapshot): ArrayBuffer {
+  const forms = draftSnapshotForms(snapshot);
   const book = XLSX.utils.book_new();
   const m = snapshot.payload.metadata;
-  for (const form of TT58_FORMS) {
-    const end = form.id === 'B01-DNSN' ? 'Số cuối năm' : 'Năm nay';
-    const prior = form.id === 'B01-DNSN' ? 'Số đầu năm' : 'Năm trước';
+  for (const form of forms) {
+    const end = form.id.startsWith('B01') ? 'Số cuối năm' : 'Năm nay';
+    const prior = form.id.startsWith('B01') ? 'Số đầu năm' : 'Năm trước';
     const rows: (string | number | null)[][] = [
       ['BẢN NHÁP — CHƯA ĐỐI CHIẾU SỔ'], ['Đơn vị',m.company], ['Địa chỉ',m.address],
-      [form.id + ' · TT58/2026/TT-BTC'], [form.title], ['Kỳ',m.start,m.end], ['Đơn vị tính',m.unit],
+      [form.id + ' · ' + REGIMES[snapshot.payload.regime].document], [form.title], ['Kỳ',m.start,m.end], ['Đơn vị tính',m.unit],
       ['Mã','Chỉ tiêu',end,prior],
     ];
     for (const def of form.indicators) {
@@ -39,4 +40,10 @@ export function exportTT58Draft(snapshot: TT58Snapshot): ArrayBuffer {
   );
   XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(refs),'Nguồn số liệu');
   return XLSX.write(book,{type:'array',bookType:'xlsx',compression:true}) as ArrayBuffer;
+}
+
+
+export function exportTT58Draft(snapshot:TT58Snapshot): ArrayBuffer {
+  if (snapshot.payload.regime !== 'TT58') throw new Error('Không phải bản nháp theo TT58.');
+  return exportAccountingDraft(snapshot);
 }

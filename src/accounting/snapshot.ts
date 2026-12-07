@@ -1,7 +1,9 @@
 import type { ReportData } from './core.ts';
-import { buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance, validateTT133DirectCashFlow, validateTT133CashFlowAgainstBalance } from './report.ts';
-import { REGIMES, tt58Obligation } from './regimes.ts';
-import type { TT58Context } from './regimes.ts';
+import { tt133DraftForms, buildTT133Draft, validateTT99BaseIncome, buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance, validateTT133DirectCashFlow, validateTT133CashFlowAgainstBalance } from './report.ts';
+import { REGIMES, periodStartAllowed, tt58Obligation } from './regimes.ts';
+import type { Regime, TT58Context } from './regimes.ts';
+import type { TT133DraftBalance } from './report.ts';
+import { TT58_FORMS } from './tt58.ts';
 
 export type TT58ReportMetadata = {
   company: string;
@@ -14,7 +16,8 @@ export type TT58SnapshotInput = {
   metadata: TT58ReportMetadata;
   context?: TT58Context;
   mode: 'compile' | 'validate';
-  validationRegime?: 'TT133';
+  validationRegime?: 'TT133' | 'TT99';
+  tt133Draft?: { balance: TT133DraftBalance; eligibleAndGoingConcern: true; includeCash?: true };
   validationForm?: 'B01a-DNN' | 'B01b-DNN' | 'B03-DNN' | 'B01a+B03' | 'B01b+B03';
   comparableStatements?: true;
   data: ReportData;
@@ -43,14 +46,21 @@ async function sha256(input: unknown) {
 }
 
 export async function checkTT58Snapshot(input: TT58SnapshotInput) {
-  if ((input.mode === 'compile' && input.validationRegime) || (input.validationForm && input.validationRegime !== 'TT133'))
+  if ((input.mode === 'compile' && input.validationRegime) || (input.validationForm && input.validationRegime !== 'TT133') ||
+      (input.tt133Draft && (input.mode !== 'compile' || input.context || input.tt133Draft.eligibleAndGoingConcern !== true ||
+        !['B01a-DNN','B01b-DNN'].includes(input.tt133Draft.balance))))
     throw new Error('Không hỗ trợ lập hoặc kiểm bộ mẫu đã chọn.');
   const paired = input.validationForm === 'B01a+B03' || input.validationForm === 'B01b+B03';
   if (paired && input.comparableStatements !== true)
     throw new Error('Chỉ đối chiếu hai báo cáo của cùng doanh nghiệp, kỳ và đơn vị trình bày.');
-  const regime = input.validationRegime ?? 'TT58';
+  const regime = regimeFor(input);
+  if (input.tt133Draft && (!input.metadata.company.trim() || !input.metadata.address.trim() ||
+      !isFullAnnualPeriod('TT133',input.metadata.start,input.metadata.end)))
+    throw new Error('TT133: cần đủ tên, địa chỉ và kỳ hợp lệ dài 12 tháng.');
   const payload = { ...structuredClone(input), regime, ruleset: REGIMES[regime].ruleset };
-  const calculation = payload.mode === 'compile' ? buildTT58(payload.data)
+  const calculation = payload.mode === 'compile'
+    ? (payload.tt133Draft ? buildTT133Draft(payload.data,payload.tt133Draft.balance,payload.tt133Draft.includeCash) : buildTT58(payload.data))
+    : regime === 'TT99' ? validateTT99BaseIncome(payload.data)
     : regime === 'TT133'
       ? (paired ? validateTT133CashFlowAgainstBalance(payload.data,input.validationForm === 'B01a+B03' ? 'B01a-DNN' : 'B01b-DNN')
         : payload.validationForm === 'B01a-DNN' ? validateTT133BaseBalance(payload.data)
@@ -66,6 +76,23 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
 export type TT58Snapshot = Awaited<ReturnType<typeof checkTT58Snapshot>>;
 
 export async function snapshotMatches(snapshot: TT58Snapshot, input: TT58SnapshotInput) {
-  const regime = input.validationRegime ?? 'TT58';
+  const regime = regimeFor(input);
   return snapshot.fingerprint === await sha256({ ...input, regime, ruleset: REGIMES[regime].ruleset });
+}
+
+
+const regimeFor = (input:TT58SnapshotInput):Regime => input.tt133Draft ? 'TT133' : input.validationRegime ?? 'TT58';
+
+export function isFullAnnualPeriod(regime:'TT58'|'TT133',start:string,end:string) {
+  if (!periodStartAllowed(regime,start) || !periodStartAllowed(regime,end) || start > end) return false;
+  const until = new Date(start+'T00:00:00Z');
+  until.setUTCFullYear(until.getUTCFullYear()+1);
+  until.setUTCDate(until.getUTCDate()-1);
+  return until.toISOString().slice(0,10) === end;
+}
+
+export function draftSnapshotForms(snapshot:TT58Snapshot) {
+  if (snapshot.payload.mode !== 'compile' || snapshot.release !== 'DRAFT_ONLY')
+    throw new Error('Chỉ xuất ảnh chụp bộ số liệu được lập ở chế độ bản nháp.');
+  return snapshot.payload.tt133Draft ? tt133DraftForms(snapshot.payload.tt133Draft.balance,snapshot.payload.tt133Draft.includeCash) : TT58_FORMS;
 }

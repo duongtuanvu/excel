@@ -60,3 +60,8 @@
 - Lỗi chênh lệch tiền đầu/cuối năm có liên kết tới dòng B03 và bằng chứng từ các giá trị đã chép; thiếu một vế hiển thị NOT_VERIFIABLE. Bảng vẫn giữ nguyên số báo cáo; không đồng nghĩa với đối chiếu sổ.
 - File: src/accounting/{report,snapshot}.ts, src/AccountingPanel.tsx, tests/accounting-tt133.test.ts, tests/e2e/accounting-tt58.spec.ts, docs/accounting.
 - Local: 114/114 npm test, build:local PASS, 8/8 Chromium BCTC. Kiểm thử rộng và CI theo SHA trên nhánh; không thay đổi D1 hay production. Phương pháp gián tiếp, F01/B09, TT99/TT58 đầy đủ và HTKK vẫn chưa nghiệm thu.
+
+## Lập bản nháp TT133 và kiểm B02 TT99 độc lập
+- Mục **Lập BCTC** chọn TT58 hoặc TT133. TT133 cần xác nhận phạm vi/hoạt động liên tục và kỳ 12 tháng, chọn một B01a hoặc B01b, lập cùng B02; có tùy chọn B03 trực tiếp, đối chiếu tiền đầu/cuối kỳ. Chỉ nhận chỉ tiêu đã tổng hợp có căn cứ, không tự map từ sổ. Excel/PDF dùng chung snapshot; bản nháp ghi rõ thiếu B09/F01, không nộp.
+- Mục **Kiểm tra BCTC** có B02-DN TT99 độc lập, đúng mã 21 (lãi/lỗ BĐSĐT), loại mã 24 khỏi phép trừ lặp và tính riêng thuế hoãn lại mã 52. Không xác minh EPS hoặc nguồn sổ. Công báo 1577+1578 tr.45–46; TT133 Điều 71, Công báo 1103+1104.
+- Local: 117 unit/integration PASS, tsc/Vite PASS, 10 Chromium BCTC PASS. Đã mở lại Excel để so số lớn và xác nhận nội dung bản in có nhãn bản nháp. Không deploy, không đổi D1.
