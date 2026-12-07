@@ -192,3 +192,8 @@
 - Nhận thêm thứ tự Chỉ tiêu / Mã số / Thuyết minh / hai kỳ. Kiểm đúng tên sheet, chỉ tiêu, kỳ và đơn vị VND rõ ràng; giữ tọa độ Excel nguồn. Mã được định dạng giữ số 0 đầu dùng đúng ký tự hiển thị; không tự đoán mã từ ô số chung.
 - B09 nhiều cấu trúc cột vẫn dùng mẫu bóc tách của KySheet. Chưa có mẫu xuất gốc MISA/FAST đã xác minh, không công bố hỗ trợ trực tiếp. File kiểm là fixture mô phỏng, không có dữ liệu doanh nghiệp thật.
 - PASS 156 unit/integration và 31 Chromium BCTC, typecheck/build local. Hồi quy toàn bộ tiếp tục sau lần kiểm E2E mục này.
+
+## TT99 B09 V.9–V.11: đối chiếu tài sản cố định
+- Kiểm tra số đầu/cuối năm theo từng nhóm hữu hình, vô hình và thuê tài chính. B09 ghi nguyên giá và trị số hao mòn; B01 đối chiếu theo dấu âm của hao mòn. Kiểm giá trị còn lại riêng, giữ giá trị và căn cứ nguồn; không gộp bất động sản đầu tư. Chưa kiểm bảng biến động trong năm hoặc thuyết minh bằng chữ.
+- Căn cứ Phụ lục IV, Công báo 1577+1578 tr.64–67 và 1579+1580 tr.67–69. Files: accounting/{tt99-b09,report,regimes}, AccountingPanel, tài liệu và test.
+- PASS 157 unit/integration, 32 Chromium BCTC, typecheck/Vite và Wrangler dry-run. Hồi quy toàn repo 61/61 Chromium PASS ở batch XLSX trước đó. Không merge/deploy.

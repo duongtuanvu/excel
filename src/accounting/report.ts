@@ -1,5 +1,5 @@
 import { TT133_B09_TRADE_TIES } from './tt133-b09.ts';
-import { TT99_B09, TT99_B09_CASH_REF, TT99_B09_TAX_REF, TT99_B09_INVENTORY_REF, TT99_B09_INVENTORY_GROUPS, TT99_B09_TRADE_TIES } from './tt99-b09.ts';
+import { TT99_B09, TT99_B09_CASH_REF, TT99_B09_TAX_REF, TT99_B09_INVENTORY_REF, TT99_B09_INVENTORY_GROUPS, TT99_B09_TRADE_TIES, TT99_B09_FIXED_ASSETS } from './tt99-b09.ts';
 import { tt58BookRule } from './tt58-ledger-bridge.ts';
 import { TT133_B09, TT133_B09_REFERENCE, TT133_B09_CASH_REFERENCE,TT133_B09_FIN_COST_REFERENCE,TT133_B09_MANAGEMENT_COST_REFERENCE } from './tt133-b09.ts';
 import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
@@ -306,7 +306,7 @@ export const isTT99NotesBundle = (check:TT99Check|undefined) => check?.includes(
 function tt99NotesChecks(rows:readonly Row[]):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
   const issues:Issue[]=[{id:'TT99_B09_PARTIAL_SCOPE',form:'B09-DN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền, công nợ, tồn kho, doanh thu, bất động sản đầu tư và thuế; chưa kiểm toàn bộ B09-DN.'}];
+    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền, công nợ, tồn kho, tài sản cố định, doanh thu, bất động sản đầu tư và thuế; chưa kiểm toàn bộ B09-DN.'}];
   for(const period of PERIODS) {
     const periodLabel=period==='current'?'cuối năm':'đầu năm';
     const formulas = [
@@ -326,6 +326,17 @@ function tt99NotesChecks(rows:readonly Row[]):Issue[] {
       issues.push(compare({id:'TT99_B09_TRADE_BALANCE',form:'B09-DN',code,period,reference,
         formula:'B09 '+code+' = B01.'+indicator+' ('+periodLabel+')'},
       read('B09-DN',code,period),read('B01-DN',indicator,period)));
+    for(const {prefix,balance:[gross,depr,net],reference} of TT99_B09_FIXED_ASSETS) {
+      for(const [suffix,b01Code,sign] of [['G',gross,1],['D',depr,-1],['N',net,1]] as const) {
+        const code=prefix+'.'+suffix;
+        const value=read('B09-DN',code,period);
+        const expected=hasValue(value)&&value.units<0n?{status:'missing' as const,evidence:value.evidence}:
+          hasValue(value)&&sign<0?{...value,units:-value.units}:value;
+        issues.push(compare({id:'TT99_B09_FIXED_ASSET',form:'B01-DN',code:b01Code,period,
+          formula:'B01.'+b01Code+' = '+(sign<0?'−':'')+'B09 '+code+' ('+periodLabel+')',reference},
+          read('B01-DN',b01Code,period),expected));
+      }
+    }
     const gross:Term[]=TT99_B09_INVENTORY_GROUPS.map((_,i)=>({code:'V7.G'+(i+1),sign:1}));
     const reserve:Term[]=TT99_B09_INVENTORY_GROUPS.map((_,i)=>({code:'V7.D'+(i+1),sign:-1}));
     for(const [b01Code,formula,terms] of [

@@ -631,3 +631,20 @@ test('validator can read a named XLSX sheet in statutory column order without re
   await expect(issue.getByText('bctc-layout.xlsx · B02-DNSN!D4')).toBeVisible();
   await expect(issue.getByText('Số đối chiếu: 35 VND')).toBeVisible();
 });
+
+test('TT99 B09 flags depreciation carried to B01 without changing either source value',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const rows=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t223\tHiện tại\t-12\tB01',
+    'B09-DN\tV9.G\tHiện tại\t100\tTổng nguyên giá','B09-DN\tV9.D\tHiện tại\t13\tTổng hao mòn',
+    'B09-DN\tV9.N\tHiện tại\t87\tGiá trị còn lại'];
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'tscd.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(rows.join('\n'))});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B01.223 = −B09 V9.D.*Lệch 1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/tscd.tsv.*Tổng hao mòn/)).toBeVisible();
+  await expect(issue.getByText('Số đối chiếu: -13 VND')).toBeVisible();
+});

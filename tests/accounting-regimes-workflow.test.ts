@@ -5,7 +5,7 @@ import { checkTT58Snapshot, snapshotMatches } from '../src/accounting/snapshot.t
 import { exportAccountingDraft } from '../src/accounting/tt58-excel.ts';
 import { readTT58Tsv } from '../src/accounting/tt58-tsv.ts';
 import { TT99_B02 } from '../src/accounting/tt99-b02.ts';
-import { tt133DraftForms } from '../src/accounting/report.ts';
+import { tt133DraftForms, tt99CheckForms } from '../src/accounting/report.ts';
 
 const metadata = {company:'Doanh nghiệp mô phỏng',address:'Địa chỉ mẫu',start:'2026-01-01',end:'2026-12-31',unit:'VND'} as const;
 
@@ -291,4 +291,30 @@ test('TT99 B09 trade balances compare each maturity/side without applying provis
   assert.equal(by('V17.L')?.difference,'-25');
   assert.equal(by('V3.S','comparison')?.status,'PASS');
   assert.equal(by('V17.S','comparison')?.status,'NOT_VERIFIABLE');
+});
+
+test('TT99 B09 V.9–V.11 reconciles gross, signed depreciation and net independently for both dates',async()=>{
+  const make=(form:string,period:'Hiện tại'|'So sánh',entries:Record<string,string>)=>
+    Object.entries(entries).map(([code,value])=>[form,code,period,value,'Đối chiếu '+code].join('\t'));
+  const tsv=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ',
+    ...make('B01-DN','Hiện tại',{'222':'9007199254740993.01','223':'-12','221':'9007199254740981.01',
+      '228':'40','229':'-1','227':'39','225':'10','226':'-3','224':'7'}),
+    ...make('B09-DN','Hiện tại',{'V9.G':'9007199254740993.01','V9.D':'12','V9.N':'9007199254740981.01',
+      'V10.G':'40','V10.D':'2','V10.N':'39','V11.G':'10','V11.N':'7'}),
+    ...make('B01-DN','So sánh',{'222':'15','223':'-6','221':'9'}),
+    ...make('B09-DN','So sánh',{'V9.G':'15','V9.D':'-6','V9.N':'9'}),
+  ].join('\n');
+  const {calculation}=await checkTT58Snapshot({metadata,mode:'validate',validationRegime:'TT99',
+    tt99Check:'set-notes',comparableStatements:true,data:readTT58Tsv('b09.tsv',tsv,'validate',tt99CheckForms('set-notes'))});
+  const tie=(code:string,period:'current'|'comparison'='current')=>
+    calculation.issues.find(i=>i.id==='TT99_B09_FIXED_ASSET'&&i.code===code&&i.period===period);
+  assert.equal(tie('222')?.status,'PASS');
+  assert.equal(tie('221')?.actual,'9007199254740981.01');
+  assert.equal(tie('223')?.expected,'-12');
+  assert.equal(tie('229')?.difference,'1');
+  assert.equal(tie('226')?.status,'NOT_VERIFIABLE');
+  assert.equal(tie('223','comparison')?.status,'NOT_VERIFIABLE');
+  assert.ok(calculation.issues.some(i=>i.id==='INVALID_SIGN'&&i.code==='V9.D'&&i.period==='comparison'));
+  assert.ok(calculation.issues.some(i=>i.id==='FORMULA'&&i.code==='V10.N'&&i.difference==='1'));
+  assert.equal(tie('229')?.evidence.length,2);
 });

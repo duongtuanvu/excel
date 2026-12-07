@@ -39,14 +39,27 @@ export const TT99_B09_TRADE_TIES = [
   {code:'V17.L',indicator:'331',label:'V.17 · Phải trả người bán dài hạn',reference:payable},
 ] as const;
 
+/** Phụ lục IV, chỉ số dư cột Tổng cộng của V.9–V.11; không phải mã của mẫu in. */
+export const TT99_B09_FIXED_ASSETS = [
+  {prefix:'V9',label:'TSCĐ hữu hình',balance:['222','223','221'],reference:incomeRef('V.9',64)},
+  {prefix:'V10',label:'TSCĐ vô hình',balance:['228','229','227'],reference:incomeRef('V.10',66)},
+  {prefix:'V11',label:'TSCĐ thuê tài chính',balance:['225','226','224'],reference:incomeRef('V.11',67)},
+] as const;
+
 /** Local IDs for numeric excerpts. The form uses dates for V.1 and reporting years for VII.11. */
-export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích tiền, công nợ, tồn kho, doanh thu và thuế (chưa đầy đủ)',indicators:[
+export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích tiền, công nợ, tồn kho, TSCĐ, doanh thu và thuế (chưa đầy đủ)',indicators:[
   item('V1.1','V.1 · Tiền mặt không bị hạn chế',c),
   item('V1.2','V.1 · Tiền gửi không kỳ hạn không bị hạn chế',c),
   item('V1.3','V.1 · Tiền đang chuyển không bị hạn chế',c),
   item('V1.4','V.1 · Tương đương tiền không bị hạn chế',c),
   total('V1.T','V.1 · Cộng tiền và tương đương tiền không bị hạn chế',c,['V1.1','V1.2','V1.3','V1.4']),
   ...TT99_B09_TRADE_TIES.map(({code,label,reference})=>item(code,label,reference,'non-negative')),
+  ...TT99_B09_FIXED_ASSETS.flatMap(({prefix,label,reference})=>[
+    item(prefix+'.G',prefix+' · '+label+' · Tổng nguyên giá',reference,'non-negative'),
+    item(prefix+'.D',prefix+' · '+label+' · Tổng hao mòn lũy kế (trị số dương)',reference,'non-negative'),
+    {code:prefix+'.N',label:prefix+' · '+label+' · Tổng giá trị còn lại',reference,sign:'non-negative' as const,
+      terms:[{code:prefix+'.G',sign:1 as const},{code:prefix+'.D',sign:-1 as const}]},
+  ]),
   item('VII1.1','VII.1a · Doanh thu bán sản phẩm, hàng hóa (không gồm bất động sản đầu tư)',goods),
   item('VII1.2','VII.1a · Doanh thu dịch vụ (không gồm xây dựng)',goods),
   item('VII1.3','VII.1a · Doanh thu dịch vụ xây dựng phát sinh trong kỳ',goods),

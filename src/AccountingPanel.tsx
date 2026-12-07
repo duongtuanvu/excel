@@ -207,11 +207,11 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         ? tt99Compile ? 'Lập B01/B02/B03 trực tiếp hoặc gián tiếp và tùy chọn phần B09 từ chỉ tiêu có căn cứ. Luồng nhập MISA có sẵn vẫn nằm trong BCTC TT99.'
           : tt133Compile ? 'Lập một mẫu B01, B02-DNN và tùy chọn B03 theo phương pháp đã chọn từ chỉ tiêu có căn cứ. Có thể thêm F01-DNN và trích các mục tiền, doanh thu, giá vốn và thuế của B09-DNN. Bộ báo cáo năm cần B09-DNN đầy đủ; khi gửi cơ quan thuế cần thêm F01-DNN. Chưa nhập sổ tự động.'
           : 'Lập B01-DNSN và B02-DNSN từ chỉ tiêu đã tổng hợp có căn cứ, chưa nhập sổ tự động.'
-        : f01Validate ? 'Kiểm tra Bảng cân đối tài khoản F01-DNN theo TT133, không thay dữ liệu nguồn.' : (tt99Validate ? (allReports ? 'Đối chiếu B01/B02/B03 và phần B09 đã hỗ trợ. Chưa kiểm toàn bộ thuyết minh.' : grouped99Notes ? 'Kiểm số học và đối chiếu một phần B09-DN với B01 và B02. Với V.1/V.3/V.7/V.17: Hiện tại là cuối năm, So sánh là đầu năm; dự phòng V.7 nhập trị số dương; với VII.11: năm nay và năm trước.' : grouped99 ? 'Kiểm số học từng mẫu và đối chiếu tiền, lợi nhuận trước thuế giữa các báo cáo khi áp dụng.' : cashCheck99==='income' ? 'Kiểm tra số học B02-DN theo TT99; chưa xác minh lãi trên cổ phiếu hoặc đối chiếu tài khoản.' : forms[0].id === 'B01-DN' ? 'Kiểm tra số học B01-DN mẫu doanh nghiệp hoạt động liên tục và đối chiếu tổng tài sản với tổng nguồn vốn.' : 'Kiểm tra số học B03-DN theo phương pháp đã chọn. Chưa đối chiếu B01/B02 hoặc sổ tiền.')
+        : f01Validate ? 'Kiểm tra Bảng cân đối tài khoản F01-DNN theo TT133, không thay dữ liệu nguồn.' : (tt99Validate ? (allReports ? 'Đối chiếu B01/B02/B03 và phần B09 đã hỗ trợ. Chưa kiểm toàn bộ thuyết minh.' : grouped99Notes ? 'Kiểm số học và đối chiếu một phần B09-DN với B01 và B02. Với V.1/V.3/V.7/V.9–V.11/V.17: Hiện tại là cuối năm, So sánh là đầu năm; dự phòng V.7 và hao mòn V.9–V.11 nhập trị số dương; với VII.11: năm nay và năm trước.' : grouped99 ? 'Kiểm số học từng mẫu và đối chiếu tiền, lợi nhuận trước thuế giữa các báo cáo khi áp dụng.' : cashCheck99==='income' ? 'Kiểm tra số học B02-DN theo TT99; chưa xác minh lãi trên cổ phiếu hoặc đối chiếu tài khoản.' : forms[0].id === 'B01-DN' ? 'Kiểm tra số học B01-DN mẫu doanh nghiệp hoạt động liên tục và đối chiếu tổng tài sản với tổng nguồn vốn.' : 'Kiểm tra số học B03-DN theo phương pháp đã chọn. Chưa đối chiếu B01/B02 hoặc sổ tiền.')
           : tt133Validate ? (allReports ? 'Đối chiếu B01, B02, B03 và phần B09 đã hỗ trợ. F01-DNN kiểm trong chế độ riêng.' : pairedNotes ? (grouped133Notes ? 'Kiểm trích B09-DNN và đối chiếu tiền, công nợ với B01, doanh thu, giá vốn và thuế với B02. Phần V dùng số cuối năm/đầu năm, phần VI dùng năm nay/năm trước.' : 'Kiểm trích B09-DNN và đối chiếu doanh thu, giá vốn và thuế với B02-DNN. Chưa bao phủ toàn bộ B09.') : paired ? 'Kiểm tra số học và đối chiếu tiền đầu/cuối kỳ giữa B01 và B03 trực tiếp. Chưa kiểm tra đủ bộ TT133.'
             : 'Chỉ kiểm tra số học '+forms[0].id+' mẫu mặc định. Chưa kiểm tra đủ bộ TT133.')
           : 'Kiểm tra độc lập mã chỉ tiêu và số học B01-DNSN/B02-DNSN.') + ' Nhận TSV hoặc Excel theo mẫu KySheet, và bố cục Excel có cột Thuyết minh nếu tên sheet và các chỉ tiêu khớp biểu mẫu. Chưa xác minh định dạng riêng của MISA hoặc FAST.'}</p>
-      <p>Không gửi dữ liệu ra ngoài. Chưa đối chiếu sổ. Không xuất XML HTKK hoặc báo cáo chính thức.</p>
+      <p>Không gửi dữ liệu ra ngoài. Chỉ đối chiếu các phần có sổ hỗ trợ đã nạp. Không xuất XML HTKK hoặc báo cáo chính thức.</p>
     </div></header>
     {error && <p role="alert" className="tt-message tt-danger">{error}</p>}
     <fieldset disabled={busy} className="finance-inputs">
@@ -232,9 +232,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
             Doanh nghiệp thuộc phạm vi TT99, báo cáo năm riêng và hoạt động liên tục</label>
           <label className="tt-check finance-wide"><input type="checkbox" checked={includeNotes} onChange={e=>{
             reset();setFile(null);setIncludeNotes(e.target.checked);setSelectedForm('B01-DN');
-          }}/> Thêm trích B09-DN V.1/V.3/V.7/V.17 và các mục số liệu VII (chưa đầy đủ)</label>
+          }}/> Thêm trích B09-DN V.1/V.3/V.7/V.9–V.11/V.17 và các mục số liệu VII (chưa đầy đủ)</label>
           <p className="finance-wide">Bộ báo cáo năm cần thuyết minh B09-DN đầy đủ; bản này chỉ là nháp.</p>
-          {includeNotes && <p className="finance-wide">B09 V.1/V.3/V.7/V.17: Hiện tại = cuối năm, So sánh = đầu năm; dự phòng V.7 nhập trị số dương; mục VII dùng năm nay và năm trước.</p>}
+          {includeNotes && <p className="finance-wide">B09 V.1/V.3/V.7/V.9–V.11/V.17: Hiện tại = cuối năm, So sánh = đầu năm; dự phòng V.7 và hao mòn V.9–V.11 nhập trị số dương; mục VII dùng năm nay và năm trước.</p>}
         </>}
         {tt133Compile && <>
           <label className="field">Mẫu tình hình tài chính<select value={draftBalance} onChange={e=>{
