@@ -476,3 +476,27 @@ test('validation issues disclose actual, expected and evidence and navigate to t
   await error.getByRole('link',{name:'B02-DNSN · 03'}).click();
   await expect(page.getByRole('row',{name:/Lợi nhuận kế toán trước thuế TNDN/})).toBeFocused();
 });
+
+test('TT133 shows a prior-period opening discrepancy as review-required without altering the imported balance',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01a-DNN');
+  const header='Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\n';
+  const mimeType='text/tab-separated-values';
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'2027.tsv',mimeType,buffer:Buffer.from(header+'B01a-DNN\t110\tSo sánh\t80\tSố đầu năm')});
+  await page.getByText('Đối chiếu B01 với báo cáo năm trước (tùy chọn)',{exact:true}).click();
+  await page.getByLabel('Tệp B01 năm trước TSV').setInputFiles({name:'2026.tsv',mimeType,buffer:Buffer.from(header+'B01a-DNN\t110\tHiện tại\t75\tSố cuối năm')});
+  await page.getByLabel('Bắt đầu năm trước').fill('2026-01-01');
+  await page.getByLabel('Kết thúc năm trước').fill('2026-12-31');
+  await page.getByLabel('Bắt đầu năm hiện tại').fill('2027-01-01');
+  await page.getByLabel('Kết thúc năm hiện tại').fill('2027-12-31');
+  const run=page.getByRole('button',{name:'Kiểm tra số học'});
+  await expect(run).toBeDisabled();
+  await page.getByRole('checkbox',{name:/Hai B01 cùng doanh nghiệp/}).check();
+  await run.click();
+  const issue=page.getByRole('listitem').filter({hasText:/REVIEW_REQUIRED.*hồi tố.*Lệch 5 VND/});
+  await expect(issue).toBeVisible();
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/Năm trước: 2026.tsv/)).toBeVisible();
+  await expect(page.getByRole('row',{name:/Tiền và các khoản tương đương tiền/})).toContainText('80');
+});

@@ -139,3 +139,8 @@
 ## Kiểm tra: xem số đối chiếu, căn cứ và mở đúng dòng
 - Chi tiết lỗi nêu số trên báo cáo, số kỳ vọng, công thức, hướng rà soát và các ô/tệp làm căn cứ. Bấm mã chuyển đúng tab và focus dòng; F01 bản nháp mở thêm dòng nếu ở sau trang hiện tại. Không trỏ liên kết giả khi vấn đề cấp bộ hoặc chưa có dòng nguồn.
 - Files: AccountingPanel, accounting/{F01DraftTable,ReviewIssue}, test E2E. PASS build/typecheck, 25 Chromium BCTC. Không thay công thức hoặc dữ liệu đầu vào; chưa release.
+
+## Ba thông tư: kiểm số đầu năm B01 với số cuối năm trước
+- Tùy chọn thêm B01 năm trước dạng TSV khi bộ kiểm có B01 tương ứng. Chỉ chạy với hai năm tài chính đủ 12 tháng, liền nhau, cùng mẫu/chế độ/đơn vị và sau xác nhận cùng doanh nghiệp. Từ chối ghép tự động hai chế độ hoặc kỳ trước ngày áp dụng.
+- Dùng cột đầu năm của kỳ hiện tại và cuối năm của kỳ trước, không lẫn cột. Giá trị lệch cần giải trình (REVIEW_REQUIRED), không quy kết sai khi chưa kiểm hồi tố. Ô thiếu không thành 0; bằng chứng ghim cả hai tệp vào snapshot. Không hỗ trợ tự quy đổi số so sánh giữa thông tư.
+- Files: AccountingPanel, accounting/{prior-balance,snapshot,regimes}, unit và E2E. PASS 142 unit/integration, 26 Chromium BCTC, Vite/typecheck. WebKit đã PASS trên nhánh XLSX [5a3ffe7](https://github.com/duongtuanvu/excel/actions/runs/47745320727); chưa thay cho CI batch này.

@@ -1,5 +1,6 @@
 import { useEffect,useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
+import type { PriorBalance } from './accounting/prior-balance';
 import { hasValue, moneyText } from './accounting/core';
 import { ReviewIssue } from './accounting/ReviewIssue';
 import { TT58_FORMS } from './accounting/tt58';
@@ -65,6 +66,10 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const [election, setElection] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [bookFile,setBookFile] = useState<File|null>(null);
+  const [priorFile,setPriorFile] = useState<File|null>(null);
+  const [priorAgree,setPriorAgree] = useState(false);
+  const [priorDates,setPriorDates] = useState({currentStart:'',currentEnd:'',priorStart:'',priorEnd:''});
+  const [priorAdjustment,setPriorAdjustment] = useState<PriorBalance['adjustment']>('restated-or-unknown');
   const [f01File,setF01File] = useState<File|null>(null);
   const [f01Scope,setF01Scope] = useState(false);
   const [f01Limit,setF01Limit] = useState(50);
@@ -88,6 +93,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const regime = tt99Validate || tt99Compile ? 'TT99' : tt133Compile || tt133Validate || f01Validate ? 'TT133' : 'TT58';
   const forms = tt99Compile ? tt99DraftForms(tt99Draft) : tt133Compile ? tt133DraftForms(draftBalance,includeCash,cashMethod,includeNotes)
     : tt133Validate ? tt133Forms[validationRegime] : tt99Validate ? tt99CheckForms(cashCheck99) : TT58_FORMS;
+  const priorForm=mode==='validate'&&!f01Validate?forms.find(form=>form.id.startsWith('B01')):undefined;
   const paired = tt133Validate && (validationRegime === 'B01a+B03' || validationRegime === 'B01b+B03');
   const pairedNotes = tt133Validate && validationRegime.endsWith('+B09');
   const grouped133Notes = pairedNotes && validationRegime!=='B02+B09';
@@ -126,7 +132,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
     reset(); setBookScope(false); setF01Scope(false); setMeta(p => ({...p,[field]:event.target.value}));
   }
   function changeFile(event: ChangeEvent<HTMLInputElement>) {
-    reset(); setComparable(false); setBookScope(false); const incoming = event.target.files?.[0] ?? null;
+    reset(); setComparable(false); setBookScope(false); setPriorAgree(false); const incoming = event.target.files?.[0] ?? null;
     const isXlsx = mode==='validate' && !!incoming && /\.xlsx$/i.test(incoming.name);
     if (incoming && (isXlsx ? incoming.size>REPORT_XLSX_MAX : !/\.tsv$/i.test(incoming.name) || incoming.size>TT58_TSV_BYTES)) {
       setFile(null); event.target.value = ''; setError(mode==='validate'?'Nhận TSV tối đa 128 KiB hoặc XLSX tối đa 4 MiB theo mẫu KySheet.':'Chỉ nhận tệp .tsv tối đa 128 KiB theo mẫu KySheet.');
@@ -163,7 +169,12 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       const tt133F01 = tt133Compile && f01File
         ? {sourceId:f01File.name,tsv:new TextDecoder('utf-8',{fatal:true}).decode(await f01File.arrayBuffer()),
           scopeConfirmed:true as const} : undefined;
-      const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' && regime==='TT58' ? context : undefined,mode,data,tt133F01,
+      if(priorFile && (!priorForm || !priorAgree)) throw new Error('Cần xác nhận phạm vi đối chiếu B01 năm trước.');
+      const priorBalance:PriorBalance|undefined=priorFile && priorForm ? {
+        ...priorDates,comparable:true,adjustment:priorAdjustment,
+        data:readTT58Tsv('Năm trước: '+priorFile.name,new TextDecoder('utf-8',{fatal:true}).decode(await priorFile.arrayBuffer()),'validate',[priorForm]),
+      } : undefined;
+      const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' && regime==='TT58' ? context : undefined,mode,data,tt133F01,priorBalance,
         tt99Draft:tt99Compile && tt99Eligible ? tt99Draft : undefined,
         tt58BookDetails:bookDetails,tt58ScopeConfirmed:bookDetails&&bookScope ? true:undefined,
         tt133Draft:tt133Compile && eligible133 ? {balance:draftBalance,eligibleAndGoingConcern:true,includeCash:includeCash ? true : undefined,cashMethod:includeCash ? cashMethod : undefined,includeNotes:includeNotes ? true : undefined} : undefined,
@@ -255,12 +266,12 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       </>}
       {mode === 'validate' && <label className="field">Chọn chế độ kiểm tra<select value={validationRegime} onChange={e=>{
         const next = tt133Choices.find(choice=>choice===e.target.value) ?? (e.target.value === 'TT99' ? 'TT99' : e.target.value === 'F01' ? 'F01' : 'TT58');
-        reset(); setValidationRegime(next);setFile(null);setBookFile(null);setBookScope(false);setComparable(false);setCashCheck99('income');
+        reset(); setValidationRegime(next);setFile(null);setPriorFile(null);setPriorAgree(false);setBookFile(null);setBookScope(false);setComparable(false);setCashCheck99('income');
         setSelectedForm(next === 'F01' ? 'F01-DNN' : next === 'TT58' ? TT58_FORMS[0].id : next === 'TT99' ? tt99CheckForms('income')[0].id : tt133Forms[next][0].id);
       }}><option value="TT58">TT58 · B01/B02-DNSN</option><option value="TT99">TT99 · B01/B02/B03/B09-DN</option><option value="F01">TT133 · F01-DNN</option>{tt133Choices.map(id=><option key={id} value={id}>TT133 · {choiceLabel(id)}</option>)}</select></label>}
       {tt99Validate && <label className="field">Mẫu TT99 kiểm tra<select value={cashCheck99} onChange={e=>{
         const check = isTT99Check(e.target.value) ? e.target.value : 'income';
-        reset(); setFile(null); setCashCheck99(check); setComparable(false); setSelectedForm(tt99CheckForms(check)[0].id);
+        reset(); setFile(null); setPriorFile(null);setPriorAgree(false);setCashCheck99(check); setComparable(false); setSelectedForm(tt99CheckForms(check)[0].id);
       }}><option value="income">B02-DN</option><option value="balance">B01-DN · Không phải công ty cổ phần</option>
         <option value="balance-stock">B01-DN · Công ty cổ phần</option><option value="cash-direct">B03-DN · Trực tiếp</option>
         <option value="cash-indirect">B03-DN · Gián tiếp</option>
@@ -282,6 +293,29 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         {allReports ? 'Bốn báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : grouped99 || grouped133Notes ? 'Ba báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : 'Hai báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày'}</label>}
       <label className="field finance-wide">{tt133Validate ? 'Tệp báo cáo TT133 TSV' : tt99Validate ? 'Tệp báo cáo TT99 TSV' : t.input}{mode==='validate' && ' / Excel'}<input key={mode === 'compile' ? draftRegime+'-'+draftBalance+'-'+includeCash+'-'+cashMethod+'-'+includeNotes+'-'+tt99Type : validationRegime+'-'+cashCheck99} accept={mode==='validate'?'.tsv,.xlsx':'.tsv,text/tab-separated-values'} type="file" onChange={changeFile}/></label>
       <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
+      {priorForm && <details className="finance-wide" key={validationRegime+'-'+cashCheck99}>
+        <summary>Đối chiếu B01 với báo cáo năm trước (tùy chọn)</summary>
+        <p>So số đầu năm trong tệp chính với số cuối năm trong B01 năm trước, đúng cùng mẫu và hai kỳ liền nhau. Chênh lệch cần giải trình, không tự sửa số.</p>
+        <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF'+tt58Template('validate',[priorForm])],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-B01-nam-truoc.tsv')}>Tải mẫu B01 năm trước</button>
+        <label className="field">Tệp B01 năm trước TSV<input type="file" accept=".tsv,text/tab-separated-values" onChange={e=>{
+          reset();setPriorAgree(false);
+          const next=e.target.files?.[0]??null;
+          if(next&&(!/\.tsv$/i.test(next.name)||next.size>TT58_TSV_BYTES)){
+            setPriorFile(null);e.target.value='';setError('B01 năm trước: chỉ nhận TSV tối đa 128 KiB.');
+          } else setPriorFile(next);
+        }}/></label>
+        {priorFile && <div className="finance-inputs">
+          {([['priorStart','Bắt đầu năm trước'],['priorEnd','Kết thúc năm trước'],['currentStart','Bắt đầu năm hiện tại'],['currentEnd','Kết thúc năm hiện tại']] as const).map(([key,label])=>
+            <label key={key} className="field">{label}<input type="date" value={priorDates[key]} onChange={e=>{
+              reset();setPriorAgree(false);setPriorDates({...priorDates,[key]:e.target.value});
+            }}/></label>)}
+          <label className="field finance-wide">Điều chỉnh số so sánh<select value={priorAdjustment} onChange={e=>{
+            reset();setPriorAdjustment(e.target.value==='no-known-adjustment'?'no-known-adjustment':'restated-or-unknown');
+          }}><option value="restated-or-unknown">Có điều chỉnh hoặc chưa xác định</option><option value="no-known-adjustment">Không biết có điều chỉnh nào</option></select></label>
+          <label className="tt-check finance-wide"><input type="checkbox" checked={priorAgree} onChange={e=>{reset();setPriorAgree(e.target.checked);}}/>
+            Hai B01 cùng doanh nghiệp, mẫu, chế độ kế toán và đơn vị trình bày</label>
+        </div>}
+      </details>}
       {tt133Compile && <details className="finance-wide">
         <summary>Thêm bảng cân đối tài khoản F01-DNN (tùy chọn)</summary>
         <p>Nhập sáu cột Nợ/Có từ Sổ Cái và nguồn kỳ trước. Không nhập dòng Tổng; KySheet tự cộng các dòng đã chọn và giữ nguyên các ô nguồn.</p>
@@ -316,7 +350,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
           try { download(new Blob([reportCheckWorkbook(forms)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'KySheet-'+regime+'-kiem-tra.xlsx'); }
           catch { setError('Không tạo được tệp mẫu XLSX.'); }
         }}>Tải mẫu Excel kiểm tra</button>}
-        <button className="button primary" type="button" disabled={(!file && !canBuildFromBooks) || (regime==='TT58'&&!!bookFile&&!bookScope) || ((paired || pairedNotes || grouped99) && !comparable) || (tt133Compile && (!eligible133 || (!!f01File && !f01Scope))) || (tt99Compile && !tt99Eligible)} onClick={()=>void run()}>{t.action}</button>
+        <button className="button primary" type="button" disabled={(!file && !canBuildFromBooks) || (!!priorFile && (!priorAgree || Object.values(priorDates).some(date=>!date))) || (regime==='TT58'&&!!bookFile&&!bookScope) || ((paired || pairedNotes || grouped99) && !comparable) || (tt133Compile && (!eligible133 || (!!f01File && !f01Scope))) || (tt99Compile && !tt99Eligible)} onClick={()=>void run()}>{t.action}</button>
         {snapshot && mode === 'compile' && <>
           <button className="button" type="button" onClick={excel}>Xuất Excel bản nháp</button>
           <button className="button" type="button" onClick={()=>window.print()}>In / lưu PDF bản nháp</button>

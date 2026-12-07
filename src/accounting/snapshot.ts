@@ -1,8 +1,10 @@
+import { reconcilePriorBalance } from './prior-balance.ts';
+import type { PriorBalance } from './prior-balance.ts';
 import { buildTT133F01 } from './tt133-f01.ts';
 import { mergeTT58BookDetails } from './tt58-ledger-bridge.ts';
 import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
 import type { ReportData } from './core.ts';
-import { isTT99Check, isTT99Bundle, tt133DraftForms, buildTT133Draft, validateTT99BaseIncome, validateTT99Statement, buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance, validateTT133DirectCashFlow, validateTT133IndirectCashFlow, validateTT133CashFlowAgainstBalance, validateTT133NotesAgainstIncome, buildTT99Draft,tt99DraftForms, isTT133FullCheck, validateTT133FullSet } from './report.ts';
+import { isTT99Check, isTT99Bundle, tt133DraftForms, buildTT133Draft, validateTT99BaseIncome, validateTT99Statement, buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance, validateTT133DirectCashFlow, validateTT133IndirectCashFlow, validateTT133CashFlowAgainstBalance, validateTT133NotesAgainstIncome, buildTT99Draft,tt99DraftForms, isTT133FullCheck, validateTT133FullSet, tt99CheckForms } from './report.ts';
 import { REGIMES, periodStartAllowed, tt58Obligation } from './regimes.ts';
 import type { Regime, TT58Context } from './regimes.ts';
 import type { TT133DraftBalance, CashMethod133, TT99Check, TT99DraftChoice,TT133FullCheck } from './report.ts';
@@ -23,6 +25,7 @@ export type TT58SnapshotInput = {
   tt133Draft?: { balance: TT133DraftBalance; eligibleAndGoingConcern: true; includeCash?: true; cashMethod?: CashMethod133; includeNotes?: true };
   tt99Check?: TT99Check;
   tt99Draft?: TT99DraftChoice;
+  priorBalance?: PriorBalance;
   tt133F01?: { sourceId:string; tsv:string; scopeConfirmed:true };
   validationForm?: 'B01a-DNN' | 'B01b-DNN' | 'B03-DNN' | 'B03-DNN-indirect' | 'B01a+B03' | 'B01b+B03' | 'B02+B09' | 'B01a+B02+B09' | 'B01b+B02+B09' | TT133FullCheck;
   comparableStatements?: true;
@@ -95,8 +98,19 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
         : payload.validationForm === 'B03-DNN' ? validateTT133DirectCashFlow(payload.data)
         : validateTT133BaseIncome(payload.data))
       : validateTT58(payload.data,payload.tt58BookDetails);
+  const prior = payload.priorBalance;
+  let priorIssues:ReturnType<typeof reconcilePriorBalance>=[];
+  if(prior) {
+    const formId=calculation.rows.find(row=>row.form.startsWith('B01'))?.form;
+    const supported=regime==='TT99'&&payload.tt99Check ? tt99CheckForms(payload.tt99Check) : REGIMES[regime].forms;
+    const balance=supported.find(form=>form.id===formId);
+    if(payload.mode!=='validate'||!balance) throw new Error('Chỉ nhập B01 năm trước trong chế độ kiểm có B01 tương ứng.');
+    if(!periodStartAllowed(regime,prior.priorStart)||!periodStartAllowed(regime,prior.currentStart))
+      throw new Error('Chưa hỗ trợ đối chiếu hai kỳ khác chế độ hoặc bắt đầu trước hiệu lực của thông tư.');
+    priorIssues=reconcilePriorBalance(regime,balance,payload.data,prior);
+  }
   const f01 = payload.tt133F01 ? buildTT133F01(payload.tt133F01.sourceId,payload.tt133F01.tsv) : undefined;
-  const checked = f01 ? {...calculation,issues:[...calculation.issues,...f01.issues]} : calculation;
+  const checked = f01 || prior ? {...calculation,issues:[...calculation.issues,...(f01?.issues ?? []),...priorIssues]} : calculation;
   const obligation = payload.context ? tt58Obligation(payload.context) : null;
   return freeze({ payload, calculation:checked, f01, obligation, checkedAt: new Date().toISOString(),
     fingerprint: await sha256(payload), release: 'DRAFT_ONLY' as const, ledgerReconciliation: 'NOT_VERIFIABLE' as const });
