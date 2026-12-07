@@ -202,3 +202,35 @@ test('TT99 B01 stock variant checks capital breakdown and balance inequality',as
   await expect(page.getByText(/280 = 440.*Lệch 1 VND/)).toBeVisible();
   await expect(page.getByRole('columnheader',{name:'Số đầu năm'})).toBeVisible();
 });
+
+test('TT133 indirect shows its own subtotal and does not mix with the direct form',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B03-DNN-indirect');
+  const tsv = ['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ',
+    ...['03','04','05','06','07','08'].map(k=>'B03-DNN\t'+k+'\tHiện tại\t1\t'),
+    'B03-DNN\t02\tHiện tại\t5\t'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'b03.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/03 \+ 04 \+ 05 \+ 06 \+ 07 \+ 08.*Lệch -1 VND/)).toBeVisible();
+  await expect(page.getByRole('table',{name:/lưu chuyển tiền tệ.*gián tiếp/i})).toBeVisible();
+});
+
+test('TT133 F01 preserves blanks and gates grand totals on account scope',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('F01');
+  const tsv = ['Mã tài khoản\tTên tài khoản\tCộng tổng\tNợ đầu kỳ\tCó đầu kỳ\tNợ phát sinh\tCó phát sinh\tNợ cuối kỳ\tCó cuối kỳ\tCăn cứ',
+    '111\tTiền\tCó\t100\t0\t0\t0\t99\t0\tSổ tiền',
+    '411\tVốn\tCó\t0\t100\t0\t0\t0\t100\tSổ vốn',
+    'TỔNG\tTổng cộng\t\t100\t100\t0\t0\t100\t100\tF01 nguồn'].join('\n');
+  await page.getByLabel('Tệp F01-DNN TSV').setInputFiles({name:'f01.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  const action=page.getByRole('button',{name:'Kiểm tra F01-DNN',exact:true});
+  await action.click();
+  await expect(page.getByText(/111 · ERROR.*Lệch -1 VND/)).toBeVisible();
+  await expect(page.getByRole('table',{name:'Đối chiếu dòng tổng F01-DNN'})).toHaveCount(0);
+  await page.getByRole('checkbox',{name:/không tính trùng tổng hợp/}).check();
+  await action.click();
+  await expect(page.getByRole('table',{name:'Đối chiếu dòng tổng F01-DNN'})).toBeVisible();
+  await expect(page.getByText(/Nợ cuối kỳ = Có cuối kỳ.*Lệch -1 VND/)).toBeVisible();
+});

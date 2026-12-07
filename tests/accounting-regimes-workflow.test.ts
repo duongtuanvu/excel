@@ -103,3 +103,23 @@ test('TT99 B01 uses the correct company variant, negative provisions and 280 = 4
   assert.ok(ordinary.calculation.issues.some(i=>i.code==='411a'&&i.id==='UNKNOWN_INDICATOR'));
   assert.ok(!ordinary.calculation.issues.some(i=>i.code==='411'&&i.id==='FORMULA'));
 });
+
+test('TT133 indirect B03 uses the printed 02 / 09 / 20 formulas, and compares pretax income with B02', async()=>{
+  const {TT133_B03_INDIRECT} = await import('../src/accounting/tt133-b03.ts');
+  const head = 'Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ';
+  const row = (code:string,value:string,form='B03-DNN') => [form,code,'Hiện tại',value,'Sổ mẫu'].join('\t');
+  const amounts:Record<string,string> = {'01':'100','03':'21','04':'-6','05':'-3','06':'2','07':'10','08':'0',
+    '10':'-8','11':'-10','12':'13','13':'-4','14':'0','15':'-9','16':'-5','17':'1','18':'-3'};
+  const reported = await checkTT58Snapshot({metadata,mode:'validate',validationRegime:'TT133',validationForm:'B03-DNN-indirect',
+    data:readTT58Tsv('reported.tsv',[head,...Object.entries({...amounts,'02':'24','09':'-25','20':'99'}).map(([k,v])=>row(k,v))].join('\n'),'validate',[TT133_B03_INDIRECT])});
+  assert.ok(reported.calculation.issues.some(i=>i.id==='FORMULA'&&i.code==='02'&&i.status==='PASS'));
+  assert.ok(reported.calculation.issues.some(i=>i.id==='FORMULA'&&i.code==='09'&&i.status==='PASS'));
+  assert.ok(reported.calculation.issues.some(i=>i.id==='FORMULA'&&i.code==='20'&&i.status==='PASS'));
+  const forms = tt133DraftForms('B01a-DNN',true,'indirect');
+  const income = ['01','02','11','21','22','23','24','31','32','51'].map(k=>row(k,k==='01'?'101':'0','B02-DNN'));
+  const draft = await checkTT58Snapshot({metadata,mode:'compile',
+    tt133Draft:{balance:'B01a-DNN',eligibleAndGoingConcern:true,includeCash:true,cashMethod:'indirect'},
+    data:readTT58Tsv('source.tsv',[head,...Object.entries(amounts).map(([k,v])=>row(k,v)),...income].join('\n'),'compile',forms)});
+  assert.ok(draft.calculation.issues.some(i=>i.id==='CASH_PROFIT_RECONCILIATION'&&i.period==='current'&&i.difference==='-1'));
+  assert.ok(XLSX.read(exportAccountingDraft(draft)).SheetNames.includes('B03-DNN'));
+});

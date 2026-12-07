@@ -1,7 +1,7 @@
 import { TT99_B01, TT99_B01_STOCK } from './tt99-b01.ts';
 import { TT99_B03_DIRECT, TT99_B03_INDIRECT } from './tt99-b03.ts';
 import { TT99_B02 } from './tt99-b02.ts';
-import { TT133_B03_DIRECT } from './tt133-b03.ts';
+import { TT133_B03_DIRECT, TT133_B03_INDIRECT } from './tt133-b03.ts';
 import { amount, exactTotal, hasValue, missing, moneyText, PERIODS } from './core.ts';
 import type { Amount, Form, Issue, LegalReference, Period, ReportData } from './core.ts';
 import { TT58_FORMS, tt58Ref } from './tt58.ts';
@@ -128,6 +128,13 @@ export const validateTT133ClassifiedBalance = (report: ReportData) => ({
 } as const);
 
 const tt133CashFlow: FormSet = {forms:[TT133_B03_DIRECT],reference:TT133_B03_DIRECT.indicators[0].reference};
+export type CashMethod133 = 'direct'|'indirect';
+const tt133CashForm = (method: CashMethod133) => method === 'indirect' ? TT133_B03_INDIRECT : TT133_B03_DIRECT;
+export const validateTT133IndirectCashFlow = (report: ReportData) => ({
+  ...inspect({forms:[TT133_B03_INDIRECT],reference:TT133_B03_INDIRECT.indicators[0].reference},report,'validate'),
+  coverage:'B03-DNN-indirect-only',ledgerReconciliation:'NOT_VERIFIABLE',
+} as const);
+
 export const validateTT133DirectCashFlow = (report: ReportData) => ({
   ...inspect(tt133CashFlow,report,'validate'), coverage:'B03-DNN-direct-only', ledgerReconciliation:'NOT_VERIFIABLE',
 } as const);
@@ -154,13 +161,20 @@ function cashBalanceChecks(rows:readonly Row[], balanceId:TT133DraftBalance) {
 
 
 export type TT133DraftBalance = 'B01a-DNN' | 'B01b-DNN';
-export const tt133DraftForms = (choice: TT133DraftBalance, includeCash = false): readonly Form[] =>
-  [choice === 'B01a-DNN' ? TT133_B01A : TT133_B01B,TT133_B02,...(includeCash ? [TT133_B03_DIRECT] : [])];
+export const tt133DraftForms = (choice: TT133DraftBalance, includeCash = false, method: CashMethod133 = 'direct'): readonly Form[] =>
+  [choice === 'B01a-DNN' ? TT133_B01A : TT133_B01B,TT133_B02,...(includeCash ? [tt133CashForm(method)] : [])];
 
-export function buildTT133Draft(data: ReportData, choice: TT133DraftBalance, includeCash = false) {
+export function buildTT133Draft(data: ReportData, choice: TT133DraftBalance, includeCash = false, method: CashMethod133 = 'direct') {
   const selected = choice === 'B01a-DNN' ? tt133Balance : tt133ClassifiedBalance;
-  const report = inspect({...selected,forms:tt133DraftForms(choice,includeCash)},data,'compile');
-  return includeCash ? {...report,issues:[...report.issues,...cashBalanceChecks(report.rows,choice)]} : report;
+  const report = inspect({...selected,forms:tt133DraftForms(choice,includeCash,method)},data,'compile');
+  if (!includeCash) return report;
+  const issues = [...report.issues,...cashBalanceChecks(report.rows,choice)];
+  if (method === 'indirect') for (const period of PERIODS) {
+    const read = (form:string,code:string) => report.rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
+    issues.push(compare({id:'CASH_PROFIT_RECONCILIATION',form:'B03-DNN',code:'01',period,
+      formula:'B03.01 = B02.50',reference:TT133_B03_INDIRECT.indicators[0].reference},read('B03-DNN','01'),read('B02-DNN','50')));
+  }
+  return {...report,issues};
 }
 
 export const validateTT99BaseIncome = (data: ReportData) => ({

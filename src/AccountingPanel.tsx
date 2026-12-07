@@ -5,8 +5,8 @@ import { TT58_FORMS } from './accounting/tt58';
 import { TT133_B02, TT133_B01A } from './accounting/tt133';
 import { TT133_B01B } from './accounting/tt133-b01b';
 import { tt133DraftForms,tt99ValidatorForms } from './accounting/report';
-import type { TT133DraftBalance, TT99Check } from './accounting/report';
-import { TT133_B03_DIRECT } from './accounting/tt133-b03';
+import type { TT133DraftBalance, CashMethod133, TT99Check } from './accounting/report';
+import { TT133_B03_DIRECT, TT133_B03_INDIRECT } from './accounting/tt133-b03';
 import { REGIMES, tt58Obligation } from './accounting/regimes';
 import type { TT58Context } from './accounting/regimes';
 import { checkTT58Snapshot, isFullAnnualPeriod } from './accounting/snapshot';
@@ -14,6 +14,7 @@ import type { TT58Snapshot, TT58ReportMetadata } from './accounting/snapshot';
 import { readTT58Tsv, tt58Template, TT58_TSV_BYTES } from './accounting/tt58-tsv';
 import { exportAccountingDraft } from './accounting/tt58-excel';
 import TT58DraftPrint from './accounting/TT58DraftPrint';
+import F01Panel from './accounting/F01Panel';
 import './tt99.css';
 import './accounting/panel.css';
 
@@ -38,12 +39,12 @@ const obligationText = {
 };
 
 const tt133Forms = {
-  'B01a-DNN':[TT133_B01A], 'B01b-DNN':[TT133_B01B], 'B02-DNN':[TT133_B02], 'B03-DNN':[TT133_B03_DIRECT],
+  'B01a-DNN':[TT133_B01A], 'B01b-DNN':[TT133_B01B], 'B02-DNN':[TT133_B02], 'B03-DNN':[TT133_B03_DIRECT], 'B03-DNN-indirect':[TT133_B03_INDIRECT],
   'B01a+B03':[TT133_B01A,TT133_B03_DIRECT], 'B01b+B03':[TT133_B01B,TT133_B03_DIRECT],
 } as const;
 type TT133FormChoice = keyof typeof tt133Forms;
 const tt133Choices = Object.keys(tt133Forms) as TT133FormChoice[];
-const choiceLabel = (id:TT133FormChoice) => id === 'B03-DNN' || id.endsWith('+B03') ? id+' (B03 trực tiếp)' : id;
+const choiceLabel = (id:TT133FormChoice) => id === 'B03-DNN-indirect' ? 'B03-DNN (gián tiếp)' : id === 'B03-DNN' || id.endsWith('+B03') ? id+' (B03 trực tiếp)' : id;
 
 export default function AccountingPanel({mode}: {mode: Mode}) {
   const t = panelText[mode];
@@ -54,17 +55,19 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const [law, setLaw] = useState<TT58Context['otherLegalRequirement']>('unknown');
   const [election, setElection] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  const [validationRegime, setValidationRegime] = useState<keyof typeof tt133Forms | 'TT58' | 'TT99'>('TT58');
+  const [validationRegime, setValidationRegime] = useState<keyof typeof tt133Forms | 'TT58' | 'TT99' | 'F01'>('TT58');
   const [draftRegime, setDraftRegime] = useState<'TT58'|'TT133'>('TT58');
   const [draftBalance, setDraftBalance] = useState<TT133DraftBalance>('B01a-DNN');
   const [includeCash, setIncludeCash] = useState(false);
+  const [cashMethod, setCashMethod] = useState<CashMethod133>('direct');
   const [eligible133, setEligible133] = useState(false);
   const [cashCheck99, setCashCheck99] = useState<TT99Check>('income');
   const tt133Compile = mode === 'compile' && draftRegime === 'TT133';
-  const tt133Validate = mode === 'validate' && validationRegime !== 'TT58' && validationRegime !== 'TT99';
+  const f01Validate = mode === 'validate' && validationRegime === 'F01';
+  const tt133Validate = mode === 'validate' && validationRegime !== 'TT58' && validationRegime !== 'TT99' && validationRegime !== 'F01';
   const tt99Validate = mode === 'validate' && validationRegime === 'TT99';
-  const regime = tt99Validate ? 'TT99' : tt133Compile || tt133Validate ? 'TT133' : 'TT58';
-  const forms = tt133Compile ? tt133DraftForms(draftBalance,includeCash)
+  const regime = tt99Validate ? 'TT99' : tt133Compile || tt133Validate || f01Validate ? 'TT133' : 'TT58';
+  const forms = tt133Compile ? tt133DraftForms(draftBalance,includeCash,cashMethod)
     : tt133Validate ? tt133Forms[validationRegime] : tt99Validate ? [tt99ValidatorForms[cashCheck99]] : TT58_FORMS;
   const paired = tt133Validate && (validationRegime === 'B01a+B03' || validationRegime === 'B01b+B03');
   const [comparable, setComparable] = useState(false);
@@ -103,7 +106,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       const bytes = await file.arrayBuffer();
       const data = readTT58Tsv(file.name,new TextDecoder('utf-8',{fatal:true}).decode(bytes),mode,forms);
       const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' && !tt133Compile ? context : undefined,mode,data,
-        tt133Draft:tt133Compile && eligible133 ? {balance:draftBalance,eligibleAndGoingConcern:true,includeCash:includeCash ? true : undefined} : undefined,
+        tt133Draft:tt133Compile && eligible133 ? {balance:draftBalance,eligibleAndGoingConcern:true,includeCash:includeCash ? true : undefined,cashMethod:includeCash ? cashMethod : undefined} : undefined,
         tt99Check:tt99Validate ? cashCheck99 : undefined,
         validationRegime:tt133Validate ? 'TT133' : tt99Validate ? 'TT99' : undefined,
         validationForm:tt133Validate && validationRegime !== 'B02-DNN' ? validationRegime : undefined,comparableStatements:paired && comparable ? true : undefined});
@@ -120,9 +123,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   return <main className="tt99 finance-beta" aria-label={t.title}>
     <header className="tt-head"><div><p className="tt-kicker">Thử nghiệm · {REGIMES[regime].document}</p><h1>{t.title}</h1>
       <p>{mode === 'compile'
-        ? tt133Compile ? 'Lập một mẫu B01, B02-DNN và tùy chọn B03 trực tiếp từ chỉ tiêu có căn cứ. Chưa có B09-DNN, F01-DNN hoặc nhập sổ tự động.'
+        ? tt133Compile ? 'Lập một mẫu B01, B02-DNN và tùy chọn B03 theo phương pháp đã chọn từ chỉ tiêu có căn cứ. Chưa lập B09-DNN hoặc F01-DNN trong bản nháp; chưa nhập sổ tự động.'
           : 'Lập B01-DNSN và B02-DNSN từ chỉ tiêu đã tổng hợp có căn cứ, chưa nhập sổ tự động.'
-        : (tt99Validate ? (cashCheck99==='income' ? 'Kiểm tra số học B02-DN theo TT99; chưa xác minh lãi trên cổ phiếu hoặc đối chiếu tài khoản.' : forms[0].id === 'B01-DN' ? 'Kiểm tra số học B01-DN mẫu doanh nghiệp hoạt động liên tục và đối chiếu tổng tài sản với tổng nguồn vốn.' : 'Kiểm tra số học B03-DN theo phương pháp đã chọn. Chưa đối chiếu B01/B02 hoặc sổ tiền.')
+        : f01Validate ? 'Kiểm tra Bảng cân đối tài khoản F01-DNN theo TT133, không thay dữ liệu nguồn.' : (tt99Validate ? (cashCheck99==='income' ? 'Kiểm tra số học B02-DN theo TT99; chưa xác minh lãi trên cổ phiếu hoặc đối chiếu tài khoản.' : forms[0].id === 'B01-DN' ? 'Kiểm tra số học B01-DN mẫu doanh nghiệp hoạt động liên tục và đối chiếu tổng tài sản với tổng nguồn vốn.' : 'Kiểm tra số học B03-DN theo phương pháp đã chọn. Chưa đối chiếu B01/B02 hoặc sổ tiền.')
           : tt133Validate ? (paired ? 'Kiểm tra số học và đối chiếu tiền đầu/cuối kỳ giữa B01 và B03 trực tiếp. Chưa kiểm tra đủ bộ TT133.'
             : 'Chỉ kiểm tra số học '+forms[0].id+' mẫu mặc định. Chưa kiểm tra đủ bộ TT133.')
           : 'Kiểm tra độc lập mã chỉ tiêu và số học B01-DNSN/B02-DNSN.') + ' Chép số từ báo cáo đã lập vào mẫu TSV; chưa đọc trực tiếp tệp MISA, FAST, Excel hoặc XML.'}</p>
@@ -133,7 +136,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       {mode === 'compile' && <>
         <label className="field">Thông tư lập bản nháp<select value={draftRegime} onChange={e=>{
           const next = e.target.value === 'TT133' ? 'TT133' : 'TT58';
-          reset(); setFile(null); setEligible133(false); setIncludeCash(false); setDraftRegime(next);
+          reset(); setFile(null); setEligible133(false); setIncludeCash(false); setCashMethod('direct'); setDraftRegime(next);
           setSelectedForm(next === 'TT133' ? draftBalance : TT58_FORMS[0].id);
         }}><option value="TT58">TT58/2026/TT-BTC</option><option value="TT133">TT133/2016/TT-BTC</option></select></label>
         {tt133Compile && <>
@@ -145,7 +148,10 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
           Doanh nghiệp thuộc phạm vi TT133 và hoạt động liên tục</label>
           <label className="tt-check finance-wide"><input type="checkbox" checked={includeCash} onChange={e=>{
             reset(); setFile(null); setIncludeCash(e.target.checked); setSelectedForm(draftBalance);
-          }}/> Thêm B03-DNN theo phương pháp trực tiếp</label>
+          }}/> {cashMethod==='direct' ? 'Thêm B03-DNN theo phương pháp trực tiếp' : 'Thêm B03-DNN theo phương pháp gián tiếp'}</label>
+          {includeCash && <label className="field">Phương pháp lập B03-DNN<select value={cashMethod} onChange={e=>{
+            reset(); setFile(null); setCashMethod(e.target.value==='indirect'?'indirect':'direct'); setSelectedForm(draftBalance);
+          }}><option value="direct">Trực tiếp</option><option value="indirect">Gián tiếp</option></select></label>}
         </>}
         <label className="field">Tên doanh nghiệp<input maxLength={180} value={meta.company} onChange={e=>changeMeta(e,'company')}/></label>
         <label className="field">Địa chỉ doanh nghiệp<input maxLength={350} value={meta.address} onChange={e=>changeMeta(e,'address')}/></label>
@@ -169,19 +175,20 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         </>}
       </>}
       {mode === 'validate' && <label className="field">Chọn chế độ kiểm tra<select value={validationRegime} onChange={e=>{
-        const next = tt133Choices.find(choice=>choice===e.target.value) ?? (e.target.value === 'TT99' ? 'TT99' : 'TT58');
+        const next = tt133Choices.find(choice=>choice===e.target.value) ?? (e.target.value === 'TT99' ? 'TT99' : e.target.value === 'F01' ? 'F01' : 'TT58');
         reset(); setValidationRegime(next);setFile(null);setComparable(false);setCashCheck99('income');
-        setSelectedForm(next === 'TT58' ? TT58_FORMS[0].id : next === 'TT99' ? tt99ValidatorForms.income.id : tt133Forms[next][0].id);
-      }}><option value="TT58">TT58 · B01/B02-DNSN</option><option value="TT99">TT99 · B01/B02/B03-DN</option>{tt133Choices.map(id=><option key={id} value={id}>TT133 · {choiceLabel(id)}</option>)}</select></label>}
+        setSelectedForm(next === 'F01' ? 'F01-DNN' : next === 'TT58' ? TT58_FORMS[0].id : next === 'TT99' ? tt99ValidatorForms.income.id : tt133Forms[next][0].id);
+      }}><option value="TT58">TT58 · B01/B02-DNSN</option><option value="TT99">TT99 · B01/B02/B03-DN</option><option value="F01">TT133 · F01-DNN</option>{tt133Choices.map(id=><option key={id} value={id}>TT133 · {choiceLabel(id)}</option>)}</select></label>}
       {tt99Validate && <label className="field">Mẫu TT99 kiểm tra<select value={cashCheck99} onChange={e=>{
         const check = e.target.value === 'cash-direct' || e.target.value === 'cash-indirect' || e.target.value === 'balance' || e.target.value === 'balance-stock' ? e.target.value : 'income';
         reset(); setFile(null); setCashCheck99(check); setSelectedForm(tt99ValidatorForms[check].id);
       }}><option value="income">B02-DN</option><option value="balance">B01-DN · Không phải công ty cổ phần</option>
         <option value="balance-stock">B01-DN · Công ty cổ phần</option><option value="cash-direct">B03-DN · Trực tiếp</option>
         <option value="cash-indirect">B03-DN · Gián tiếp</option></select></label>}
+      {!f01Validate && <>
       {paired && <label className="tt-check finance-wide"><input type="checkbox" checked={comparable} onChange={e=>{reset();setComparable(e.target.checked);}}/>
         Hai báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày</label>}
-      <label className="field finance-wide">{tt133Validate ? 'Tệp báo cáo TT133 TSV' : tt99Validate ? 'Tệp báo cáo TT99 TSV' : t.input}<input key={mode === 'compile' ? draftRegime+'-'+draftBalance+'-'+includeCash : validationRegime+'-'+cashCheck99} accept=".tsv,text/tab-separated-values" type="file" onChange={changeFile}/></label>
+      <label className="field finance-wide">{tt133Validate ? 'Tệp báo cáo TT133 TSV' : tt99Validate ? 'Tệp báo cáo TT99 TSV' : t.input}<input key={mode === 'compile' ? draftRegime+'-'+draftBalance+'-'+includeCash+'-'+cashMethod : validationRegime+'-'+cashCheck99} accept=".tsv,text/tab-separated-values" type="file" onChange={changeFile}/></label>
       <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
       <div className="tt-actions finance-wide">
         <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF'+tt58Template(mode,forms)],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-'+regime+'-'+mode+'.tsv')}>{t.template}</button>
@@ -191,7 +198,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
           <button className="button" type="button" onClick={()=>window.print()}>In / lưu PDF bản nháp</button>
         </>}
       </div>
+      </>}
     </fieldset>
+    {f01Validate && <F01Panel download={download}/>}
     {snapshot && mode === 'compile' && <TT58DraftPrint snapshot={snapshot}/>}
     {busy && <p role="status">Đang kiểm tra tệp…</p>}
     {snapshot && <>

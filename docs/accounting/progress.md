@@ -72,3 +72,9 @@
 - File: src/accounting/{tt99-b01,tt99-b03,regimes,report,snapshot}.ts, src/AccountingPanel.tsx, tests/accounting-regimes-workflow.test.ts, tests/e2e/accounting-tt58.spec.ts. Mẫu, số liệu và căn cứ xem indicator-mapping.md.
 - Kiểm thử local: 119 unit/integration PASS, gồm biến thể vốn cổ phần, sai dấu, sai số, thiếu dòng, chọn sai phương pháp. Chạy Chromium và build/dry-run; kết quả cuối theo SHA và CI của nhánh.
 - Không tuyên bố đã đối chiếu sổ, kiểm tra B09, hoặc nghiệm thu XML. Tiếp theo: TT133 gián tiếp/F01/B09, đối chiếu và nhập sổ TT58, rà soát hoàn chỉnh nguồn kế toán TT99 và HTKK round-trip.
+
+## TT133: B03 gián tiếp và kiểm tra F01-DNN
+- B03 gián tiếp: lập bản nháp từ chỉ tiêu có căn cứ và kiểm tra độc lập theo mẫu TT133; không tái sử dụng mã 08 của TT99. Chọn phương pháp riêng; đổi phương pháp cần nạp tệp đúng mẫu. Kiểm B03.01 so với B02.50 cho cùng kỳ khi lập nháp; giữ đối chiếu tiền B03.60/70 với B01.110.
+- F01-DNN: nhập mẫu TSV cục bộ, kiểm số dư đầu + biến động = số dư cuối theo giá trị Nợ trừ Có từng dòng; kiểm 6 tổng và 3 quan hệ Nợ/Có khi phạm vi đủ và không cộng trùng. Ô trống/thiếu nguồn không thành 0. Bảo toàn số lớn và lỗi có tên tệp/dòng gốc. Chưa tự lập/nộp F01 từ sổ.
+- Nguồn: TT133 Công báo 1103+1104 mục 2.4.4.1.2 tr.45–51; 1105+1106 Phụ lục 2, mẫu B03 gián tiếp và F01. Căn cứ chi tiết xem indicator-mapping.md.
+- Files: src/accounting/{tt133-b03,tt133-f01,F01Panel,report,regimes,snapshot}, src/AccountingPanel.tsx, tests/accounting-f01.test.ts, tests/accounting-regimes-workflow.test.ts, tests/e2e/accounting-tt58.spec.ts. 122 unit/integration PASS; CI chưa xác nhận. Chưa nghiệm thu B09 và đối chiếu sổ; không merge hoặc deploy.
