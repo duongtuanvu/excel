@@ -1,3 +1,4 @@
+import { compareTT99TradeBooks } from './tt99-trade-books.ts';
 import { financialTrendWarnings } from './anomalies.ts';
 import { reconcilePriorBalance } from './prior-balance.ts';
 import type { PriorBalance } from './prior-balance.ts';
@@ -34,6 +35,7 @@ export type TT58SnapshotInput = {
   data: ReportData;
   tt58BookDetails?: readonly TT58BookSelection[];
   tt58ScopeConfirmed?: true;
+  tt99TradeBooks?: {sourceId:string;tsv:string;scopeConfirmed:true};
 };
 
 function canonical(value: unknown): string {
@@ -115,7 +117,10 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
   if (payload.analytics && payload.analytics.comparableYears!==true)
     throw new Error('Cần xác nhận số so sánh và số năm nay có thể so sánh trước khi phân tích.');
   const analytics=payload.analytics ? financialTrendWarnings(regime,calculation.rows,payload.analytics.thresholdPct) : [];
-  const checked = f01 || prior || payload.analytics ? {...calculation,issues:[...calculation.issues,...(f01?.issues ?? []),...priorIssues,...analytics]} : calculation;
+  if (payload.tt99TradeBooks && (regime!=='TT99'||payload.mode!=='validate'||!calculation.rows.some(row=>row.form==='B01-DN')))
+    throw new Error('Chỉ đối chiếu sổ 131/331 trong bộ kiểm TT99 có B01-DN.');
+  const trade=payload.tt99TradeBooks ? compareTT99TradeBooks(payload.tt99TradeBooks,payload.data) : [];
+  const checked = f01 || prior || payload.analytics || trade.length ? {...calculation,issues:[...calculation.issues,...(f01?.issues ?? []),...priorIssues,...analytics,...trade]} : calculation;
   const obligation = payload.context ? tt58Obligation(payload.context) : null;
   return freeze({ payload, calculation:checked, f01, obligation, checkedAt: new Date().toISOString(),
     fingerprint: await sha256(payload), release: 'DRAFT_ONLY' as const, ledgerReconciliation: 'NOT_VERIFIABLE' as const });

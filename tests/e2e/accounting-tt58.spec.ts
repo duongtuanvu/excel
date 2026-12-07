@@ -557,3 +557,27 @@ test('TT99 B09 V.7 checks gross inventory independently of its provisions',async
   await expect(page.getByText(/B01.141 = tổng giá gốc tồn kho B09 V.7.*Lệch 1 VND/)).toBeVisible();
   await expect(page.getByRole('row',{name:/^141 /})).toContainText('91');
 });
+
+test('TT99 B01 reconciles independently sourced 131/331 after scope confirmation',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('balance');
+  const mimeType='text/tab-separated-values';
+  const report='Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01-DN\t131\tHiện tại\t136\tB01';
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'b01.tsv',mimeType,buffer:Buffer.from(report)});
+  await page.getByText('Đối chiếu sổ chi tiết 131/331 TT99 (tùy chọn)',{exact:true}).click();
+  const ledger=['Kỳ\tTài khoản\tBên số dư\tKỳ hạn\tMã đối tượng\tSố dư\tCăn cứ',
+    'Cuối năm\t131\tNợ\tNgắn hạn\tKH1\t100\tSổ chi tiết, dòng 3',
+    'Cuối năm\t131\tNợ\tNgắn hạn\tKH2\t35\tSổ chi tiết, dòng 8',
+    'Cuối năm\t131\tCó\tNgắn hạn\tKH3\t19\tSổ chi tiết, dòng 9'].join('\n');
+  await page.getByLabel('Tệp sổ chi tiết 131/331').setInputFiles({name:'so-131-331.tsv',mimeType,buffer:Buffer.from(ledger)});
+  const go=page.getByRole('button',{name:'Kiểm tra số học'});
+  await expect(go).toBeDisabled();
+  await page.getByRole('checkbox',{name:/Sổ 131\/331 cùng doanh nghiệp/}).check();
+  await go.click();
+  const issue=page.getByRole('listitem').filter({hasText:/B01.131 = cộng số dư 131\/Nợ\/Ngắn hạn.*Lệch 1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/so-131-331.tsv · Dòng 3/)).toBeVisible();
+  await expect(page.getByRole('row',{name:/^131 /})).toContainText('136');
+});

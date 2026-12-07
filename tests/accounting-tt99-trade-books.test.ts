@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {compareTT99TradeBooks,TT99_TRADE_BOOK_TEMPLATE} from '../src/accounting/tt99-trade-books.ts';
+
+const row=(acc:string,side:string,term:string,id:string,balance:string,period='Cuối năm') =>
+  [period,acc,side,term,id,balance,'Sổ công nợ '+id].join('\t');
+const fn=(rows:string[])=>compareTT99TradeBooks({sourceId:'so.tsv',tsv:TT99_TRADE_BOOK_TEMPLATE+rows.join('\n'),scopeConfirmed:true},{
+  'B01-DN':{current:{
+    '131':{status:'value',text:'9007199254740993.11',evidence:{sourceId:'B01.xlsx',location:'C12'}},
+    '312':{status:'value',text:'12',evidence:{sourceId:'B01.xlsx',location:'C20'}},
+    '331':{status:'value',text:'0',evidence:{sourceId:'B01.xlsx',location:'C32'}},
+  },comparison:{'132':{status:'value',text:'8',evidence:{sourceId:'B01.xlsx',location:'D13'}}}},
+});
+test('TT99 trade ledger keeps opposing sides, maturity and year independent',()=>{
+  const issues=fn([row('131','Nợ','Ngắn hạn','KH1','9007199254740993.01'),row('131','Nợ','Ngắn hạn','KH2','.09'),
+    row('131','Có','Ngắn hạn','KH1','12'),row('331','Có','Dài hạn','NCC1','KPH'),
+    row('331','Nợ','Ngắn hạn','NCC1','8','Đầu năm'),row('131','Nợ','Dài hạn','KH1','9')]);
+  assert.deepEqual(issues.map(i=>[i.code,i.period,i.status,i.difference]),[
+    ['131','current','ERROR','0.01'],['312','current','PASS','0'],['331','current','PASS','0'],['132','comparison','PASS','0'],['211','current','NOT_VERIFIABLE',undefined],
+  ]);
+  assert.deepEqual(issues[0].evidence.map(e=>e.sourceId),['B01.xlsx','so.tsv','so.tsv']);
+});
+test('trade ledger fails closed for duplicates, unclassified maturity, negative balances and gaps',()=>{
+  const a=row('131','Nợ','Ngắn hạn','Kh1','3');
+  assert.throws(()=>fn([a,row('131','Nợ','Ngắn hạn','KH1','4')]),/trùng đối tượng/);
+  assert.throws(()=>fn([row('131','Nợ','?','KH1','3')]),/kỳ hạn đã phân loại/);
+  assert.throws(()=>fn([row('131','Nợ','Ngắn hạn','KH1','-3')]),/không âm/);
+  assert.throws(()=>fn([row('131','Nợ','Ngắn hạn','KH1','')]),/cần kỳ/);
+});
