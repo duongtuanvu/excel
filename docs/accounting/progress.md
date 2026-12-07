@@ -182,3 +182,8 @@
 ## TT133: B09 V.3/V.9 đối chiếu công nợ với B01a/B01b
 - Kiểm độc lập bốn dòng phải thu/phải trả và trả trước/nhận trước theo đầu/cuối năm. B01a dùng tổng, B01b cộng đúng ngắn hạn và dài hạn từ hai mã có căn cứ. Không cộng lần hai dòng “Trong đó”; thiếu một kỳ hạn không coi là 0.
 - Căn cứ V.3 tr.11 và V.9 tr.14, Công báo 1105+1106. PASS 154 unit/integration, 29 Chromium BCTC và typecheck/build. Chưa đầy đủ B09; hoãn XML.
+
+## TT133: đối chiếu sổ chi tiết 131/331 với B01a và B01b
+- B01a tổng hợp hai nhóm kỳ hạn khi đã xác nhận đủ từng nhóm; B01b đối chiếu từng kỳ hạn theo mã riêng của mẫu. Thiếu kỳ hạn ở B01a trả NOT_VERIFIABLE, không coi là 0; giữ dấu vết từng dòng sổ.
+- Căn cứ phụ lục TT133, Công báo 1103+1104, mẫu B01a/B01b và hướng dẫn các chỉ tiêu phải thu, phải trả. Chỉ xác minh các nhóm sổ do người nhập xác nhận; chưa xác minh định dạng gốc MISA/FAST.
+- PASS 155 unit/integration, 30 Chromium BCTC và build/typecheck. Chưa merge/deploy.

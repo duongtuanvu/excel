@@ -1,4 +1,4 @@
-import { compareTT99TradeBooks } from './tt99-trade-books.ts';
+import { compareTradeBooks } from './tt99-trade-books.ts';
 import { financialTrendWarnings } from './anomalies.ts';
 import { reconcilePriorBalance } from './prior-balance.ts';
 import type { PriorBalance } from './prior-balance.ts';
@@ -35,7 +35,7 @@ export type TT58SnapshotInput = {
   data: ReportData;
   tt58BookDetails?: readonly TT58BookSelection[];
   tt58ScopeConfirmed?: true;
-  tt99TradeBooks?: {sourceId:string;tsv:string;scopeConfirmed:true};
+  tradeBooks?: {sourceId:string;tsv:string;scopeConfirmed:true};
 };
 
 function canonical(value: unknown): string {
@@ -117,9 +117,13 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
   if (payload.analytics && payload.analytics.comparableYears!==true)
     throw new Error('Cần xác nhận số so sánh và số năm nay có thể so sánh trước khi phân tích.');
   const analytics=payload.analytics ? financialTrendWarnings(regime,calculation.rows,payload.analytics.thresholdPct) : [];
-  if (payload.tt99TradeBooks && (regime!=='TT99'||payload.mode!=='validate'||!calculation.rows.some(row=>row.form==='B01-DN')))
-    throw new Error('Chỉ đối chiếu sổ 131/331 trong bộ kiểm TT99 có B01-DN.');
-  const trade=payload.tt99TradeBooks ? compareTT99TradeBooks(payload.tt99TradeBooks,payload.data) : [];
+  const tradeForm=calculation.rows.find(row=>row.form==='B01-DN'||row.form==='B01a-DNN'||row.form==='B01b-DNN')?.form;
+  let trade:ReturnType<typeof compareTradeBooks>=[];
+  if(payload.tradeBooks){
+    if(payload.mode!=='validate'||(tradeForm!=='B01-DN'&&tradeForm!=='B01a-DNN'&&tradeForm!=='B01b-DNN'))
+      throw new Error('Chỉ đối chiếu sổ 131/331 trong bộ kiểm TT99 hoặc TT133 có B01 tương ứng.');
+    trade=compareTradeBooks(payload.tradeBooks,payload.data,tradeForm);
+  }
   const checked = f01 || prior || payload.analytics || trade.length ? {...calculation,issues:[...calculation.issues,...(f01?.issues ?? []),...priorIssues,...analytics,...trade]} : calculation;
   const obligation = payload.context ? tt58Obligation(payload.context) : null;
   return freeze({ payload, calculation:checked, f01, obligation, checkedAt: new Date().toISOString(),

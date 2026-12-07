@@ -100,7 +100,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const analyzeTrend=mode==='validate'&&!f01Validate&&forms.some(form=>form.id.startsWith('B02'));
   const thresholdValid=/^[0-9]{1,4}$/.test(trendThreshold) && +trendThreshold>=1 && +trendThreshold<=1000;
   const priorForm=mode==='validate'&&!f01Validate?forms.find(form=>form.id.startsWith('B01')):undefined;
-  const canCheckTT99Trade = tt99Validate && !!priorForm;
+  const canCheckTrade = (tt99Validate || tt133Validate) && !!priorForm;
   const paired = tt133Validate && (validationRegime === 'B01a+B03' || validationRegime === 'B01b+B03');
   const pairedNotes = tt133Validate && validationRegime.endsWith('+B09');
   const grouped133Notes = pairedNotes && validationRegime!=='B02+B09';
@@ -182,7 +182,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         data:readTT58Tsv('Năm trước: '+priorFile.name,new TextDecoder('utf-8',{fatal:true}).decode(await priorFile.arrayBuffer()),'validate',[priorForm]),
       } : undefined;
       const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' && regime==='TT58' ? context : undefined,mode,data,tt133F01,priorBalance,
-        tt99TradeBooks:canCheckTT99Trade && bookFile && bookScope ? {sourceId:bookFile.name,
+        tradeBooks:canCheckTrade && bookFile && bookScope ? {sourceId:bookFile.name,
           tsv:new TextDecoder('utf-8',{fatal:true}).decode(await bookFile.arrayBuffer()),scopeConfirmed:true} : undefined,
         analytics:analyzeTrend && trendOn && trendComparable ? {thresholdPct:Number(trendThreshold),comparableYears:true} : undefined,
         tt99Draft:tt99Compile && tt99Eligible ? tt99Draft : undefined,
@@ -349,10 +349,10 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         {f01File && <label className="tt-check"><input type="checkbox" checked={f01Scope} onChange={e=>{reset();setF01Scope(e.target.checked);}}/>
           Sổ F01 đúng doanh nghiệp, kỳ và đơn vị; các dòng cộng tổng đủ phạm vi và không trùng</label>}
       </details>}
-      {canCheckTT99Trade && <details className="finance-wide" key={'tt99-trade-'+cashCheck99}>
-        <summary>Đối chiếu sổ chi tiết 131/331 TT99 (tùy chọn)</summary>
-        <p>Dùng số dư sổ đã chốt, một dòng mỗi đối tượng, tài khoản, bên số dư, kỳ hạn và thời điểm. Không nhập dòng tổng, số phát sinh hay số đã bù trừ hai bên. Chưa đọc trực tiếp file MISA/FAST.</p>
-        <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF'+TT99_TRADE_BOOK_TEMPLATE],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-TT99-chi-tiet-131-331.tsv')}>Tải mẫu sổ chi tiết 131/331</button>
+      {canCheckTrade && <details className="finance-wide" key={'trade-'+validationRegime+'-'+cashCheck99}>
+        <summary>Đối chiếu sổ chi tiết 131/331 {regime} (tùy chọn)</summary>
+        <p>Dùng số dư sổ đã chốt, một dòng mỗi đối tượng, tài khoản, bên số dư, kỳ hạn và thời điểm. Không nhập dòng tổng, số phát sinh hay số đã bù trừ hai bên. B01a-DNN cần đủ hai kỳ hạn cho mỗi bên (ghi KPH hoặc 0 có căn cứ nếu không có số dư). Chưa đọc trực tiếp file MISA/FAST.</p>
+        <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF'+TT99_TRADE_BOOK_TEMPLATE],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-'+regime+'-chi-tiet-131-331.tsv')}>Tải mẫu sổ chi tiết 131/331</button>
         <label className="field">Tệp sổ chi tiết 131/331<input type="file" accept=".tsv,text/tab-separated-values" onChange={e=>{
           reset();setBookScope(false);
           const next=e.target.files?.[0]??null;
@@ -383,7 +383,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
           try { download(new Blob([reportCheckWorkbook(forms)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'KySheet-'+regime+'-kiem-tra.xlsx'); }
           catch { setError('Không tạo được tệp mẫu XLSX.'); }
         }}>Tải mẫu Excel kiểm tra</button>}
-        <button className="button primary" type="button" disabled={(!file && !canBuildFromBooks) || (analyzeTrend && trendOn && (!trendComparable || !thresholdValid)) || (!!priorFile && (!priorAgree || Object.values(priorDates).some(date=>!date))) || ((regime==='TT58'||canCheckTT99Trade)&&!!bookFile&&!bookScope) || ((paired || pairedNotes || grouped99) && !comparable) || (tt133Compile && (!eligible133 || (!!f01File && !f01Scope))) || (tt99Compile && !tt99Eligible)} onClick={()=>void run()}>{t.action}</button>
+        <button className="button primary" type="button" disabled={(!file && !canBuildFromBooks) || (analyzeTrend && trendOn && (!trendComparable || !thresholdValid)) || (!!priorFile && (!priorAgree || Object.values(priorDates).some(date=>!date))) || ((regime==='TT58'||canCheckTrade)&&!!bookFile&&!bookScope) || ((paired || pairedNotes || grouped99) && !comparable) || (tt133Compile && (!eligible133 || (!!f01File && !f01Scope))) || (tt99Compile && !tt99Eligible)} onClick={()=>void run()}>{t.action}</button>
         {snapshot && mode === 'validate' && <button className="button" type="button" onClick={()=>{
           try { download(new Blob([exportCheckWorkbook(snapshot)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),
             'KySheet-'+regime+'-KET-QUA-NOI-BO.xlsx'); }
@@ -405,7 +405,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
     {snapshot && <>
       <section aria-label="Kết quả kiểm tra" className="finance-results">
         <h2>Kết quả kiểm tra</h2>
-        <p role="status">{snapshot.calculation.issues.filter(i=>i.status==='PASS').length} đạt · {snapshot.calculation.issues.filter(i=>i.status==='ERROR').length} lỗi · {snapshot.calculation.issues.filter(i=>i.status==='WARNING').length} cảnh báo · {snapshot.calculation.issues.filter(i=>i.status==='NOT_VERIFIABLE'||i.status==='REVIEW_REQUIRED').length} mục chưa xác minh. {(snapshot.payload.tt58BookDetails || snapshot.payload.tt99TradeBooks) ? 'Đã xử lý các mã có nguồn chi tiết; chưa đối chiếu toàn bộ sổ.' : 'Đối chiếu sổ: chưa thực hiện.'}</p>
+        <p role="status">{snapshot.calculation.issues.filter(i=>i.status==='PASS').length} đạt · {snapshot.calculation.issues.filter(i=>i.status==='ERROR').length} lỗi · {snapshot.calculation.issues.filter(i=>i.status==='WARNING').length} cảnh báo · {snapshot.calculation.issues.filter(i=>i.status==='NOT_VERIFIABLE'||i.status==='REVIEW_REQUIRED').length} mục chưa xác minh. {(snapshot.payload.tt58BookDetails || snapshot.payload.tradeBooks) ? 'Đã xử lý các mã có nguồn chi tiết; chưa đối chiếu toàn bộ sổ.' : 'Đối chiếu sổ: chưa thực hiện.'}</p>
         <label className="tt-check"><input type="checkbox" checked={checksOnly} onChange={e=>setChecksOnly(e.target.checked)}/> Ẩn phép kiểm tra đạt</label>
         <ul>{snapshot.calculation.issues.filter(i=>!checksOnly || i.status!=='PASS').map((i,index)=><ReviewIssue key={index}
           issue={i} onSelect={i.code && (i.form==='F01-DNN' ? snapshot.f01?.rows.some(row=>row.code===i.code)

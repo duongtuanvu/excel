@@ -583,3 +583,29 @@ test('TT99 B01 reconciles independently sourced 131/331 after scope confirmation
   await expect(issue.getByText(/so-131-331.tsv · Dòng 3/)).toBeVisible();
   await expect(page.getByRole('row',{name:/^131 /})).toContainText('136');
 });
+
+test('TT133 B01a trade ledger checks opening and closing groups without silently assuming missing maturities',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01a-DNN');
+  const mimeType='text/tab-separated-values';
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'b01a.tsv',mimeType,
+    buffer:Buffer.from('Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01a-DNN\t311\tHiện tại\t8\tB01a')});
+  await page.getByText('Đối chiếu sổ chi tiết 131/331 TT133 (tùy chọn)',{exact:true}).click();
+  const h='Kỳ\tTài khoản\tBên số dư\tKỳ hạn\tMã đối tượng\tSố dư\tCăn cứ';
+  const short='Cuối năm\t331\tCó\tNgắn hạn\tNCC1\t9\tSổ chi tiết';
+  const long='Cuối năm\t331\tCó\tDài hạn\tNCC1\tKPH\tĐã rà soát';
+  const fill=(data:string)=>page.getByLabel('Tệp sổ chi tiết 131/331')
+    .setInputFiles({name:'so.tsv',mimeType,buffer:Buffer.from(data)});
+  await fill([h,short].join('\n'));
+  const run=page.getByRole('button',{name:'Kiểm tra số học'});
+  await expect(run).toBeDisabled();
+  const scope=page.getByRole('checkbox',{name:/Sổ 131\/331 cùng doanh nghiệp/});
+  await scope.check();
+  await run.click();
+  await expect(page.getByText(/B01a gộp hai kỳ hạn/)).toBeVisible();
+  await fill([h,short,long].join('\n'));
+  await scope.check();
+  await run.click();
+  await expect(page.getByText(/B01a-DNN.311 = cộng số dư 331\/Có.*Lệch -1 VND/)).toBeVisible();
+});

@@ -27,3 +27,16 @@ test('trade ledger fails closed for duplicates, unclassified maturity, negative 
   assert.throws(()=>fn([row('131','Nợ','Ngắn hạn','KH1','-3')]),/không âm/);
   assert.throws(()=>fn([row('131','Nợ','Ngắn hạn','KH1','')]),/cần kỳ/);
 });
+
+test('TT133 trade books do not borrow TT99 liability codes or assume the absent maturity is zero',async()=>{
+  const {compareTradeBooks}=await import('../src/accounting/tt99-trade-books.ts');
+  const current=(code:string,text:string)=>({[code]:{status:'value',text,evidence:{sourceId:'B01',location:code}} as const});
+  const base={sourceId:'so.tsv',tsv:TT99_TRADE_BOOK_TEMPLATE+row('331','Có','Ngắn hạn','NCC1','9'),scopeConfirmed:true} as const;
+  const b01a={'B01a-DNN':{current:current('311','8')}};
+  assert.equal(compareTradeBooks(base,b01a,'B01a-DNN')[0].status,'NOT_VERIFIABLE');
+  const complete={...base,tsv:base.tsv+'\n'+row('331','Có','Dài hạn','NCC1','KPH')};
+  const a=compareTradeBooks(complete,b01a,'B01a-DNN');
+  assert.deepEqual(a.map(x=>[x.code,x.expected,x.difference]),[['311','9','-1']]);
+  const b=compareTradeBooks(base,{'B01b-DNN':{current:current('411','9')}},'B01b-DNN');
+  assert.deepEqual(b.map(x=>[x.code,x.status]),[['411','PASS']]);
+});
