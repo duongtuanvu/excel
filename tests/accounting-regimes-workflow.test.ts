@@ -258,3 +258,19 @@ test('TT99 B09 V.7 reconciles distinct gross and reserve totals without includin
   assert.ok(wrong.some(i=>i.id==='INVALID_SIGN'&&i.code==='V7.D6'));
   assert.ok(wrong.some(i=>i.id==='TT99_B09_INVENTORY'&&i.code==='142'&&i.status==='NOT_VERIFIABLE'));
 });
+
+test('TT99 B09 adds only period construction revenue and keeps property-disposal gains or losses separate',async()=>{
+  const {buildTT99Draft,validateTT99Statement}=await import('../src/accounting/report.ts');
+  const report=(entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>[code,
+    {status:'value',text,evidence:{sourceId:'fixture-tab',location:code}} as const]));
+  const values={'VII1.1':'80','VII1.2':'20','VII1.3':'30','VII1.L':'900','VII1.4':'10','VII1.5':'5',
+    'VII2.1':'2','VII2.2':'1','VII2.3':'2','VII4.1':'40','VII4.2':'43','VII4.3':'2'};
+  const data={'B02-DN':{current:report({'01':'145','02':'5','21':'-5'})},
+    'B09-DN':{current:report(values)}};
+  const draft=buildTT99Draft(data,{companyType:'ordinary',cashMethod:'direct',eligibleAndGoingConcern:true,includeNotes:true});
+  assert.deepEqual(draft.issues.filter(i=>i.id==='TT99_B09_INCOME'&&i.period==='current').map(i=>[i.code,i.actual,i.status]),
+    [['VII1.T','145','PASS'],['VII2.T','5','PASS'],['VII4.T','-5','PASS']]);
+  const wrong=validateTT99Statement({...data,'B09-DN':{current:report({...values,'VII1.T':'1045','VII4.T':'-4'})}},'set-notes');
+  assert.ok(wrong.issues.some(i=>i.id==='FORMULA'&&i.code==='VII1.T'&&i.difference==='900'));
+  assert.ok(wrong.issues.some(i=>i.id==='TT99_B09_INCOME'&&i.code==='VII4.T'&&i.difference==='1'));
+});

@@ -270,7 +270,7 @@ export const isTT99NotesBundle = (check:TT99Check|undefined) => check?.includes(
 function tt99NotesChecks(rows:readonly Row[]):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
   const issues:Issue[]=[{id:'TT99_B09_PARTIAL_SCOPE',form:'B09-DN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền không bị hạn chế V.1, tồn kho V.7 và phần số liệu thuế VII.11; chưa kiểm toàn bộ B09-DN.'}];
+    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền, tồn kho, doanh thu, bất động sản đầu tư và thuế; chưa kiểm toàn bộ B09-DN.'}];
   for(const period of PERIODS) {
     const periodLabel=period==='current'?'cuối năm':'đầu năm';
     const formulas = [
@@ -282,6 +282,10 @@ function tt99NotesChecks(rows:readonly Row[]):Issue[] {
     ] as const;
     for(const [id,code,form,expectCode,formula,reference] of formulas)
       issues.push(compare({id,form:'B09-DN',code,period,reference,formula},read('B09-DN',code,period),read(form,expectCode,period)));
+    for(const [noteCode,indicator] of [['VII1.T','01'],['VII2.T','02'],['VII4.T','21']] as const)
+      issues.push(compare({id:'TT99_B09_INCOME',form:'B09-DN',code:noteCode,period,
+        reference:TT99_B09.indicators.find(item=>item.code===noteCode)!.reference,formula:'B09 '+noteCode+' = B02.'+indicator,
+      },read('B09-DN',noteCode,period),read('B02-DN',indicator,period)));
     const gross:Term[]=TT99_B09_INVENTORY_GROUPS.map((_,i)=>({code:'V7.G'+(i+1),sign:1}));
     const reserve:Term[]=TT99_B09_INVENTORY_GROUPS.map((_,i)=>({code:'V7.D'+(i+1),sign:-1}));
     for(const [b01Code,formula,terms] of [

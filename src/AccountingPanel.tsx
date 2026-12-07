@@ -228,9 +228,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
             Doanh nghiệp thuộc phạm vi TT99, báo cáo năm riêng và hoạt động liên tục</label>
           <label className="tt-check finance-wide"><input type="checkbox" checked={includeNotes} onChange={e=>{
             reset();setFile(null);setIncludeNotes(e.target.checked);setSelectedForm('B01-DN');
-          }}/> Thêm trích B09-DN V.1, V.7 và VII.11 (chưa đầy đủ)</label>
+          }}/> Thêm trích B09-DN V.1/V.7 và các mục số liệu VII (chưa đầy đủ)</label>
           <p className="finance-wide">Bộ báo cáo năm cần thuyết minh B09-DN đầy đủ; bản này chỉ là nháp.</p>
-          {includeNotes && <p className="finance-wide">B09 V.1/V.7: Hiện tại = cuối năm, So sánh = đầu năm; dự phòng V.7 nhập trị số dương; VII.11: năm nay và năm trước.</p>}
+          {includeNotes && <p className="finance-wide">B09 V.1/V.7: Hiện tại = cuối năm, So sánh = đầu năm; dự phòng V.7 nhập trị số dương; mục VII dùng năm nay và năm trước.</p>}
         </>}
         {tt133Compile && <>
           <label className="field">Mẫu tình hình tài chính<select value={draftBalance} onChange={e=>{

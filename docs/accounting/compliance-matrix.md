@@ -11,3 +11,11 @@
 | HTKK | UNVERIFIED | UNVERIFIED | UNVERIFIED |
 
 Loại khỏi cam kết phát hành: hợp nhất, không liên tục, ngành đặc thù, kỳ đặc biệt, hộ/cá nhân. Thiếu dữ kiện phải hiện NOT_VERIFIABLE hoặc REVIEW_REQUIRED, không quy ra PASS.
+
+## Checklist phát hành thực tế của engine dùng chung
+| Hạng mục có thể chạy trong nhánh feature | Đã hỗ trợ | Không được suy ra |
+|---|---|---|
+| Lập bản nháp năm riêng | TT99 B01/B02/B03 trực tiếp hoặc gián tiếp; TT133 hai B01, B02, B03 hai phương pháp tùy chọn, F01; TT58 B01/B02 từ nguồn đã phân loại. B09 TT99/TT133 chỉ các bảng đã ghi trong indicator-mapping.md. | Không phải bộ thuyết minh đầy đủ; không suy ra doanh nghiệp đủ điều kiện áp dụng hay các số đã khớp sổ gốc. |
+| Kiểm tra độc lập | TSV/XLSX nội bộ KySheet, số học, liên biểu có căn cứ, B01 hai kỳ liền kề cùng chế độ, cảnh báo biến động tùy chọn. | Không tự đọc mọi file gốc MISA/FAST, không kết luận gian lận hoặc đạt kiểm toán; bộ lặp số liệu năm trước khác thông tư chưa có adapter. |
+| Xuất hiện tại | Excel bản nháp, PDF qua bản in văn bản cùng snapshot, Excel kết quả kiểm tra nội bộ. | Chưa duyệt bố cục/dấu/làm tròn mọi mẫu; không nộp hồ sơ hoặc phát hành XML. |
+| Nghiệm thu | Golden tổng hợp tính độc lập, negative, tests Chromium/WebKit với commit được ghi trong progress.md. | Chưa thay cho chuyên viên kế toán rà soát đủ chỉ tiêu/ngoại lệ và kiểm thực tế HTKK riêng từng chế độ. |

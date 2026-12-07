@@ -23,15 +23,36 @@ const total=(code:string,label:string,reference:LegalReference,terms:string[]):I
   code,label,reference,terms:terms.map(code=>({code,sign:1})),
 });
 const c=TT99_B09_CASH_REF, t=TT99_B09_TAX_REF;
+const incomeRef=(section:string,page:number):LegalReference=>({
+  document:'99/2025/TT-BTC',section:'Phụ lục IV · B09-DN '+section+', Công báo 1577+1578',page,
+  url:'https://congbao.chinhphu.vn/tai-ve-van-ban-so-99-2025-tt-btc-46529-59652?format=pdf#page='+(page-1),
+});
+const goods=incomeRef('VII.1a',86), deduct=incomeRef('VII.2',87), re=incomeRef('VII.4',88);
 const pretax:LegalReference={...t,page:91,url:t.url.replace('#page=91','#page=90')};
 
 /** Local IDs for numeric excerpts. The form uses dates for V.1 and reporting years for VII.11. */
-export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích V.1, V.7 và VII.11 (chưa đầy đủ)',indicators:[
+export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích tiền, tồn kho, doanh thu và thuế (chưa đầy đủ)',indicators:[
   item('V1.1','V.1 · Tiền mặt không bị hạn chế',c),
   item('V1.2','V.1 · Tiền gửi không kỳ hạn không bị hạn chế',c),
   item('V1.3','V.1 · Tiền đang chuyển không bị hạn chế',c),
   item('V1.4','V.1 · Tương đương tiền không bị hạn chế',c),
   total('V1.T','V.1 · Cộng tiền và tương đương tiền không bị hạn chế',c,['V1.1','V1.2','V1.3','V1.4']),
+  item('VII1.1','VII.1a · Doanh thu bán sản phẩm, hàng hóa (không gồm bất động sản đầu tư)',goods),
+  item('VII1.2','VII.1a · Doanh thu dịch vụ (không gồm xây dựng)',goods),
+  item('VII1.3','VII.1a · Doanh thu dịch vụ xây dựng phát sinh trong kỳ',goods),
+  item('VII1.L','VII.1a · Doanh thu xây dựng lũy kế đến cuối kỳ (không cộng)',goods),
+  item('VII1.4','VII.1a · Doanh thu trợ cấp, trợ giá',goods),
+  item('VII1.5','VII.1a · Doanh thu khác thuộc doanh thu bán hàng và cung cấp dịch vụ',goods),
+  total('VII1.T','VII.1a · Cộng doanh thu bán hàng và cung cấp dịch vụ',goods,['VII1.1','VII1.2','VII1.3','VII1.4','VII1.5']),
+  item('VII2.1','VII.2 · Chiết khấu thương mại',deduct),
+  item('VII2.2','VII.2 · Giảm giá hàng bán',deduct),
+  item('VII2.3','VII.2 · Hàng bán bị trả lại',deduct),
+  total('VII2.T','VII.2 · Cộng các khoản giảm trừ doanh thu',deduct,['VII2.1','VII2.2','VII2.3']),
+  item('VII4.1','VII.4 · Doanh thu bán, thanh lý bất động sản đầu tư',re),
+  item('VII4.2','VII.4 · Giá trị còn lại của bất động sản đầu tư (trị số dương)',re,'non-negative'),
+  item('VII4.3','VII.4 · Chi phí nhượng bán, thanh lý bất động sản đầu tư (trị số dương)',re,'non-negative'),
+  {code:'VII4.T',label:'VII.4 · Lãi/lỗ từ bán, thanh lý bất động sản đầu tư',reference:re,
+    terms:[{code:'VII4.1',sign:1},{code:'VII4.2',sign:-1},{code:'VII4.3',sign:-1}]},
   item('VII11.P','VII.11 · Lợi nhuận kế toán trước thuế',pretax),
   item('VII11.C','VII.11 · Chi phí thuế TNDN hiện hành',t),
   item('VII11.D','VII.11 · Chi phí thuế TNDN hoãn lại',t),

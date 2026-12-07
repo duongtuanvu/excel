@@ -162,3 +162,7 @@
 ## TT99 B09 V.7: nối chi tiết tồn kho với B01
 - Hỗ trợ tám nhóm tồn kho giá gốc/dự phòng đầu và cuối năm trong bản nháp và bộ kiểm độc lập. Đối chiếu B01.141/.142/.140 với giá gốc, dấu dự phòng, và giá trị thuần; không nhầm dở dang hoặc thiết bị dài hạn, không tự sửa số âm. Không bao phủ giải trình tồn kho kém phẩm chất và thế chấp.
 - Nguồn Công báo 1577+1578 tr.63 và 1579+1580 tr.62–63. Files: accounting/{core,report,regimes,tt99-b09}, AccountingPanel, unit/E2E. PASS 148 unit/integration, 28 Chromium BCTC, build chuẩn/local và Wrangler dry-run. Hồi quy toàn repo tiếp tục chạy; chưa merge/deploy.
+
+## TT99 B09 VII.1a/VII.2/VII.4: doanh thu, giảm trừ, lãi/lỗ BĐSĐT
+- Tính và kiểm tổng theo hai kỳ. Tách doanh thu xây dựng phát sinh khỏi lũy kế và tách lãi/lỗ BĐSĐT khỏi doanh thu hàng hóa, so với B02.01/.02/.21. Test cố ý cộng lũy kế 900 để bắt sai, và kiểm giá trị thanh lý lỗ.
+- Nguồn Phụ lục IV, Công báo 1577+1578 tr.86–88; files AccountingPanel, accounting/{tt99-b09,report,regimes}, docs và tests. PASS 149 unit/integration, 28 Chromium BCTC và build/typecheck. Hồi quy 58/58 Chromium + build/dry-run PASS tại batch nền 80f48ca. XML/HTKK và B09 đầy đủ vẫn chưa nghiệm thu.

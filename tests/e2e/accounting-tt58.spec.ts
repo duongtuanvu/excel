@@ -339,7 +339,8 @@ test('TT99 B09 checks only the verified note tables and shows cash and tax discr
   await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
   await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
   const tsv=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t110\tHiện tại\t81\t','B09-DN\tV1.T\tHiện tại\t80\t',
-    'B02-DN\t52\tHiện tại\t-4\t','B09-DN\tVII11.D\tHiện tại\t-5\t'].join('\n');
+    'B02-DN\t52\tHiện tại\t-4\t','B09-DN\tVII11.D\tHiện tại\t-5\t',
+    'B02-DN\t21\tHiện tại\t-5\t','B09-DN\tVII4.T\tHiện tại\t-4\t'].join('\n');
   await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'thu-b09.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
   const run=page.getByRole('button',{name:'Kiểm tra số học'});
   await expect(run).toBeDisabled();
@@ -347,6 +348,7 @@ test('TT99 B09 checks only the verified note tables and shows cash and tax discr
   await run.click();
   await expect(page.getByText(/B09 V.1 Cộng = B01.110.*Lệch -1 VND/)).toBeVisible();
   await expect(page.getByText(/Thuế hoãn lại = B02.52.*Lệch -1 VND/)).toBeVisible();
+  await expect(page.getByText(/B09 VII4.T = B02.21.*Lệch 1 VND/)).toBeVisible();
   await expect(page.getByText(/chưa kiểm toàn bộ B09-DN/)).toBeVisible();
   await page.getByRole('button',{name:'B09-DN',exact:true}).click();
   await expect(page.getByRole('columnheader',{name:'Đầu năm / Năm trước'})).toBeVisible();
