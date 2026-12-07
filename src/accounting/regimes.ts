@@ -9,8 +9,8 @@ import { TT133_B02, TT133_B01A } from './tt133.ts';
 import { TT133_B01B } from './tt133-b01b.ts';
 
 export const REGIMES = {
-  TT99: { document: '99/2025/TT-BTC', from: '2026-01-01', ruleset: 'tt99-standard-draft-v5', forms: [TT99_B01,TT99_B01_STOCK,TT99_B02,TT99_B03_DIRECT,TT99_B03_INDIRECT,TT99_B09] },
-  TT133: { document: '133/2016/TT-BTC', from: '2017-01-01', ruleset: 'tt133-b09-f01-draft-v9', forms: [TT133_B01A, TT133_B01B, TT133_B02, TT133_B03_DIRECT, TT133_B03_INDIRECT, TT133_B09] },
+  TT99: { document: '99/2025/TT-BTC', from: '2026-01-01', ruleset: 'tt99-standard-draft-v6', forms: [TT99_B01,TT99_B01_STOCK,TT99_B02,TT99_B03_DIRECT,TT99_B03_INDIRECT,TT99_B09] },
+  TT133: { document: '133/2016/TT-BTC', from: '2017-01-01', ruleset: 'tt133-b09-f01-draft-v10', forms: [TT133_B01A, TT133_B01B, TT133_B02, TT133_B03_DIRECT, TT133_B03_INDIRECT, TT133_B09] },
   TT58: { document: '58/2026/TT-BTC', from: '2026-07-01', ruleset: 'tt58-article-10-books-v4', forms: TT58_FORMS },
 } as const;
 export type Regime = keyof typeof REGIMES;

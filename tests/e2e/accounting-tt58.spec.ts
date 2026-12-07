@@ -442,3 +442,21 @@ test('independent validator reads a local KySheet XLSX and cites the original Ex
   await page.getByRole('button',{name:'Tải mẫu Excel kiểm tra'}).click();
   expect((await downloaded).suggestedFilename()).toBe('KySheet-TT58-kiem-tra.xlsx');
 });
+
+test('TT133 checks B01 B02 B03 and a B09 excerpt side by side with one supplied set',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01b+B02+B03g+B09');
+  const values=[
+    'Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01b-DNN\t110\tHiện tại\t80\t','B02-DNN\t50\tHiện tại\t13\t',
+    'B03-DNN\t01\tHiện tại\t12\t','B03-DNN\t70\tHiện tại\t80\t','B09-DNN\tV1.T\tHiện tại\t79\t',
+  ];
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'bo-tt133.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(values.join('\n'))});
+  const go=page.getByRole('button',{name:'Kiểm tra số học'});
+  await expect(go).toBeDisabled();
+  await page.getByRole('checkbox',{name:/Bốn báo cáo cùng doanh nghiệp/}).check();
+  await go.click();
+  await expect(page.getByText(/B03.01 = B02.50.*Lệch -1 VND/)).toBeVisible();
+  await expect(page.getByText(/B09 V.1.*B01b-DNN.110.*Lệch -1 VND/)).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Biểu mẫu'}).getByRole('button')).toHaveCount(4);
+});

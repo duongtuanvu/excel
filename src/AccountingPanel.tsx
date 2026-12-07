@@ -5,7 +5,7 @@ import { TT58_FORMS } from './accounting/tt58';
 import { TT133_B02, TT133_B01A } from './accounting/tt133';
 import { TT133_B09 } from './accounting/tt133-b09';
 import { TT133_B01B } from './accounting/tt133-b01b';
-import { tt133DraftForms,tt99CheckForms,isTT99Check,isTT99Bundle,isTT99NotesBundle,tt99DraftForms } from './accounting/report';
+import { tt133DraftForms,tt99CheckForms,isTT99Check,isTT99Bundle,isTT99NotesBundle,tt99DraftForms,isTT133FullCheck,tt133FullForms } from './accounting/report';
 import type { TT133DraftBalance, CashMethod133, TT99Check, TT99DraftChoice } from './accounting/report';
 import { TT133_B03_DIRECT, TT133_B03_INDIRECT } from './accounting/tt133-b03';
 import { REGIMES, tt58Obligation } from './accounting/regimes';
@@ -45,12 +45,14 @@ const obligationText = {
 };
 
 const tt133Forms = {
+  'B01a+B02+B03+B09':tt133FullForms('B01a+B02+B03+B09'), 'B01b+B02+B03+B09':tt133FullForms('B01b+B02+B03+B09'),
+  'B01a+B02+B03g+B09':tt133FullForms('B01a+B02+B03g+B09'), 'B01b+B02+B03g+B09':tt133FullForms('B01b+B02+B03g+B09'),
   'B01a-DNN':[TT133_B01A], 'B01b-DNN':[TT133_B01B], 'B02-DNN':[TT133_B02], 'B03-DNN':[TT133_B03_DIRECT], 'B03-DNN-indirect':[TT133_B03_INDIRECT],
   'B02+B09':[TT133_B02,TT133_B09], 'B01a+B02+B09':[TT133_B01A,TT133_B02,TT133_B09], 'B01b+B02+B09':[TT133_B01B,TT133_B02,TT133_B09], 'B01a+B03':[TT133_B01A,TT133_B03_DIRECT], 'B01b+B03':[TT133_B01B,TT133_B03_DIRECT],
 } as const;
 type TT133FormChoice = keyof typeof tt133Forms;
 const tt133Choices = Object.keys(tt133Forms) as TT133FormChoice[];
-const choiceLabel = (id:TT133FormChoice) => id === 'B03-DNN-indirect' ? 'B03-DNN (gián tiếp)' : id === 'B03-DNN' || id.endsWith('+B03') ? id+' (B03 trực tiếp)' : id;
+const choiceLabel = (id:TT133FormChoice) => isTT133FullCheck(id) ? id.replace('B03g','B03') + (id.includes('B03g')?' · Gián tiếp':' · Trực tiếp') : id === 'B03-DNN-indirect' ? 'B03-DNN (gián tiếp)' : id === 'B03-DNN' || id.endsWith('+B03') ? id+' (B03 trực tiếp)' : id;
 
 export default function AccountingPanel({mode}: {mode: Mode}) {
   const t = panelText[mode];
@@ -88,6 +90,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const paired = tt133Validate && (validationRegime === 'B01a+B03' || validationRegime === 'B01b+B03');
   const pairedNotes = tt133Validate && validationRegime.endsWith('+B09');
   const grouped133Notes = pairedNotes && validationRegime!=='B02+B09';
+  const allReports=tt133Validate&&isTT133FullCheck(validationRegime)||tt99Validate&&forms.length===4;
   const grouped99 = tt99Validate && isTT99Bundle(cashCheck99);
   const grouped99Notes = grouped99 && isTT99NotesBundle(cashCheck99);
   const [comparable, setComparable] = useState(false);
@@ -166,8 +169,8 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         ? tt99Compile ? 'Lập B01/B02/B03 trực tiếp hoặc gián tiếp và tùy chọn phần B09 từ chỉ tiêu có căn cứ. Luồng nhập MISA có sẵn vẫn nằm trong BCTC TT99.'
           : tt133Compile ? 'Lập một mẫu B01, B02-DNN và tùy chọn B03 theo phương pháp đã chọn từ chỉ tiêu có căn cứ. Có thể thêm F01-DNN và trích mục V.1 và VI.7–VI.9 của B09-DNN. Bộ báo cáo năm cần B09-DNN đầy đủ; khi gửi cơ quan thuế cần thêm F01-DNN. Chưa nhập sổ tự động.'
           : 'Lập B01-DNSN và B02-DNSN từ chỉ tiêu đã tổng hợp có căn cứ, chưa nhập sổ tự động.'
-        : f01Validate ? 'Kiểm tra Bảng cân đối tài khoản F01-DNN theo TT133, không thay dữ liệu nguồn.' : (tt99Validate ? (grouped99Notes ? 'Kiểm số học và đối chiếu một phần B09-DN với B01 và B02. Với V.1: Hiện tại là cuối năm, So sánh là đầu năm; với VII.11: năm nay và năm trước.' : grouped99 ? 'Kiểm số học từng mẫu và đối chiếu tiền, lợi nhuận trước thuế giữa các báo cáo khi áp dụng.' : cashCheck99==='income' ? 'Kiểm tra số học B02-DN theo TT99; chưa xác minh lãi trên cổ phiếu hoặc đối chiếu tài khoản.' : forms[0].id === 'B01-DN' ? 'Kiểm tra số học B01-DN mẫu doanh nghiệp hoạt động liên tục và đối chiếu tổng tài sản với tổng nguồn vốn.' : 'Kiểm tra số học B03-DN theo phương pháp đã chọn. Chưa đối chiếu B01/B02 hoặc sổ tiền.')
-          : tt133Validate ? (pairedNotes ? (grouped133Notes ? 'Kiểm trích B09-DNN và đối chiếu tiền với B01, chi phí thuế với B02. V.1 dùng số cuối năm/đầu năm, VI.7–VI.9 dùng năm nay/năm trước.' : 'Kiểm trích B09-DNN và đối chiếu tổng thuế TNDN với B02-DNN. Chưa bao phủ toàn bộ B09.') : paired ? 'Kiểm tra số học và đối chiếu tiền đầu/cuối kỳ giữa B01 và B03 trực tiếp. Chưa kiểm tra đủ bộ TT133.'
+        : f01Validate ? 'Kiểm tra Bảng cân đối tài khoản F01-DNN theo TT133, không thay dữ liệu nguồn.' : (tt99Validate ? (allReports ? 'Đối chiếu B01/B02/B03 và hai phần B09. Chưa kiểm toàn bộ thuyết minh.' : grouped99Notes ? 'Kiểm số học và đối chiếu một phần B09-DN với B01 và B02. Với V.1: Hiện tại là cuối năm, So sánh là đầu năm; với VII.11: năm nay và năm trước.' : grouped99 ? 'Kiểm số học từng mẫu và đối chiếu tiền, lợi nhuận trước thuế giữa các báo cáo khi áp dụng.' : cashCheck99==='income' ? 'Kiểm tra số học B02-DN theo TT99; chưa xác minh lãi trên cổ phiếu hoặc đối chiếu tài khoản.' : forms[0].id === 'B01-DN' ? 'Kiểm tra số học B01-DN mẫu doanh nghiệp hoạt động liên tục và đối chiếu tổng tài sản với tổng nguồn vốn.' : 'Kiểm tra số học B03-DN theo phương pháp đã chọn. Chưa đối chiếu B01/B02 hoặc sổ tiền.')
+          : tt133Validate ? (allReports ? 'Đối chiếu B01, B02, B03 và phần B09 đã hỗ trợ. F01-DNN kiểm trong chế độ riêng.' : pairedNotes ? (grouped133Notes ? 'Kiểm trích B09-DNN và đối chiếu tiền với B01, chi phí thuế với B02. V.1 dùng số cuối năm/đầu năm, VI.7–VI.9 dùng năm nay/năm trước.' : 'Kiểm trích B09-DNN và đối chiếu tổng thuế TNDN với B02-DNN. Chưa bao phủ toàn bộ B09.') : paired ? 'Kiểm tra số học và đối chiếu tiền đầu/cuối kỳ giữa B01 và B03 trực tiếp. Chưa kiểm tra đủ bộ TT133.'
             : 'Chỉ kiểm tra số học '+forms[0].id+' mẫu mặc định. Chưa kiểm tra đủ bộ TT133.')
           : 'Kiểm tra độc lập mã chỉ tiêu và số học B01-DNSN/B02-DNSN.') + ' Nhận TSV hoặc Excel theo mẫu KySheet; chưa đọc định dạng gốc của MISA, FAST hoặc XML.'}</p>
       <p>Không gửi dữ liệu ra ngoài. Chưa đối chiếu sổ. Không xuất XML HTKK hoặc báo cáo chính thức.</p>
@@ -250,10 +253,16 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         </optgroup>
         <optgroup label="Đối chiếu cùng bộ B01/B02/B09">
           <option value="set-notes">Trích B09 · Không phải công ty cổ phần</option><option value="set-notes-stock">Trích B09 · Công ty cổ phần</option>
+        </optgroup>
+        <optgroup label="Đối chiếu B01/B02/B03 và trích B09">
+          <option value="set-direct-notes">Trực tiếp và trích B09 · Không phải công ty cổ phần</option>
+          <option value="set-indirect-notes">Gián tiếp và trích B09 · Không phải công ty cổ phần</option>
+          <option value="set-direct-notes-stock">Trực tiếp và trích B09 · Công ty cổ phần</option>
+          <option value="set-indirect-notes-stock">Gián tiếp và trích B09 · Công ty cổ phần</option>
         </optgroup></select></label>}
       {!f01Validate && <>
       {(paired || pairedNotes || grouped99) && <label className="tt-check finance-wide"><input type="checkbox" checked={comparable} onChange={e=>{reset();setComparable(e.target.checked);}}/>
-        {grouped99 || grouped133Notes ? 'Ba báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : 'Hai báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày'}</label>}
+        {allReports ? 'Bốn báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : grouped99 || grouped133Notes ? 'Ba báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : 'Hai báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày'}</label>}
       <label className="field finance-wide">{tt133Validate ? 'Tệp báo cáo TT133 TSV' : tt99Validate ? 'Tệp báo cáo TT99 TSV' : t.input}{mode==='validate' && ' / Excel'}<input key={mode === 'compile' ? draftRegime+'-'+draftBalance+'-'+includeCash+'-'+cashMethod+'-'+includeNotes+'-'+tt99Type : validationRegime+'-'+cashCheck99} accept={mode==='validate'?'.tsv,.xlsx':'.tsv,text/tab-separated-values'} type="file" onChange={changeFile}/></label>
       <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
       {tt133Compile && <details className="finance-wide">

@@ -130,3 +130,8 @@
 - Màn Kiểm tra có mẫu XLSX và đọc bộ sheet đúng schema KySheet, VND, mã/tên và hai kỳ. Giữ số chính xác, ô trống, số âm trong ngoặc, dẫn tới ô Excel; chặn sai mẫu, trùng, công thức lỗi/thiếu cache thay vì bỏ qua. Báo cáo đã lập giữ nguyên số nguồn.
 - Worker cục bộ có dừng/timeout; kiểm giới hạn ZIP và dung lượng giải nén thực, CRC, cấu trúc đường dẫn và từ chối DTD/liên kết ngoài trước SheetJS. Giới hạn 4 MiB nén, 16 MiB giải nén. Không mở mọi biến thể ZIP/XLSX; chưa hỗ trợ báo cáo MISA/FAST nguyên bản, .xls, PDF và XML HTKK ở bộ kiểm độc lập.
 - Files: AccountingPanel, accounting/{report-xlsx*,xlsx-guard,tt58-excel}, test XLSX và E2E. PASS 139 unit/integration, 23 Chromium BCTC; ca XLSX chạy lại trên build production PASS; Wrangler dry-run PASS. CI [TT58 ffeb4d5](https://github.com/duongtuanvu/excel/actions/runs/47744666459) xác nhận npm ci/build, Chromium và WebKit PASS, release skipped; kết quả này không thay cho CI batch mới.
+
+## TT99/TT133: kiểm một lượt B01, B02, B03 và phần B09 đã hỗ trợ
+- Thêm lựa chọn bộ bốn báo cáo từ TSV hoặc XLSX mẫu KySheet, phân theo biến thể B01/loại hình và B03 trực tiếp hoặc gián tiếp. Yêu cầu xác nhận cùng doanh nghiệp, kỳ và đơn vị; không tự chọn mẫu.
+- Cùng một snapshot kiểm tiền đầu/cuối kỳ và lợi nhuận trước thuế khi B03 gián tiếp, tiền/thuế trong B09, giữ các phép số học riêng từng thông tư. Chưa kiểm toàn bộ B09, F01 TT133 vẫn có chế độ riêng; dữ liệu thiếu luôn giữ trạng thái chưa xác minh.
+- Files: AccountingPanel, accounting/{report,snapshot,regimes}, test nghiệp vụ và E2E. PASS 140 unit/integration, 24 Chromium BCTC, build/typecheck. Chưa merge/deploy.

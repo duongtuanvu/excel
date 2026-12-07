@@ -159,13 +159,13 @@ export function validateTT133CashFlowAgainstBalance(data: ReportData, balanceId:
     coverage:'B01-and-B03-DNN-direct',ledgerReconciliation:'NOT_VERIFIABLE'} as const;
 }
 
-function cashBalanceChecks(rows:readonly Row[], balanceId:TT133DraftBalance) {
+function cashBalanceChecks(rows:readonly Row[], balanceId:TT133DraftBalance,method:CashMethod133='direct') {
   const read: Reader = (form,code,period) =>
     rows.find(row=>row.form===form && row.code===code && row.period===period)?.value ?? missing;
   return ([['60','comparison'],['70','current']] as const).map(([code,period]) => compare({
     id:'CASH_BALANCE_RECONCILIATION',form:'B03-DNN',code,period:'current',
     formula:'B03.'+code+' = '+balanceId+'.110 ('+(period==='current'?'cuối năm':'đầu năm')+')',
-    reference:TT133_B03_DIRECT.indicators.find(def=>def.code===code)!.reference,
+    reference:tt133CashForm(method).indicators.find(def=>def.code===code)!.reference,
   },read('B03-DNN',code,'current'),read(balanceId,'110',period)));
 }
 
@@ -202,13 +202,35 @@ export const tt133DraftForms = (choice: TT133DraftBalance, includeCash = false, 
 export function buildTT133Draft(data: ReportData, choice: TT133DraftBalance, includeCash = false, method: CashMethod133 = 'direct', includeNotes = false) {
   const selected = choice === 'B01a-DNN' ? tt133Balance : tt133ClassifiedBalance;
   const report = inspect({...selected,forms:tt133DraftForms(choice,includeCash,method,includeNotes)},data,'compile');
-  const issues = [...report.issues,...(includeCash ? cashBalanceChecks(report.rows,choice) : []),...(includeNotes ? tt133NotesChecks(report.rows,choice) : [])];
+  const issues = [...report.issues,...(includeCash ? cashBalanceChecks(report.rows,choice,method) : []),...(includeNotes ? tt133NotesChecks(report.rows,choice) : [])];
   if (includeCash && method === 'indirect') for (const period of PERIODS) {
     const read = (form:string,code:string) => report.rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
     issues.push(compare({id:'CASH_PROFIT_RECONCILIATION',form:'B03-DNN',code:'01',period,
       formula:'B03.01 = B02.50',reference:TT133_B03_INDIRECT.indicators[0].reference},read('B03-DNN','01'),read('B02-DNN','50')));
   }
   return {...report,issues};
+}
+
+export type TT133FullCheck='B01a+B02+B03+B09'|'B01b+B02+B03+B09'|'B01a+B02+B03g+B09'|'B01b+B02+B03g+B09';
+const tt133FullChoices:readonly TT133FullCheck[]=['B01a+B02+B03+B09','B01b+B02+B03+B09','B01a+B02+B03g+B09','B01b+B02+B03g+B09'];
+export const isTT133FullCheck=(value:string|undefined):value is TT133FullCheck=>tt133FullChoices.some(x=>x===value);
+const tt133FullChoice=(check:TT133FullCheck):readonly [TT133DraftBalance,CashMethod133]=>
+  [check.startsWith('B01a')?'B01a-DNN':'B01b-DNN',check.includes('B03g')?'indirect':'direct'];
+export const tt133FullForms=(check:TT133FullCheck) => {
+  const [balance,method]=tt133FullChoice(check);
+  return tt133DraftForms(balance,true,method,true);
+};
+export function validateTT133FullSet(data:ReportData,check:TT133FullCheck) {
+  const [choice,method]=tt133FullChoice(check);
+  const balance=choice==='B01a-DNN'?tt133Balance:tt133ClassifiedBalance;
+  const result=inspect({...balance,forms:tt133FullForms(check)},data,'validate');
+  result.issues.push(...cashBalanceChecks(result.rows,choice,method),...tt133NotesChecks(result.rows,choice));
+  if(method==='indirect') for(const period of PERIODS) {
+    const read=(form:string,code:string)=>result.rows.find(r=>r.form===form&&r.code===code&&r.period===period)?.value??missing;
+    result.issues.push(compare({id:'CASH_PROFIT_RECONCILIATION',form:'B03-DNN',code:'01',period,
+      formula:'B03.01 = B02.50',reference:TT133_B03_INDIRECT.indicators[0].reference},read('B03-DNN','01'),read('B02-DNN','50')));
+  }
+  return result;
 }
 
 export const validateTT99BaseIncome = (data: ReportData) => ({
@@ -226,6 +248,10 @@ const tt99Bundles = {
   'set-indirect-stock':[TT99_B01_STOCK,TT99_B02,TT99_B03_INDIRECT],
   'set-notes':[TT99_B01,tt99OrdinaryIncome,TT99_B09],
   'set-notes-stock':[TT99_B01_STOCK,TT99_B02,TT99_B09],
+  'set-direct-notes':[TT99_B01,tt99OrdinaryIncome,TT99_B03_DIRECT,TT99_B09],
+  'set-indirect-notes':[TT99_B01,tt99OrdinaryIncome,TT99_B03_INDIRECT,TT99_B09],
+  'set-direct-notes-stock':[TT99_B01_STOCK,TT99_B02,TT99_B03_DIRECT,TT99_B09],
+  'set-indirect-notes-stock':[TT99_B01_STOCK,TT99_B02,TT99_B03_INDIRECT,TT99_B09],
 } as const;
 export type TT99Check = keyof typeof tt99SingleForms | keyof typeof tt99Bundles;
 export function isTT99Check(check:unknown):check is TT99Check {
@@ -234,7 +260,7 @@ export function isTT99Check(check:unknown):check is TT99Check {
 export function isTT99Bundle(check:TT99Check|undefined):check is keyof typeof tt99Bundles {
   return !!check && Object.hasOwn(tt99Bundles,check);
 }
-export const isTT99NotesBundle = (check:TT99Check|undefined) => check === 'set-notes' || check === 'set-notes-stock';
+export const isTT99NotesBundle = (check:TT99Check|undefined) => check?.includes('notes') ?? false;
 function tt99NotesChecks(rows:readonly Row[]):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
   const issues:Issue[]=[{id:'TT99_B09_PARTIAL_SCOPE',form:'B09-DN',code:'',period:'current',status:'NOT_VERIFIABLE',

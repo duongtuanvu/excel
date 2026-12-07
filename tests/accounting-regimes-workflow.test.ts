@@ -207,3 +207,32 @@ test('TT99 draft indirect cash calculates from its own definition and preserves 
   assert.throws(()=>readTT58Tsv('bad.tsv',[tsv[0],head('B03-DN','08','Hiện tại','120')].join('\n'),'compile',forms),/chỉ tiêu tổng hợp/);
   await assert.rejects(checkTT58Snapshot({...opts,metadata:{...metadata,start:'2025-07-01',end:'2026-06-30'}}),/bắt đầu từ ngày 01\/01\/2026/);
 });
+
+test('TT99 and TT133 full independent bundles combine cash, pretax, and notes without sharing codes',async()=>{
+  const {tt99CheckForms,tt133FullForms}=await import('../src/accounting/report.ts');
+  const hdr='Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ';
+  for(const regime of ['TT133','TT99'] as const) {
+    const is99=regime==='TT99';
+    const suffix=is99?'DN':'DNN';
+    const balanceId=is99?'B01-DN':'B01b-DNN';
+    const f99='set-indirect-notes' as const,f133='B01b+B02+B03g+B09' as const;
+    const forms=is99?tt99CheckForms(f99):tt133FullForms(f133);
+    const rows=[
+      [balanceId,'110','Hiện tại','80'],[balanceId,'110','So sánh','50'],
+      ['B02-'+suffix,'50','Hiện tại','77'],['B02-'+suffix,'51','Hiện tại','4'],
+      ['B03-'+suffix,'01','Hiện tại','76'],['B03-'+suffix,'60','Hiện tại','50'],['B03-'+suffix,'70','Hiện tại','81'],
+      ['B09-'+suffix,'V1.T','Hiện tại','80'],['B09-'+suffix,is99?'VII11.C':'VI9.T','Hiện tại','3'],
+    ].map(x=>[...x,'Căn cứ'].join('\t'));
+    const args=is99?{validationRegime:regime,tt99Check:f99}:{validationRegime:regime,validationForm:f133};
+    const request={metadata,mode:'validate',...args,data:readTT58Tsv('bo-kiem-tra.tsv',[hdr,...rows].join('\n'),'validate',forms)} as const;
+    await assert.rejects(checkTT58Snapshot(request),/cùng doanh nghiệp/);
+    const {calculation}=await checkTT58Snapshot({...request,comparableStatements:true});
+    const check=(id:string,code:string,status:string,difference:string)=>
+      assert.ok(calculation.issues.some(x=>x.id===id&&x.code===code&&x.status===status&&x.difference===difference));
+    check(is99?'TT99_CASH_BALANCE':'CASH_BALANCE_RECONCILIATION','70','ERROR','1');
+    check(is99?'TT99_CASH_PROFIT':'CASH_PROFIT_RECONCILIATION','01','ERROR','-1');
+    check(is99?'TT99_B09_CASH':'B09_CASH_RECONCILIATION','V1.T','PASS','0');
+    check(is99?'TT99_B09_CURRENT_TAX':'B09_CURRENT_TAX_RECONCILIATION',is99?'VII11.C':'VI9.T','ERROR','-1');
+    assert.ok(calculation.issues.some(x=>x.id.endsWith('PARTIAL_SCOPE')&&x.status==='NOT_VERIFIABLE'));
+  }
+});

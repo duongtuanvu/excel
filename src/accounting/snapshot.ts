@@ -2,10 +2,10 @@ import { buildTT133F01 } from './tt133-f01.ts';
 import { mergeTT58BookDetails } from './tt58-ledger-bridge.ts';
 import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
 import type { ReportData } from './core.ts';
-import { isTT99Check, isTT99Bundle, tt133DraftForms, buildTT133Draft, validateTT99BaseIncome, validateTT99Statement, buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance, validateTT133DirectCashFlow, validateTT133IndirectCashFlow, validateTT133CashFlowAgainstBalance, validateTT133NotesAgainstIncome, buildTT99Draft,tt99DraftForms } from './report.ts';
+import { isTT99Check, isTT99Bundle, tt133DraftForms, buildTT133Draft, validateTT99BaseIncome, validateTT99Statement, buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance, validateTT133DirectCashFlow, validateTT133IndirectCashFlow, validateTT133CashFlowAgainstBalance, validateTT133NotesAgainstIncome, buildTT99Draft,tt99DraftForms, isTT133FullCheck, validateTT133FullSet } from './report.ts';
 import { REGIMES, periodStartAllowed, tt58Obligation } from './regimes.ts';
 import type { Regime, TT58Context } from './regimes.ts';
-import type { TT133DraftBalance, CashMethod133, TT99Check, TT99DraftChoice } from './report.ts';
+import type { TT133DraftBalance, CashMethod133, TT99Check, TT99DraftChoice,TT133FullCheck } from './report.ts';
 import { TT58_FORMS } from './tt58.ts';
 
 export type TT58ReportMetadata = {
@@ -24,7 +24,7 @@ export type TT58SnapshotInput = {
   tt99Check?: TT99Check;
   tt99Draft?: TT99DraftChoice;
   tt133F01?: { sourceId:string; tsv:string; scopeConfirmed:true };
-  validationForm?: 'B01a-DNN' | 'B01b-DNN' | 'B03-DNN' | 'B03-DNN-indirect' | 'B01a+B03' | 'B01b+B03' | 'B02+B09' | 'B01a+B02+B09' | 'B01b+B02+B09';
+  validationForm?: 'B01a-DNN' | 'B01b-DNN' | 'B03-DNN' | 'B03-DNN-indirect' | 'B01a+B03' | 'B01b+B03' | 'B02+B09' | 'B01a+B02+B09' | 'B01b+B02+B09' | TT133FullCheck;
   comparableStatements?: true;
   data: ReportData;
   tt58BookDetails?: readonly TT58BookSelection[];
@@ -66,7 +66,8 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
   const paired = input.validationForm === 'B01a+B03' || input.validationForm === 'B01b+B03';
   const notesBalance=input.validationForm==='B01a+B02+B09'?'B01a-DNN':input.validationForm==='B01b+B02+B09'?'B01b-DNN':undefined;
   const notes=!!notesBalance || input.validationForm==='B02+B09';
-  if ((paired || notes || isTT99Bundle(input.tt99Check)) && input.comparableStatements !== true)
+  const full133=isTT133FullCheck(input.validationForm);
+  if ((paired || notes || full133 || isTT99Bundle(input.tt99Check)) && input.comparableStatements !== true)
     throw new Error('Chỉ đối chiếu các báo cáo của cùng doanh nghiệp, kỳ và đơn vị trình bày.');
   if (input.tt133F01 && (!input.tt133Draft || input.tt133F01.scopeConfirmed!==true))
     throw new Error('F01 chỉ lập trong bản nháp TT133 khi đã xác nhận phạm vi sổ.');
@@ -85,7 +86,8 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
     : regime === 'TT99' ? (payload.tt99Check && payload.tt99Check !== 'income'
       ? validateTT99Statement(payload.data,payload.tt99Check) : validateTT99BaseIncome(payload.data))
     : regime === 'TT133'
-      ? (paired ? validateTT133CashFlowAgainstBalance(payload.data,input.validationForm === 'B01a+B03' ? 'B01a-DNN' : 'B01b-DNN')
+      ? (isTT133FullCheck(payload.validationForm) ? validateTT133FullSet(payload.data,payload.validationForm)
+        : paired ? validateTT133CashFlowAgainstBalance(payload.data,input.validationForm === 'B01a+B03' ? 'B01a-DNN' : 'B01b-DNN')
         : notes ? validateTT133NotesAgainstIncome(payload.data,notesBalance)
         : payload.validationForm === 'B01a-DNN' ? validateTT133BaseBalance(payload.data)
         : payload.validationForm === 'B01b-DNN' ? validateTT133ClassifiedBalance(payload.data)
