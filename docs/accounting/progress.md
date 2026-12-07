@@ -254,3 +254,7 @@
 ## TT99 B09 V.20/V.22: chi phí phải trả và doanh thu chờ phân bổ
 - Đối chiếu B01 theo từng kỳ hạn và thời điểm; kiểm cộng chi phí phải trả. Không tự thêm khoản rủi ro hợp đồng vào doanh thu chờ phân bổ, không gộp kỳ hạn để che sai lệch.
 - PASS 170 unit/integration, 3 ca Chromium, typecheck/Vite, build và Wrangler dry-run. Không merge/deploy.
+
+## TT99 B09 V.5/V.14: tài sản thiếu và chi phí chờ phân bổ
+- Đối chiếu giá trị tài sản thiếu chờ xử lý với B01.137, chi phí chờ phân bổ với B01.161/.271 theo kỳ hạn gốc. Không cộng cột số lượng hoặc bù trừ sai lệch giữa hai kỳ hạn.
+- PASS 171 unit/integration, ca Chromium có hai lệch ngược chiều cùng tổng số, typecheck/Vite. Hồi quy Chromium toàn repo đang chạy tại batch này. Không merge/deploy.

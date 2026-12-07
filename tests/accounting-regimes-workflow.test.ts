@@ -421,3 +421,22 @@ test('TT99 B09 accrued and deferred balances compare by maturity without adding 
   assert.equal(tie('V22.L','comparison')?.status,'NOT_VERIFIABLE');
   assert.ok(issues.some(i=>i.id==='FORMULA'&&i.code==='V20.T'&&i.status==='PASS'));
 });
+
+test('TT99 V.5 uses asset amounts, and V.14 keeps prepaid classifications unchanged',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  const {issues}=validateTT99Statement({
+    'B01-DN':{current:obs('B01',{'137':'9007199254740994.02','161':'17','271':'400'}),
+      comparison:obs('B01 trước',{'161':'9','271':'9'})},
+    'B09-DN':{current:obs('B09',{'V5.1':'1','V5.2':'0','V5.3':'9007199254740993.01','V5.4':'0',
+      'V5.T':'9007199254740994.01','V14.S':'17','V14.L':'400','V14.T':'417'}),
+      comparison:obs('B09 trước',{'V14.S':'9'})},
+  },'set-notes');
+  const tie=(code:string,period='current')=>issues.find(i=>i.id==='TT99_B09_ASSET_DETAIL'&&i.code===code&&i.period===period);
+  assert.equal(tie('V5.T')?.difference,'-0.01');
+  assert.equal(tie('V14.S')?.status,'PASS');
+  assert.equal(tie('V14.L')?.status,'PASS');
+  assert.equal(tie('V14.L','comparison')?.status,'NOT_VERIFIABLE');
+  assert.ok(issues.some(i=>i.id==='FORMULA'&&i.code==='V5.T'&&i.status==='PASS'));
+});

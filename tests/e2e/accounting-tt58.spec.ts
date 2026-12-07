@@ -840,3 +840,18 @@ test('TT99 B09 V.22 points to the correct B01 deferred revenue maturity and sour
   await expect(issue.getByText(/cho-phan-bo.tsv.*Ngắn hạn B01/)).toBeVisible();
   await expect(page.getByText(/NOT_VERIFIABLE.*B09 V22.L = B01.337/)).toBeVisible();
 });
+
+test('TT99 V.14 confirms prepaid balances are compared without transferring between maturities',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const rows=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t161\tHiện tại\t10\tNgắn hạn B01',
+    'B01-DN\t271\tHiện tại\t50\tDài hạn B01','B09-DN\tV14.S\tHiện tại\t11\tNgắn hạn B09',
+    'B09-DN\tV14.L\tHiện tại\t49\tDài hạn B09','B09-DN\tV14.T\tHiện tại\t60\tTổng B09'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'phan-bo-ts.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(rows)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/B09 V14.S = B01.161.*Lệch 1 VND/)).toBeVisible();
+  await expect(page.getByText(/B09 V14.L = B01.271.*Lệch -1 VND/)).toBeVisible();
+});

@@ -1,3 +1,4 @@
+import { TT99_B09_ASSETS } from './tt99-b09-assets.ts';
 import { TT99_B09_ACCRUALS } from './tt99-b09-accruals.ts';
 import { TT99_B09_LEASE_SCHEDULE, TT99_B09_LEASE_OVERDUE } from './tt99-b09-lease-schedule.ts';
 import { TT99_B09_LIABILITIES } from './tt99-b09-liabilities.ts';
@@ -101,6 +102,7 @@ export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích ti�
   ...TT99_B09_EXPENSE_NOTES,
   ...TT99_B09_LIABILITIES,
   ...TT99_B09_ACCRUALS,
+  ...TT99_B09_ASSETS,
   ...TT99_B09_LEASE_SCHEDULE,
   ...TT99_B09_LEASE_OVERDUE,
   item('VII11.P','VII.11 · Lợi nhuận kế toán trước thuế',pretax),
