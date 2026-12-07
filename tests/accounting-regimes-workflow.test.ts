@@ -172,3 +172,38 @@ test('TT99 B09 checks unrestricted cash and signed deferred-tax details against 
   assert.ok(calculation.issues.some(i=>i.id==='TT99_B09_PARTIAL_SCOPE'&&i.status==='NOT_VERIFIABLE'));
   assert.ok(!calculation.issues.some(i=>i.id==='TT99_CASH_BALANCE'));
 });
+
+test('TT99 draft indirect cash calculates from its own definition and preserves snapshot consistency',async()=>{
+  const {tt99DraftForms} = await import('../src/accounting/report.ts');
+  const choice={companyType:'ordinary',cashMethod:'indirect',eligibleAndGoingConcern:true,includeNotes:true} as const;
+  const forms=tt99DraftForms(choice);
+  const tsv=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ'];
+  const head=(form:string,k:string,period:string,value:string)=>[form,k,period,value,'Nguồn đã đối chiếu'].join('\t');
+  // B03 indirect: 100 + 20 − 11 − 9 = 100 operating cash; −40 investing +20 financing,
+  // + 50 opening +1 FX = 131 closing. B01 closing 132, with a deliberate 1 VND mismatch.
+  const cash:Record<string,string>={'01':'100','02':'20','09':'-11','15':'-9','21':'-40','33':'20','60':'50','61':'1'};
+  for(const leaf of forms.find(f=>f.id==='B03-DN')!.indicators.filter(x=>!x.terms))
+    tsv.push(head('B03-DN',leaf.code,'Hiện tại',cash[leaf.code]??'KPH'));
+  for(const k of ['01','02','11','21','22','23','24','25','26','31','32','51','52'])
+    tsv.push(head('B02-DN',k,'Hiện tại',k==='01'?'100':'KPH'));
+  tsv.push(head('B01-DN','111','Hiện tại','130'),head('B01-DN','112','Hiện tại','2'),
+    head('B01-DN','111','So sánh','50'),head('B01-DN','112','So sánh','KPH'),
+    head('B09-DN','V1.1','Hiện tại','130'),head('B09-DN','V1.2','Hiện tại','KPH'),
+    head('B09-DN','V1.3','Hiện tại','KPH'),head('B09-DN','V1.4','Hiện tại','2'));
+  const opts={metadata,mode:'compile',tt99Draft:choice,data:readTT58Tsv('chi-tieu.tsv',tsv.join('\n'),'compile',forms)} as const;
+  const {calculation,release,...snapshot}=await checkTT58Snapshot(opts);
+  assert.equal(release,'DRAFT_ONLY');
+  assert.equal(snapshot.payload.regime,'TT99');
+  assert.ok(calculation.issues.some(i=>i.id==='TT99_CASH_PROFIT'&&i.period==='current'&&i.status==='PASS'));
+  assert.ok(calculation.issues.some(i=>i.id==='TT99_CASH_BALANCE'&&i.code==='70'&&i.difference==='-1'));
+  assert.ok(calculation.issues.some(i=>i.id==='TT99_B09_CASH'&&i.period==='current'&&i.status==='PASS'));
+  const wb=XLSX.read(exportAccountingDraft({calculation,release,...snapshot}));
+  assert.deepEqual(wb.SheetNames,['B01-DN','B02-DN','B03-DN','B09-DN','Kiểm tra','Nguồn số liệu']);
+  const cashSheet=XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets['B03-DN'],{header:1});
+  assert.equal(cashSheet.find(x=>x[0]==='08')?.[2],120);
+  assert.equal(cashSheet.find(x=>x[0]==='20')?.[2],100);
+  assert.equal(cashSheet.find(x=>x[0]==='70')?.[2],131);
+  assert.ok(!forms.find(f=>f.id==='B02-DN')!.indicators.some(i=>i.code==='70'));
+  assert.throws(()=>readTT58Tsv('bad.tsv',[tsv[0],head('B03-DN','08','Hiện tại','120')].join('\n'),'compile',forms),/chỉ tiêu tổng hợp/);
+  await assert.rejects(checkTT58Snapshot({...opts,metadata:{...metadata,start:'2025-07-01',end:'2026-06-30'}}),/bắt đầu từ ngày 01\/01\/2026/);
+});

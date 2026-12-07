@@ -246,16 +246,33 @@ function tt99NotesChecks(rows:readonly Row[]):Issue[] {
   return issues;
 }
 export const tt99CheckForms = (check:TT99Check):readonly Form[] => isTT99Bundle(check) ? tt99Bundles[check] : [tt99SingleForms[check]];
+export type TT99DraftChoice = {
+  companyType:'ordinary'|'stock'; cashMethod:'direct'|'indirect'; eligibleAndGoingConcern:true; includeNotes?:true;
+};
+const tt99DraftCheck=(choice:TT99DraftChoice) =>
+  (choice.companyType==='stock' ? (choice.cashMethod==='direct'?'set-direct-stock':'set-indirect-stock')
+    : choice.cashMethod==='direct'?'set-direct':'set-indirect') as keyof typeof tt99Bundles;
+export const tt99DraftForms = (choice:TT99DraftChoice):readonly Form[] =>
+  [...tt99CheckForms(tt99DraftCheck(choice)),...(choice.includeNotes?[TT99_B09]:[])];
+export function buildTT99Draft(data:ReportData,choice:TT99DraftChoice) {
+  const result=assessTT99(data,tt99DraftCheck(choice),'compile',tt99DraftForms(choice));
+  if(!choice.includeNotes) result.issues.push({id:'TT99_B09_REQUIRED_FOR_COMPLETE_SET',form:'B09-DN',code:'',
+    status:'NOT_VERIFIABLE',period:'current',reference:TT99_B09_CASH_REF,evidence:[],
+    message:'Chưa kèm B09-DN; bộ BCTC năm chưa đầy đủ.'});
+  return result;
+}
 export function validateTT99Statement(data:ReportData,check:Exclude<TT99Check,'income'>) {
-  const forms=tt99CheckForms(check);
+  return assessTT99(data,check,'validate',tt99CheckForms(check));
+}
+function assessTT99(data:ReportData,check:Exclude<TT99Check,'income'>,mode:'compile'|'validate',forms:readonly Form[]) {
   const form=forms[0];
   const reference=form.indicators[0].reference;
   const balance=form.id === 'B01-DN'
     ? {form:form.id,asset:'280',funding:'440',reference:{...reference,section:'Phụ lục IV · B01-DN · 280 = 440',page:39}}
     : undefined;
-  const result=inspect({forms,reference,balance},data,'validate');
-  if (isTT99NotesBundle(check)) result.issues.push(...tt99NotesChecks(result.rows));
-  else if (isTT99Bundle(check)) {
+  const result=inspect({forms,reference,balance},data,mode);
+  if (forms.some(f=>f.id==='B09-DN')) result.issues.push(...tt99NotesChecks(result.rows));
+  if (forms.some(f=>f.id==='B03-DN') && isTT99Bundle(check)) {
     const ref=(section:string,page:number):LegalReference=>({...reference,section:'Công báo 1581+1582 · Phụ lục IV · '+section,page});
     const read:Reader=(form,code,period)=>result.rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
     for(const [code,period,page] of [['60','comparison',34],['70','current',35]] as const)

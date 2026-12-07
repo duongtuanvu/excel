@@ -2,10 +2,10 @@ import { buildTT133F01 } from './tt133-f01.ts';
 import { mergeTT58BookDetails } from './tt58-ledger-bridge.ts';
 import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
 import type { ReportData } from './core.ts';
-import { isTT99Check, isTT99Bundle, tt133DraftForms, buildTT133Draft, validateTT99BaseIncome, validateTT99Statement, buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance, validateTT133DirectCashFlow, validateTT133IndirectCashFlow, validateTT133CashFlowAgainstBalance, validateTT133NotesAgainstIncome } from './report.ts';
+import { isTT99Check, isTT99Bundle, tt133DraftForms, buildTT133Draft, validateTT99BaseIncome, validateTT99Statement, buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance, validateTT133DirectCashFlow, validateTT133IndirectCashFlow, validateTT133CashFlowAgainstBalance, validateTT133NotesAgainstIncome, buildTT99Draft,tt99DraftForms } from './report.ts';
 import { REGIMES, periodStartAllowed, tt58Obligation } from './regimes.ts';
 import type { Regime, TT58Context } from './regimes.ts';
-import type { TT133DraftBalance, CashMethod133, TT99Check } from './report.ts';
+import type { TT133DraftBalance, CashMethod133, TT99Check, TT99DraftChoice } from './report.ts';
 import { TT58_FORMS } from './tt58.ts';
 
 export type TT58ReportMetadata = {
@@ -22,6 +22,7 @@ export type TT58SnapshotInput = {
   validationRegime?: 'TT133' | 'TT99';
   tt133Draft?: { balance: TT133DraftBalance; eligibleAndGoingConcern: true; includeCash?: true; cashMethod?: CashMethod133; includeNotes?: true };
   tt99Check?: TT99Check;
+  tt99Draft?: TT99DraftChoice;
   tt133F01?: { sourceId:string; tsv:string; scopeConfirmed:true };
   validationForm?: 'B01a-DNN' | 'B01b-DNN' | 'B03-DNN' | 'B03-DNN-indirect' | 'B01a+B03' | 'B01b+B03' | 'B02+B09';
   comparableStatements?: true;
@@ -53,6 +54,9 @@ async function sha256(input: unknown) {
 }
 
 export async function checkTT58Snapshot(input: TT58SnapshotInput) {
+  if(input.tt99Draft && (input.tt99Draft.eligibleAndGoingConcern!==true || input.mode!=='compile' || input.tt133Draft || input.context ||
+    !['ordinary','stock'].includes(input.tt99Draft.companyType) || !['direct','indirect'].includes(input.tt99Draft.cashMethod)))
+    throw new Error('Chỉ lập bản nháp TT99 năm riêng của doanh nghiệp thuộc phạm vi và hoạt động liên tục.');
   if ((input.mode === 'compile' && input.validationRegime) || (input.validationForm && input.validationRegime !== 'TT133') ||
       (input.tt99Check && (input.validationRegime !== 'TT99' || !isTT99Check(input.tt99Check))) ||
       (input.tt133Draft && (input.mode !== 'compile' || input.context || input.tt133Draft.eligibleAndGoingConcern !== true ||
@@ -67,12 +71,15 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
   const regime = regimeFor(input);
   if(input.tt58BookDetails && (regime!=='TT58'||input.tt58ScopeConfirmed!==true))
     throw new Error('Cần xác nhận cùng đơn vị, kỳ và đủ phạm vi sổ chi tiết TT58.');
+  if (input.tt99Draft && (!input.metadata.company.trim() || !input.metadata.address.trim() ||
+      !isFullAnnualPeriod('TT99',input.metadata.start,input.metadata.end)))
+    throw new Error('TT99: cần đủ tên, địa chỉ và kỳ hợp lệ dài 12 tháng bắt đầu từ ngày 01/01/2026.');
   if (input.tt133Draft && (!input.metadata.company.trim() || !input.metadata.address.trim() ||
       !isFullAnnualPeriod('TT133',input.metadata.start,input.metadata.end)))
     throw new Error('TT133: cần đủ tên, địa chỉ và kỳ hợp lệ dài 12 tháng.');
   const payload = { ...structuredClone(input), regime, ruleset: REGIMES[regime].ruleset };
   const calculation = payload.mode === 'compile'
-    ? (payload.tt133Draft ? buildTT133Draft(payload.data,payload.tt133Draft.balance,payload.tt133Draft.includeCash,payload.tt133Draft.cashMethod,payload.tt133Draft.includeNotes) : buildTT58(payload.tt58BookDetails ? mergeTT58BookDetails(payload.data,payload.tt58BookDetails) : payload.data))
+    ? (payload.tt99Draft ? buildTT99Draft(payload.data,payload.tt99Draft) : payload.tt133Draft ? buildTT133Draft(payload.data,payload.tt133Draft.balance,payload.tt133Draft.includeCash,payload.tt133Draft.cashMethod,payload.tt133Draft.includeNotes) : buildTT58(payload.tt58BookDetails ? mergeTT58BookDetails(payload.data,payload.tt58BookDetails) : payload.data))
     : regime === 'TT99' ? (payload.tt99Check && payload.tt99Check !== 'income'
       ? validateTT99Statement(payload.data,payload.tt99Check) : validateTT99BaseIncome(payload.data))
     : regime === 'TT133'
@@ -99,9 +106,9 @@ export async function snapshotMatches(snapshot: TT58Snapshot, input: TT58Snapsho
 }
 
 
-const regimeFor = (input:TT58SnapshotInput):Regime => input.tt133Draft ? 'TT133' : input.validationRegime ?? 'TT58';
+const regimeFor = (input:TT58SnapshotInput):Regime => input.tt99Draft ? 'TT99' : input.tt133Draft ? 'TT133' : input.validationRegime ?? 'TT58';
 
-export function isFullAnnualPeriod(regime:'TT58'|'TT133',start:string,end:string) {
+export function isFullAnnualPeriod(regime:Regime,start:string,end:string) {
   if (!periodStartAllowed(regime,start) || !periodStartAllowed(regime,end) || start > end) return false;
   const until = new Date(start+'T00:00:00Z');
   until.setUTCFullYear(until.getUTCFullYear()+1);
@@ -112,5 +119,5 @@ export function isFullAnnualPeriod(regime:'TT58'|'TT133',start:string,end:string
 export function draftSnapshotForms(snapshot:TT58Snapshot) {
   if (snapshot.payload.mode !== 'compile' || snapshot.release !== 'DRAFT_ONLY')
     throw new Error('Chỉ xuất ảnh chụp bộ số liệu được lập ở chế độ bản nháp.');
-  return snapshot.payload.tt133Draft ? tt133DraftForms(snapshot.payload.tt133Draft.balance,snapshot.payload.tt133Draft.includeCash,snapshot.payload.tt133Draft.cashMethod,snapshot.payload.tt133Draft.includeNotes) : TT58_FORMS;
+  return snapshot.payload.tt99Draft ? tt99DraftForms(snapshot.payload.tt99Draft) : snapshot.payload.tt133Draft ? tt133DraftForms(snapshot.payload.tt133Draft.balance,snapshot.payload.tt133Draft.includeCash,snapshot.payload.tt133Draft.cashMethod,snapshot.payload.tt133Draft.includeNotes) : TT58_FORMS;
 }

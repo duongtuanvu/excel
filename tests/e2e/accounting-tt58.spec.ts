@@ -373,3 +373,29 @@ test('TT58 builds B02 from book data without a dummy statement file',async({page
   await expect(panel.getByRole('row',{name:/Lợi nhuận sau thuế TNDN/})).toContainText('24');
   await expect(panel.getByRole('button',{name:'Xuất Excel bản nháp'})).toBeVisible();
 });
+
+test('TT99 assembles the indirect cash-flow draft and keeps its MISA workflow available',async({page})=>{
+  await page.goto('/');
+  await expect(page.getByRole('button',{name:'BCTC TT99',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Lập BCTC',exact:true}).click();
+  await page.getByLabel('Thông tư lập bản nháp').selectOption('TT99');
+  await page.getByLabel('Tên doanh nghiệp').fill('Công ty mẫu TT99');
+  await page.getByLabel('Địa chỉ doanh nghiệp').fill('Địa chỉ mẫu');
+  await page.getByLabel('Bắt đầu kỳ').fill('2026-01-01');
+  await page.getByLabel('Kết thúc kỳ').fill('2026-12-31');
+  await page.getByLabel('Phương pháp lập B03-DN').selectOption('indirect');
+  await page.getByRole('checkbox',{name:/Thêm trích B09-DN V.1/}).check();
+  const type='text/tab-separated-values', header='Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ';
+  const lines=[header,...['01','02','03','04','05','06','07'].map(c=>'B03-DN\t'+c+'\tHiện tại\t'+(c==='01'?'100':c==='02'?'20':'0')+'\tSổ nguồn')];
+  await page.getByLabel('Tệp chỉ tiêu nguồn TSV').setInputFiles({name:'tt99-indirect.tsv',mimeType:type,buffer:Buffer.from(lines.join('\n'))});
+  const run=page.getByRole('button',{name:'Lập và kiểm tra bản nháp'});
+  await expect(run).toBeDisabled();
+  await page.getByRole('checkbox',{name:/Doanh nghiệp thuộc phạm vi TT99/}).check();
+  await run.click();
+  await page.getByRole('button',{name:'B03-DN',exact:true}).click();
+  await expect(page.getByRole('row',{name:/Lợi nhuận từ hoạt động kinh doanh trước thay đổi vốn lưu động/})).toContainText('120');
+  await expect(page.getByRole('button',{name:'B09-DN',exact:true})).toBeVisible();
+  await page.getByLabel('Phương pháp lập B03-DN').selectOption('direct');
+  await expect(run).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Xuất Excel bản nháp'})).toHaveCount(0);
+});

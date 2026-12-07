@@ -15,7 +15,7 @@ export default function TT58DraftPrint({snapshot}: {snapshot: TT58Snapshot}) {
         <p>Đơn vị báo cáo: {metadata.company}<br/>Địa chỉ: {metadata.address}<br/>
           Kỳ kế toán: {date(metadata.start)} – {date(metadata.end)} · Đơn vị: VND</p>
       </header>
-      <table><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th>{form.id.startsWith('B01')?'Số cuối năm':'Năm nay'}</th><th>{form.id.startsWith('B01')?'Số đầu năm':'Năm trước'}</th></tr></thead>
+      <table><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th>{form.id==='B09-DN'?'Cuối năm / Năm nay':form.id.startsWith('B01')?'Số cuối năm':'Năm nay'}</th><th>{form.id==='B09-DN'?'Đầu năm / Năm trước':form.id.startsWith('B01')?'Số đầu năm':'Năm trước'}</th></tr></thead>
         <tbody>{form.indicators.map(def=><tr key={def.code}><td>{def.code}</td><td>{def.label}</td>
           {snapshot.calculation.rows.filter(r=>r.form===form.id&&r.code===def.code).map(r=><td key={r.period}>
             {hasValue(r.value) ? moneyText(r.value.units) : r.value.status==='not-applicable' ? 'Không áp dụng' : ''}

@@ -115,3 +115,8 @@
 - Bao phủ nguồn cho toàn bộ chỉ tiêu đầu vào hai mẫu Điều 10 (thêm B01.150/420/430 và B02.01/02/10). Tách số dư khỏi phát sinh, không nhầm chi phí thuế kỳ với thuế còn nợ; giữ lợi nhuận âm. Không tự tính quy định thuế từ sổ thiếu.
 - Cho lập nháp chỉ với TSV sổ, không cần tệp tổng hợp rỗng. Kiểm độc lập vẫn cần báo cáo đã lập để so và không ghi đè số. Chưa tự phân loại/chuyển đổi định dạng xuất trực tiếp từ phần mềm, chưa đối chiếu sổ gốc toàn diện.
 - Căn cứ TT58 Điều 10.2.2.1/2, Công báo 323 tr.108–111. Files: accounting/{tt58-ledger-bridge,report,regimes}, AccountingPanel, test sổ TT58 và E2E. PASS 133 unit/integration và 20 Chromium BCTC, typecheck/Vite. Chưa xác minh CI/WebKit cho đầu nhánh.
+
+## TT99: lập bản nháp trực tiếp/gián tiếp trong luồng dùng chung
+- Thêm chế độ TT99 cho báo cáo năm riêng, hoạt động liên tục, hai loại hình doanh nghiệp, kiểm ngày hiệu lực tại Điều 31. B01/B02/B03 tạo từ chỉ tiêu nguồn có căn cứ; chọn trực tiếp hay gián tiếp và có thể thêm phần B09 đã kiểm. Chuyển phương pháp phải nạp nguồn mới. Giữ nguyên luồng BCTC TT99 đọc MISA trước đó.
+- Cross-check tiền đầu/cuối năm, lợi nhuận trước thuế khi gián tiếp và phần tiền/thuế B09, không điền số còn thiếu. Excel/PDF dùng chung snapshot, không có xuất chính thức; hiển thị thiếu B09 nếu không kèm. Chưa tự lập B03 gián tiếp từ nhật ký MISA.
+- Files: AccountingPanel, accounting/{report,snapshot,regimes,tt58-excel,TT58DraftPrint}, test nghiệp vụ và E2E. PASS 134 unit/integration, 21 Chromium BCTC, build chuẩn và local, Wrangler dry-run. Dữ liệu mẫu tính tay; WebKit/CI và HTKK chưa xác minh, chưa merge/deploy.
