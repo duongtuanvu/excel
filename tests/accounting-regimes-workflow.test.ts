@@ -382,3 +382,23 @@ test('TT99 V.25 keeps provision maturities separate; V.26 requires actual tax of
   assert.equal(pick('TT99_B09_DEFERRED_BALANCE','342','comparison')?.status,'NOT_VERIFIABLE');
   assert.deepEqual(pick('TT99_B09_DEFERRED_BALANCE','342')?.evidence.map(e=>e.location),['342','V26.B1','V26.BO']);
 });
+
+test('TT99 V.16 checks lease principal and interest within each year and overdue balances within each date',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(items:Record<string,string>)=>Object.fromEntries(Object.entries(items).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId:'B09.xlsx',location:code}} as const]));
+  const {issues}=validateTT99Statement({'B09-DN':{current:obs({
+    'V16D.1.I':'0.01','V16D.1.P':'9007199254740993','V16D.1.A':'9007199254740993.02',
+    'V16D.R.I':'3','V16D.R.P':'4','V16D.R.A':'7','V16D.T.I':'6','V16D.T.P':'10','V16D.T.A':'16',
+    'V16DD.P.LOAN':'10','V16DD.P.LEASE':'4','V16DD.P.T':'14',
+    'V16DD.I.LOAN':'10','V16DD.I.T':'10',
+  }),comparison:obs({'V16D.1.I':'1','V16D.1.P':'5','V16D.1.A':'6'})}},'set-notes');
+  const pick=(code:string,period='current')=>issues.find(i=>i.id==='FORMULA'&&i.code===code&&i.period===period);
+  assert.equal(pick('V16D.1.A')?.difference,'0.01');
+  assert.equal(pick('V16D.1.A','comparison')?.status,'PASS');
+  assert.equal(pick('V16D.R.A')?.status,'PASS');
+  assert.equal(pick('V16D.T.A')?.status,'PASS');
+  assert.equal(pick('V16DD.P.T')?.status,'PASS');
+  assert.equal(pick('V16DD.I.T')?.status,'NOT_VERIFIABLE');
+  assert.equal(issues.filter(i=>i.id==='FORMULA'&&i.code==='V16D.T.A').length,2);
+});

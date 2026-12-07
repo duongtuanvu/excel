@@ -767,3 +767,19 @@ test('TT99 B09 V.26 shows inconsistent offset with original rows instead of nett
   await expect(issue.getByText(/bu-tru.tsv.*Bù trừ phần tài sản/)).toBeVisible();
   await expect(issue.getByText(/bu-tru.tsv.*Bù trừ phần nợ/)).toBeVisible();
 });
+
+test('TT99 B09 V.16d flags total lease payment differing from principal plus interest by one dong',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const report=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B09-DN\tV16D.1.I\tHiện tại\t5\tTiền lãi',
+    'B09-DN\tV16D.1.P\tHiện tại\t20\tTiền gốc','B09-DN\tV16D.1.A\tHiện tại\t26\tTổng tiền thuê'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'lich-thue.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(report)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/V16D.1.I \+ V16D.1.P.*Lệch 1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/lich-thue.tsv.*Tổng tiền thuê/)).toBeVisible();
+  await expect(issue.getByText('Số đối chiếu: 25 VND')).toBeVisible();
+});

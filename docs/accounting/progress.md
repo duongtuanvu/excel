@@ -237,3 +237,7 @@
 ## TT99 B09 V.25–V.26: dự phòng và số dư thuế hoãn lại
 - Tách dự phòng ngắn/dài hạn với B01.322/.343. Đối chiếu số dư thuế hoãn lại sau khoản bù trừ đã được ghi nhận với B01.272/.342, kiểm hai phía dùng cùng trị số. Không tự xác định khoản được bù trừ, không suy diễn 0, không kiểm thay điều kiện kế toán thuế.
 - PASS 166 unit/integration, 2 ca Chromium TT99/TT133, typecheck/Vite. Hai ca lệch 1 VND truy nguyên đúng số nguồn, không sửa số. Chưa merge/deploy.
+
+## TT99 B09 V.16d/đ: lịch trả nợ thuê và số gốc/lãi quá hạn
+- Kiểm tổng thanh toán theo từng dải thời hạn bằng gốc + lãi, không cộng thêm bên liên quan. Với số quá hạn, kiểm gốc và lãi riêng theo đầu/cuối năm. Các trường hợp khác của V.16 và phần giải trình chưa được kiểm.
+- PASS 167 unit/integration, 3 Chromium gồm ca chênh 1 VND và dẫn về dòng nguồn, typecheck/Vite. Không merge/deploy.
