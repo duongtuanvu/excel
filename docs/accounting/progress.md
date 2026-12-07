@@ -270,3 +270,8 @@
 ## TT99 B09 V.18/V.19a: cổ tức, lợi nhuận và thuế phải trả
 - Đối chiếu số dư B01.313/.314/.333 ở cả đầu/cuối năm; kiểm cộng phần nghĩa vụ thuế ngắn/dài hạn. Không trộn phải thu, đã thanh toán, thuế hoãn lại hoặc chi phí thuế.
 - PASS 174 unit/integration và 3 ca Chromium trọng điểm, typecheck/Vite. Hồi quy đầy đủ 74/74 Chromium đạt tại batch TT99 V.5/V.14 trước đó. Không merge/deploy.
+
+### 2026-12-07 · TT99: đối chiếu BĐSĐT, súc vật trưởng thành và phải trả khác
+- TT99 ruleset v22: đã bổ sung B09 V.12.2, V.13 và V.21. Kiểm B01.233–235, .240–242, .320/.338, giữ cột đầu/cuối năm và bằng chứng; tổn thất BĐSĐT chờ tăng giá không gộp vào hao mòn cho thuê. Chưa kiểm biến động, giải trình hay đầy đủ B09.
+- Files: AccountingPanel, accounting/{regimes,report,tt99-b09,tt99-b09-property}, tài liệu chỉ tiêu và test. Căn cứ Công báo 1577+1578 tr.69–71, 75–76; 1579+1580 tr.70–71, 79–82.
+- PASS: 175 unit/integration, 3 E2E Chromium liên quan, typecheck và build local. WebKit local không khởi chạy do thiếu thư viện hệ thống; kiểm qua CI, không báo PASS trước khi CI trả kết quả. Không merge/deploy; XML/HTKK để sau.

@@ -459,3 +459,25 @@ test('TT99 B09 V.18/V.19a checks liability balances and does not confuse tax exp
   assert.ok(issues.some(i=>i.id==='FORMULA'&&i.code==='V19.T'&&i.status==='PASS'));
   assert.ok(!issues.some(i=>i.id==='TT99_B09_TAX_DIVIDEND'&&i.formula?.includes('163')));
 });
+
+test('TT99 B09 reconciles investment property, mature livestock and other payables without netting unrelated balances',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  const {issues}=validateTT99Statement({
+    'B01-DN':{current:obs('B01',{'234':'120','235':'-21','233':'99','241':'270','242':'-25','240':'245','320':'21','338':'8'}),
+      comparison:obs('B01 trước',{'241':'14','338':'8'})},
+    'B09-DN':{current:obs('B09',{'V12.2.G':'120','V12.2.D':'20','V12.2.N':'100',
+      'V13.R.G':'100','V13.R.D':'25','V13.R.N':'75','V13.H.G':'200','V13.H.L':'30','V13.H.N':'170',
+      'V21.S':'20','V21.L':'8','V21.L.1':'3','V21.L.2':'5'}),
+      comparison:obs('B09 trước',{'V13.R.G':'10','V13.H.G':'4'})},
+  },'set-notes');
+  const pick=(id:string,code:string,period='current')=>issues.find(i=>i.id===id&&i.code===code&&i.period===period);
+  for(const code of ['240','241','242']) assert.equal(pick('TT99_B09_INVESTMENT_PROPERTY',code)?.status,'PASS');
+  assert.equal(pick('TT99_B09_INVESTMENT_PROPERTY','241','comparison')?.status,'NOT_VERIFIABLE');
+  assert.deepEqual(pick('TT99_B09_INVESTMENT_PROPERTY','241')?.evidence.map(e=>e.location),['241','V13.R.G','V13.H.G','V13.H.L']);
+  assert.equal(pick('TT99_B09_FIXED_ASSET','235')?.difference,'-1');
+  assert.equal(pick('TT99_B09_OTHER_PAYABLE','V21.S')?.difference,'-1');
+  assert.equal(pick('TT99_B09_OTHER_PAYABLE','V21.L')?.status,'PASS');
+  assert.equal(pick('FORMULA','V21.L')?.status,'PASS');
+});

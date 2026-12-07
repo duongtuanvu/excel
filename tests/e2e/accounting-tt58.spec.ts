@@ -908,3 +908,19 @@ test('TT99 B09 V.19a reports the tax liability B01 maturity difference with the 
   await expect(issue.getByText(/thue-phai-nop.tsv.*Thuế ngắn hạn B01/)).toBeVisible();
   await expect(page.getByText(/B09 V19.L = B01.333.*Lệch 1 VND/)).toBeVisible();
 });
+
+test('TT99 B09 V.13 shows property impairment as a deduction from B01 gross and keeps evidence',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const rows=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t241\tHiện tại\t300\tNguyên giá B01',
+    'B09-DN\tV13.R.G\tHiện tại\t100\tGốc cho thuê',
+    'B09-DN\tV13.H.G\tHiện tại\t200\tGốc chờ tăng giá','B09-DN\tV13.H.L\tHiện tại\t30\tTổn thất gốc B09'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'bat-dong-san.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(rows)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B01.241 = B09 V13.R.G .*B09 V13.H.L.*Lệch 30 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/bat-dong-san.tsv.*Tổn thất gốc B09/)).toBeVisible();
+});

@@ -1,3 +1,4 @@
+import { TT99_B09_MATURE_LIVESTOCK, TT99_B09_PROPERTY } from './tt99-b09-property.ts';
 import { TT99_B09_TAX_DIVIDENDS } from './tt99-b09-tax-dividends.ts';
 import { TT99_B09_ASSETS } from './tt99-b09-assets.ts';
 import { TT99_B09_ACCRUALS } from './tt99-b09-accruals.ts';
@@ -46,11 +47,12 @@ export const TT99_B09_TRADE_TIES = [
   {code:'V17.L',indicator:'331',label:'V.17 · Phải trả người bán dài hạn',reference:payable},
 ] as const;
 
-/** Phụ lục IV, chỉ số dư cột Tổng cộng của V.9–V.11; không phải mã của mẫu in. */
+/** Phụ lục IV, chỉ số dư cột Tổng cộng của V.9–V.12.2; không phải mã của mẫu in. */
 export const TT99_B09_FIXED_ASSETS = [
   {prefix:'V9',label:'TSCĐ hữu hình',balance:['222','223','221'],reference:incomeRef('V.9',64)},
   {prefix:'V10',label:'TSCĐ vô hình',balance:['228','229','227'],reference:incomeRef('V.10',66)},
   {prefix:'V11',label:'TSCĐ thuê tài chính',balance:['225','226','224'],reference:incomeRef('V.11',67)},
+  TT99_B09_MATURE_LIVESTOCK,
 ] as const;
 
 /** Local IDs for numeric excerpts. The form uses dates for V.1 and reporting years for VII.11. */
@@ -104,6 +106,7 @@ export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích ti�
   ...TT99_B09_LIABILITIES,
   ...TT99_B09_ACCRUALS,
   ...TT99_B09_ASSETS,
+  ...TT99_B09_PROPERTY,
   ...TT99_B09_TAX_DIVIDENDS,
   ...TT99_B09_LEASE_SCHEDULE,
   ...TT99_B09_LEASE_OVERDUE,
