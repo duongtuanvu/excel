@@ -93,7 +93,7 @@ export function workbookCellCount(book: XLSX.WorkBook): number {
   return cells;
 }
 
-export function readSourceWorkbook(name: string, bytes: ArrayBuffer): XLSX.WorkBook {
+export function readSourceWorkbook(name: string, bytes: ArrayBuffer, options?:{preserveVisibility?:boolean}): XLSX.WorkBook {
   if (!bytes.byteLength || bytes.byteLength > LIMITS.fileBytes)
     throw new Error('FILE_SIZE_INVALID: File phải không rỗng và tối đa 25 MiB.');
   if (!/\.(xlsx|xls|csv|tsv)$/i.test(name))
@@ -103,7 +103,7 @@ export function readSourceWorkbook(name: string, bytes: ArrayBuffer): XLSX.WorkB
     return XLSX.read(textFile(bytes), { ...opts, type: 'string', ...(/\.tsv$/i.test(name) ? { FS: '\t' } : {}) });
   }
   const isZip = new Uint8Array(bytes, 0, 1)[0] === 0x50;
-  const book = XLSX.read(bytes, { ...opts, type: 'array', bookFiles: isZip, sheetStubs: true });
+  const book = XLSX.read(bytes, { ...opts, type: 'array', bookFiles: isZip, sheetStubs: true, cellStyles:options?.preserveVisibility===true });
   workbookCellCount(book);
   if (book.bookType === 'xlsx' || book.bookType === 'xlsm') preserveXmlCells(book);
   return book;

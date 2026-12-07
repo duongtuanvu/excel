@@ -110,3 +110,23 @@ export function exportCheckWorkbook(snapshot:TT58Snapshot):ArrayBuffer {
   XLSX.utils.book_append_sheet(wb,sourceSheet,'Căn cứ từng phép kiểm');
   return XLSX.write(wb,{type:'array',bookType:'xlsx',compression:true}) as ArrayBuffer;
 }
+
+
+/** Transcription template for the two S2d summary blocks; not a complete accounting book. */
+export function tt58CashBookSummaryWorkbook():ArrayBuffer {
+  const rows=[
+    ['Mẫu số S2d-DNSN'],['Thông tư 58/2026/TT-BTC'],['SỔ CHI TIẾT TIỀN'],['Năm:'],['Đơn vị tính: VND'],
+    ['Số hiệu','Ngày tháng','Diễn giải','Thu/Gửi vào','Chi/Rút ra'],
+    [null,null,'Tiền mặt'],
+    [null,null,'Tiền mặt tồn đầu kỳ'],[null,null,'Tổng tiền thu vào trong kỳ'],
+    [null,null,'Tổng tiền chi ra trong kỳ'],[null,null,'Tiền mặt tồn cuối kỳ'],
+    [null,null,'Tiền gửi không kỳ hạn'],
+    [null,null,'Tiền gửi tồn đầu kỳ'],[null,null,'Tổng tiền gửi vào trong kỳ'],
+    [null,null,'Tổng tiền rút ra trong kỳ'],[null,null,'Tiền gửi tồn cuối kỳ'],
+  ];
+  const sheet=XLSX.utils.aoa_to_sheet(rows);
+  sheet['!cols']=[{wch:14},{wch:14},{wch:44},{wch:22},{wch:22}];
+  const book=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book,sheet,'S2d-DNSN');
+  return XLSX.write(book,{type:'array',bookType:'xlsx',compression:true});
+}

@@ -16,9 +16,9 @@ import type { TT58Context } from './accounting/regimes';
 import { checkTT58Snapshot, isFullAnnualPeriod } from './accounting/snapshot';
 import type { TT58Snapshot, TT58ReportMetadata } from './accounting/snapshot';
 import { readTT58Tsv, tt58Template, TT58_TSV_BYTES } from './accounting/tt58-tsv';
-import { readReportXlsxInWorker } from './accounting/report-xlsx-client';
+import { readReportXlsxInWorker,readTT58CashBookInWorker } from './accounting/report-xlsx-client';
 import { REPORT_XLSX_MAX } from './accounting/xlsx-guard';
-import { exportAccountingDraft,reportCheckWorkbook,exportCheckWorkbook } from './accounting/tt58-excel';
+import { exportAccountingDraft,reportCheckWorkbook,exportCheckWorkbook,tt58CashBookSummaryWorkbook } from './accounting/tt58-excel';
 import TT58DraftPrint from './accounting/TT58DraftPrint';
 import { readTT58BookDetails,TT58_LEDGER_LIMIT,TT58_LEDGER_TEMPLATE } from './accounting/tt58-ledger-bridge';
 import F01DraftTable from './accounting/F01DraftTable';
@@ -162,16 +162,20 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
           throw new Error('Bản thử nghiệm chỉ hỗ trợ kỳ kế toán năm đủ 12 tháng.');
       }
       const xlsx=file && mode==='validate' && /\.xlsx$/i.test(file.name);
-      const controller=xlsx?new AbortController():null;
+      const cashXlsx=regime==='TT58' && bookFile && /\.xlsx$/i.test(bookFile.name);
+      const controller=xlsx||cashXlsx?new AbortController():null;
       if(controller) xlsxRead.current=controller;
       const data = file
-        ? controller?await readReportXlsxInWorker(file,forms,controller.signal)
+        ? xlsx&&controller?await readReportXlsxInWorker(file,forms,controller.signal)
           :readTT58Tsv(file.name,new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()),mode,forms)
         : {};
-      xlsxRead.current=null;
       const bookDetails = regime==='TT58' && bookFile
-        ? readTT58BookDetails(bookFile.name,new TextDecoder('utf-8',{fatal:true}).decode(await bookFile.arrayBuffer()))
+        ? cashXlsx&&controller
+          ? await readTT58CashBookInWorker(bookFile,controller.signal,
+            mode==='compile' ? Number(meta.end.slice(0,4)) : undefined)
+          : readTT58BookDetails(bookFile.name,new TextDecoder('utf-8',{fatal:true}).decode(await bookFile.arrayBuffer()))
         : undefined;
+      xlsxRead.current=null;
       if (tt133Compile && f01File && !f01Scope) throw new Error('Cần xác nhận phạm vi sổ F01-DNN.');
       const tt133F01 = tt133Compile && f01File
         ? {sourceId:f01File.name,tsv:new TextDecoder('utf-8',{fatal:true}).decode(await f01File.arrayBuffer()),
@@ -365,13 +369,18 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       </details>}
       {regime==='TT58' && <details className="finance-wide">
         <summary>Chi tiết sổ TT58 (tùy chọn)</summary>
-        <p>{mode==='compile'?'Tính chỉ tiêu từ số liệu sổ đã phân loại cho B01 và B02. Để trống chỉ tiêu trùng trong tệp tổng hợp.':'Đối chiếu số dư B01 và số phát sinh B02 với sổ chi tiết, không thay số báo cáo.'} B01 dùng Cuối năm/Đầu năm; B02 dùng Năm nay/Năm trước. Nhập giảm trừ doanh thu bằng trị số dương, tách riêng với doanh thu trước giảm trừ. Không nhập cả tổng và chi tiết, số dư thuế nộp thừa hoặc vốn cam kết chưa góp. Chưa đọc định dạng gốc của phần mềm kế toán.</p>
+        <p>{mode==='compile'?'Tính chỉ tiêu từ số liệu sổ đã phân loại cho B01 và B02. Để trống chỉ tiêu trùng trong tệp tổng hợp.':'Đối chiếu số dư B01 và số phát sinh B02 với sổ chi tiết, không thay số báo cáo.'} B01 dùng Cuối năm/Đầu năm; B02 dùng Năm nay/Năm trước. Nhập giảm trừ doanh thu bằng trị số dương, tách riêng với doanh thu trước giảm trừ. Không nhập cả tổng và chi tiết, số dư thuế nộp thừa hoặc vốn cam kết chưa góp. Với XLSX, chỉ đọc sổ tiền S2d-DNSN theo mẫu TT58, gộp một sheet có đủ tổng tiền mặt và tiền gửi không kỳ hạn. Không hỗ trợ XLSX xuất từ phần mềm khác nếu không đúng mẫu này.</p>
         <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF',TT58_LEDGER_TEMPLATE],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-TT58-chi-tiet-so.tsv')}>Tải mẫu chi tiết sổ TT58</button>
-        <label className="field">Tệp chi tiết sổ TT58<input type="file" accept=".tsv,text/tab-separated-values" onChange={e=>{
+        <button className="button" type="button" onClick={()=>{
+          try { download(new Blob([tt58CashBookSummaryWorkbook()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'KySheet-TT58-S2d-tong-hop.xlsx'); }
+          catch { setError('Không tạo được mẫu tổng hợp sổ S2d.'); }
+        }}>Tải mẫu tổng hợp sổ tiền S2d XLSX</button>
+        <label className="field">Tệp chi tiết sổ TT58<input type="file" accept=".tsv,.xlsx,text/tab-separated-values" onChange={e=>{
           reset();setBookScope(false);
           const next=e.target.files?.[0]??null;
-          if(next&&(!/\.tsv$/i.test(next.name)||next.size>TT58_LEDGER_LIMIT)){
-            setBookFile(null);e.target.value='';setError('Chi tiết sổ: chỉ nhận TSV tối đa 512 KiB.');
+          const cashXlsx=next&&/\.xlsx$/i.test(next.name);
+          if(next&&(cashXlsx?next.size>REPORT_XLSX_MAX:(!/\.tsv$/i.test(next.name)||next.size>TT58_LEDGER_LIMIT))){
+            setBookFile(null);e.target.value='';setError('Chi tiết sổ: nhận TSV tối đa 512 KiB hoặc S2d XLSX tối đa 4 MiB.');
           }else setBookFile(next);
         }}/></label>
         {bookFile && <label className="tt-check"><input type="checkbox" checked={bookScope} onChange={e=>{reset();setBookScope(e.target.checked);}}/>
@@ -399,7 +408,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
     {f01Validate && <F01Panel download={download}/>}
     {snapshot && mode === 'compile' && <TT58DraftPrint snapshot={snapshot}/>}
     {busy && <p role="status">Đang kiểm tra tệp…</p>}
-    {busy && file && /\.xlsx$/i.test(file.name) && <button className="button" type="button" onClick={()=>{
+    {busy && (file && /\.xlsx$/i.test(file.name) || regime==='TT58' && bookFile && /\.xlsx$/i.test(bookFile.name)) && <button className="button" type="button" onClick={()=>{
       reset();xlsxRead.current?.abort();
     }}>Dừng đọc XLSX</button>}
     {snapshot && <>

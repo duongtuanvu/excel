@@ -940,3 +940,55 @@ test('TT133 B09 V.9c checks all B01b maturities without assuming a blank amount 
   await expect(issue.getByText(/phai-tra-khac.tsv.*Phải trả dài hạn/)).toBeVisible();
   await expect(page.getByText(/NOT_VERIFIABLE.*B09 V9.C = B01b-DNN.415 \+ B01b-DNN.424/)).toBeVisible();
 });
+
+test('TT58 S2d workbook is read locally as evidence for B01 cash without fixing the submitted balance',async({page})=>{
+  const {s2dXlsx}=await import('../fixtures/tt58-s2d-synthetic');
+  const leaks:string[]=[];
+  page.on('request',request=>{if((request.postData()??'').includes('9007199254741043.0')) leaks.push(request.url());});
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Tệp báo cáo TT58 TSV').setInputFiles({name:'b01.tsv',mimeType:'text/tab-separated-values',
+    buffer:Buffer.from('Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01-DNSN\t110\tHiện tại\t9007199254741043.03\tB01 tiền')});
+  await page.getByText('Chi tiết sổ TT58 (tùy chọn)',{exact:true}).click();
+  await page.getByLabel('Tệp chi tiết sổ TT58').setInputFiles({name:'s2d.xlsx',
+    mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(s2dXlsx())});
+  await page.getByRole('checkbox',{name:/Đã đối chiếu cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/Tiền = tiền mặt \+ tiền gửi không kỳ hạn.*Lệch 0.01 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/s2d.xlsx.*Sổ tiền!D13/)).toBeVisible();
+  await expect(page.getByRole('table',{name:/tình hình tài chính/i}).getByRole('cell',{name:/9007199254741043[.]03/})).toBeVisible();
+  expect(leaks).toEqual([]);
+});
+
+test('TT58 S2d alone compiles a draft cash row, rejects a different book year, and leaves other amounts missing',async({page})=>{
+  const {s2dRows,s2dXlsx}=await import('../fixtures/tt58-s2d-synthetic');
+  await page.goto('/');
+  await page.getByRole('button',{name:'Lập BCTC'}).click();
+  const panel=page.getByRole('main',{name:'Lập BCTC'});
+  await panel.getByLabel('Tên doanh nghiệp').fill('Mẫu tổng hợp');
+  await panel.getByLabel('Địa chỉ doanh nghiệp').fill('Dữ liệu kiểm thử');
+  await panel.getByLabel('Bắt đầu kỳ').fill('2027-01-01');
+  await panel.getByLabel('Kết thúc kỳ').fill('2027-12-31');
+  await panel.getByLabel('Doanh nghiệp siêu nhỏ').selectOption('true');
+  await panel.getByLabel('Thuế GTGT').selectOption('deduction');
+  await panel.getByLabel('Thuế TNDN').selectOption('taxable-income');
+  await panel.getByLabel('Quy định khác về lập/nộp BCTC').selectOption('none');
+  await panel.getByText('Chi tiết sổ TT58 (tùy chọn)',{exact:true}).click();
+  const input=panel.getByLabel('Tệp chi tiết sổ TT58');
+  const confirm=panel.getByRole('checkbox',{name:/Đã đối chiếu cùng doanh nghiệp/});
+  const build=panel.getByRole('button',{name:'Lập và kiểm tra bản nháp'});
+  const rows=s2dRows();
+  rows[3][1]=2028;
+  const mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  await input.setInputFiles({name:'wrong-year.xlsx',mimeType,buffer:Buffer.from(s2dXlsx(rows))});
+  await confirm.check(); await build.click();
+  await expect(panel.getByRole('alert')).toContainText('khớp năm kết thúc kỳ');
+  await input.setInputFiles({name:'s2d.xlsx',mimeType,buffer:Buffer.from(s2dXlsx())});
+  await confirm.check(); await build.click();
+  const table=panel.getByRole('table',{name:/tình hình tài chính/i});
+  await expect(table.getByRole('cell',{name:/9007199254741043[.]02/})).toBeVisible();
+  const receivables=table.getByRole('row',{name:/^120 /});
+  await expect(receivables.getByText(/Chưa có dữ liệu/i).first()).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Xuất Excel bản nháp'})).toBeVisible();
+});

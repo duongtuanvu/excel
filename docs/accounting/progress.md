@@ -280,3 +280,8 @@
 - TT133 ruleset v22: V.6 kiểm giá trị còn lại gồm hao mòn chuyển nhóm/tổn thất của BĐSĐT chờ tăng giá, chỉ đối chiếu hao mòn đang cho thuê với B01; V.9c kiểm tổng phải trả khác với B01a và B01b, không đếm lại dòng con/nợ quá hạn. Chưa kiểm phát sinh hai bảng.
 - Files: accounting/{regimes,report,tt133-b09,tt133-b09-property}, tài liệu và test. Đã đọc mẫu chính thức và hướng dẫn Công báo 1103+1104, 1105+1106.
 - PASS: 176 unit/integration, typecheck/build local và 3 E2E Chromium liên quan. WebKit chờ CI. Tài liệu MISA công khai tìm được là hướng dẫn hoặc mẫu sổ, không phải tệp xuất BCTC gốc. Chưa merge/deploy.
+
+### 2026-12-07 · TT58: lập và kiểm chỉ tiêu tiền từ sổ S2d XLSX
+- TT58 ruleset v6: đọc sổ S2d-DNSN XLSX ghi rõ TT58, năm và VND; xác minh số đầu/cuối, thu/gửi, chi/rút và tổng chi tiết nếu có. Đọc trong Worker với giới hạn ZIP/XLSX, có dừng/timeout. Giữ vị trí ô, 0 có căn cứ và giá trị thập phân chính xác; từ chối dữ liệu không khớp. Mẫu tổng hợp XLSX tải ngay trong app.
+- Dùng được ở luồng lập nháp và luồng kiểm B01.110; không coi đây là kiểm toàn bộ sổ hoặc hỗ trợ bất cứ XLSX xuất từ MISA/FAST. Mẫu thử tổng hợp dựa trên Công báo 323 tr.90–91, 96 và 108.
+- Files: AccountingPanel, workbook-input, accounting/{regimes,report-xlsx-client,report-xlsx.worker,tt58-s2d-xlsx,tt58-excel}, docs, fixtures/tests. PASS 178 unit/integration, typecheck/build local; 5 kịch bản Chromium khác nhau (lập/kiểm S2d, sổ TSV, TT99, TT133). Cấu trúc thử là mẫu tổng hợp tự tạo, không phải tệp xuất gốc. Không merge/deploy.
