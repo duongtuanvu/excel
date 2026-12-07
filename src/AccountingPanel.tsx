@@ -135,7 +135,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const context: TT58Context = {start:meta.start,microEnterprise:qualification,vat,corporateTax,managementElection:election,otherLegalRequirement:law};
   const eligibility = regime === 'TT58' && meta.start ? tt58Obligation(context) : null;
   function reset() { now.current++; setSnapshot(null); setError(''); setF01Limit(50); setIssueTarget(null); }
-  function changeMeta(event: ChangeEvent<HTMLInputElement>, field: 'company'|'address'|'start'|'end') {
+  function changeMeta(event: ChangeEvent<HTMLInputElement>, field: Exclude<keyof TT58ReportMetadata,'unit'>) {
     reset(); setBookScope(false); setF01Scope(false); setMeta(p => ({...p,[field]:event.target.value}));
   }
   function changeFile(event: ChangeEvent<HTMLInputElement>) {
@@ -259,6 +259,14 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         </>}
         <label className="field">Tên doanh nghiệp<input maxLength={180} value={meta.company} onChange={e=>changeMeta(e,'company')}/></label>
         <label className="field">Địa chỉ doanh nghiệp<input maxLength={350} value={meta.address} onChange={e=>changeMeta(e,'address')}/></label>
+        <details className="finance-wide">
+          <summary>Mã số thuế và người ký (tùy chọn cho bản nháp)</summary>
+          <div className="finance-inputs">
+            {([['taxId','Mã số thuế',32],['preparer','Người lập biểu',120],['chiefAccountant','Kế toán trưởng hoặc phụ trách kế toán',120],
+              ['legalRepresentative','Người đại diện theo pháp luật',120]] as const).map(([field,label,maxLength])=>
+              <label key={field} className="field">{label}<input maxLength={maxLength} value={meta[field]??''} onChange={e=>changeMeta(e,field)}/></label>)}
+          </div>
+        </details>
         <label className="field">Bắt đầu kỳ<input type="date" min={REGIMES[draftRegime].from} value={meta.start} onChange={e=>changeMeta(e,'start')}/></label>
         <label className="field">Kết thúc kỳ<input type="date" min={meta.start || REGIMES[draftRegime].from} value={meta.end} onChange={e=>changeMeta(e,'end')}/></label>
         {regime==='TT58' && <>

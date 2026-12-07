@@ -289,3 +289,8 @@
 ### 2026-12-07 · TT99: đối chiếu đầu tư tài chính, phải thu khác, XDCB dở dang
 - TT99 ruleset v23: B09 V.2a/b/c, V.4 và nguyên giá V.8b. Không dùng giá trị hợp lý thay giá gốc, không trộn dự phòng BCC ngắn hạn với dài hạn, loại tương đương tiền, đối chiếu phải thu khác trước dự phòng và kiểm tổng nguyên giá xây dựng. Chưa xác minh giá trị thu hồi, biến động hoặc thuyết minh điều kiện giao dịch.
 - Files: AccountingPanel, accounting/{regimes,report,tt99-b09,tt99-b09-investments}, tài liệu và tests. Căn cứ Công báo 1577+1578 tr.57–64 và 1579+1580 tr.58–74. PASS 179 unit/integration, kiểm Chromium đầu tư/BCC và build local; build chuẩn và Wrangler dry-run PASS.
+
+### 2026-12-07 · Kiểm phạm vi TT58 ngay tại engine và sửa in PDF
+- Đóng đường lập nháp TT58 không có căn cứ ở lớp snapshot, kể cả gọi trực tiếp bỏ qua UI; yêu cầu đúng kỳ và trường hợp Điều 10. Bản nháp quản trị TT58 ghi chỉ dùng nội bộ trong Excel/PDF. Thêm mã số thuế và ba vai trò người ký tùy chọn vào cùng snapshot hai định dạng; không thực hiện ký số.
+- Sửa lỗi đầu cột sticky che một phần dòng đầu khi in. Đã in PDF A4 3 trang từ Chromium, trích văn bản và mở ảnh render trang B01/B02 để kiểm dấu tiếng Việt, số 100, người ký và dòng đầu không bị che. Giữ nhãn BẢN NHÁP, không tuyên bố đạt mẫu nộp chính thức.
+- PASS: 180 unit/integration, typecheck/build local, 4 E2E Chromium liên quan. Batch trước `04a1ed9`: 82/82 Chromium, build chuẩn và Wrangler dry-run PASS. Không merge/deploy.

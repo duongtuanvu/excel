@@ -6,6 +6,7 @@ import { readTT58Tsv } from '../src/accounting/tt58-tsv.ts';
 import { hasValue,moneyText } from '../src/accounting/core.ts';
 
 const metadata={company:'Doanh nghiệp mẫu',address:'Mẫu',start:'2026-07-01',end:'2027-06-30',unit:'VND'} as const;
+const context={start:metadata.start,microEnterprise:true,vat:'deduction',corporateTax:'taxable-income',otherLegalRequirement:'none'} as const;
 const header=TT58_LEDGER_TEMPLATE.split('\n')[0];
 const lines=[
   'Cuối năm\tTiền mặt\tQ1\t9007199254740993.01\t\tSổ quỹ',
@@ -23,7 +24,7 @@ const external=readTT58Tsv('report.tsv',[
 const common={metadata,tt58BookDetails:read(lines),tt58ScopeConfirmed:true} as const;
 
 test('TT58 code 110 reads supported cash only and code 140 subtracts depreciation, preserving exact source lines',async()=>{
-  const draft=await checkTT58Snapshot({...common,mode:'compile',data:{}});
+  const draft=await checkTT58Snapshot({...common,context,mode:'compile',data:{}});
   const current=draft.calculation.rows.filter(r=>r.form==='B01-DNSN'&&r.period==='current');
   const cash=current.find(r=>r.code==='110')!.value;
   const assets=current.find(r=>r.code==='140')!.value;
@@ -31,8 +32,8 @@ test('TT58 code 110 reads supported cash only and code 140 subtracts depreciatio
   assert.equal(hasValue(assets)&&moneyText(assets.units),'79.95');
   assert.equal(cash.evidence.length,2);
   assert.equal(assets.evidence.length,2);
-  await assert.rejects(checkTT58Snapshot({...common,mode:'compile',data:external}),/cả chỉ tiêu tổng hợp và chi tiết sổ/);
-  await assert.rejects(checkTT58Snapshot({...common,tt58ScopeConfirmed:undefined,mode:'compile',data:{}}),/Cần xác nhận/);
+  await assert.rejects(checkTT58Snapshot({...common,context,mode:'compile',data:external}),/cả chỉ tiêu tổng hợp và chi tiết sổ/);
+  await assert.rejects(checkTT58Snapshot({...common,context,tt58ScopeConfirmed:undefined,mode:'compile',data:{}}),/Cần xác nhận/);
 });
 
 test('TT58 compares, never replaces reported data, and mistakes are not silently normalized',async()=>{
@@ -72,7 +73,7 @@ test('TT58 additional B01 books reconcile classified balances exactly across per
   assert.ok(issues.some(i=>i.code==='320'&&i.status==='PASS'&&i.evidence.length===3&&i.reference.page===109));
   assert.ok(issues.some(i=>i.code==='410'&&i.period==='current'&&i.status==='NOT_VERIFIABLE'));
   assert.ok(issues.some(i=>i.code==='410'&&i.period==='comparison'&&i.status==='PASS'));
-  const draft=await checkTT58Snapshot({metadata,mode:'compile',data:{},tt58BookDetails:books,tt58ScopeConfirmed:true});
+  const draft=await checkTT58Snapshot({metadata,context,mode:'compile',data:{},tt58BookDetails:books,tt58ScopeConfirmed:true});
   const debt=draft.calculation.rows.find(i=>i.code==='300'&&i.period==='current')!.value;
   assert.equal(hasValue(debt)&&moneyText(debt.units),'132.05');
 });
@@ -108,7 +109,7 @@ test('TT58 separate year-to-date S2b figures from closing balances; signed losse
     'Năm trước\tChi phí thuế TNDN trong kỳ\tT1\t22\t\tS2b cột năm trước',
   ];
   const books=read(rows);
-  const draft=await checkTT58Snapshot({metadata,mode:'compile',data:{},tt58BookDetails:books,tt58ScopeConfirmed:true});
+  const draft=await checkTT58Snapshot({metadata,context,mode:'compile',data:{},tt58BookDetails:books,tt58ScopeConfirmed:true});
   const at=(form:string,code:string,period='current')=>{
     const value=draft.calculation.rows.find(r=>r.form===form&&r.code===code&&r.period===period)!.value;
     return hasValue(value)?moneyText(value.units):value.status;

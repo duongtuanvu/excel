@@ -18,6 +18,10 @@ export type TT58ReportMetadata = {
   start: string;
   end: string;
   unit: 'VND';
+  taxId?: string;
+  preparer?: string;
+  chiefAccountant?: string;
+  legalRepresentative?: string;
 };
 export type TT58SnapshotInput = {
   metadata: TT58ReportMetadata;
@@ -87,6 +91,15 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
   if (input.tt133Draft && (!input.metadata.company.trim() || !input.metadata.address.trim() ||
       !isFullAnnualPeriod('TT133',input.metadata.start,input.metadata.end)))
     throw new Error('TT133: cần đủ tên, địa chỉ và kỳ hợp lệ dài 12 tháng.');
+  const obligation = input.context ? tt58Obligation(input.context) : null;
+  if(input.mode==='compile'&&regime==='TT58') {
+    if(!input.metadata.company.trim()||!input.metadata.address.trim()||input.metadata.unit!=='VND'||
+      !isFullAnnualPeriod('TT58',input.metadata.start,input.metadata.end))
+      throw new Error('TT58: cần đủ tên, địa chỉ, VND và kỳ hợp lệ dài 12 tháng theo hiệu lực của thông tư.');
+    if(input.context?.start!==input.metadata.start||!obligation||
+      (obligation.status!=='REQUIRED'&&obligation.status!=='INTERNAL_ONLY'))
+      throw new Error('Chưa xác nhận căn cứ lập BCTC TT58 cho cùng kỳ báo cáo.');
+  }
   const payload = { ...structuredClone(input), regime, ruleset: REGIMES[regime].ruleset };
   const calculation = payload.mode === 'compile'
     ? (payload.tt99Draft ? buildTT99Draft(payload.data,payload.tt99Draft) : payload.tt133Draft ? buildTT133Draft(payload.data,payload.tt133Draft.balance,payload.tt133Draft.includeCash,payload.tt133Draft.cashMethod,payload.tt133Draft.includeNotes) : buildTT58(payload.tt58BookDetails ? mergeTT58BookDetails(payload.data,payload.tt58BookDetails) : payload.data))
@@ -125,7 +138,6 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
     trade=compareTradeBooks(payload.tradeBooks,payload.data,tradeForm);
   }
   const checked = f01 || prior || payload.analytics || trade.length ? {...calculation,issues:[...calculation.issues,...(f01?.issues ?? []),...priorIssues,...analytics,...trade]} : calculation;
-  const obligation = payload.context ? tt58Obligation(payload.context) : null;
   return freeze({ payload, calculation:checked, f01, obligation, checkedAt: new Date().toISOString(),
     fingerprint: await sha256(payload), release: 'DRAFT_ONLY' as const, ledgerReconciliation: 'NOT_VERIFIABLE' as const });
 }

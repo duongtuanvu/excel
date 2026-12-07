@@ -11,11 +11,18 @@ export function exportAccountingDraft(snapshot: TT58Snapshot): ArrayBuffer {
   const forms = draftSnapshotForms(snapshot);
   const book = XLSX.utils.book_new();
   const m = snapshot.payload.metadata;
+  const managementOnly=snapshot.obligation?.status==='INTERNAL_ONLY';
+  const extraHeader:string[][]=[
+    ...(m.taxId?.trim()?[['Mã số thuế',m.taxId]]:[]),
+    ...(managementOnly?[['Chỉ sử dụng nội bộ theo TT58']]:[]),
+  ];
+  const signerLabels=['Người lập biểu','Kế toán trưởng / phụ trách kế toán','Người đại diện theo pháp luật'];
+  const signerValues=[m.preparer??'',m.chiefAccountant??'',m.legalRepresentative??''];
   for (const form of forms) {
     const end = form.id.startsWith('B09') ? 'Cuối năm / Năm nay' : form.id.startsWith('B01') ? 'Số cuối năm' : 'Năm nay';
     const prior = form.id.startsWith('B09') ? 'Đầu năm / Năm trước' : form.id.startsWith('B01') ? 'Số đầu năm' : 'Năm trước';
     const rows: (string | number | null)[][] = [
-      ['BẢN NHÁP — CHƯA ĐỐI CHIẾU SỔ'], ['Đơn vị',m.company], ['Địa chỉ',m.address],
+      ['BẢN NHÁP — CHƯA ĐỐI CHIẾU SỔ'], ['Đơn vị',m.company], ['Địa chỉ',m.address], ...extraHeader,
       [form.id + ' · ' + REGIMES[snapshot.payload.regime].document], [form.title], ['Kỳ',m.start,m.end], ['Đơn vị tính',m.unit],
       ['Mã','Chỉ tiêu',end,prior],
     ];
@@ -23,6 +30,7 @@ export function exportAccountingDraft(snapshot: TT58Snapshot): ArrayBuffer {
       const values = snapshot.calculation.rows.filter(row => row.form === form.id && row.code === def.code);
       rows.push([def.code,def.label,...values.map(row => hasValue(row.value) ? losslessNumericCell(moneyText(row.value.units)) : null)]);
     }
+    rows.push([],signerLabels,signerValues);
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!cols'] = [{wch:14},{wch:53},{wch:27},{wch:27}];
     XLSX.utils.book_append_sheet(book,ws,form.id);
@@ -34,12 +42,12 @@ export function exportAccountingDraft(snapshot: TT58Snapshot): ArrayBuffer {
       return value&&hasValue(value) ? losslessNumericCell(moneyText(value.units)) : null;
     });
     const rows=[
-      ['BẢN NHÁP — KHÔNG DÙNG ĐỂ NỘP'],['Đơn vị',m.company],['Địa chỉ',m.address],
+      ['BẢN NHÁP — KHÔNG DÙNG ĐỂ NỘP'],['Đơn vị',m.company],['Địa chỉ',m.address], ...extraHeader,
       ['F01-DNN · Bảng cân đối tài khoản'],['Kỳ',m.start,m.end],['Đơn vị tính',m.unit],
       ['Mã tài khoản','Tên tài khoản',...F01_COLUMNS],
       ...f01.rows.map(row=>[row.code,row.name,...cells(row.entries)]),
       ['','Tổng cộng',...cells(f01.computed)],
-      ['Người lập biểu','Kế toán trưởng','Người đại diện theo pháp luật'],
+      signerLabels,signerValues,
     ];
     const sheet=XLSX.utils.aoa_to_sheet(rows);
     sheet['!cols']=[{wch:15},{wch:37},...F01_COLUMNS.map(()=>({wch:25}))];

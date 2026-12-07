@@ -19,6 +19,7 @@
   .finance-paper { page: kysheet-finance-draft; display: block; color: #111; background: white; font: 10pt/1.45 system-ui, sans-serif; }
   .finance-paper section + section { break-before: page; }
   .finance-paper header { break-inside: avoid; }
+  .finance-signatures { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8mm; margin: 5mm 0 3mm; text-align: center; break-inside: avoid; overflow-wrap: anywhere; }
   .finance-paper h1 { font-size: 16pt; }
   .finance-paper td, .finance-paper th { border: 0.25mm solid #777; padding: 2mm; overflow-wrap: anywhere; }
   .finance-paper table { border-collapse: collapse; width: 100%; table-layout: fixed; white-space: normal; }
@@ -29,7 +30,7 @@
   .finance-paper .finance-f01-table thead th:nth-child(2) { width: 17%; }
   .finance-paper th, .finance-paper td { text-align: start; }
   .finance-paper td:nth-child(n+3) { text-align: end; }
-  .finance-paper thead { display: table-header-group; }
+  .finance-paper thead { display: table-header-group; position: static; inset: auto; z-index: auto; }
   .finance-paper tr { break-inside: avoid; }
   .finance-print-money { display: block; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
   .finance-paper p { overflow-wrap: anywhere; }

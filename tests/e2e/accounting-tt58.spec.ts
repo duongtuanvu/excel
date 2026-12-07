@@ -1008,3 +1008,46 @@ test('TT99 V.2c does not move short-term BCC loss allowance into the other equit
   await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
   await expect(issue.getByText(/dau-tu.tsv.*Dự phòng phần dài hạn B09/)).toBeVisible();
 });
+
+test('TT58 internal-only draft preserves tax ID and signers in both Excel and printable PDF',async({page,browserName})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Lập BCTC'}).click();
+  const panel=page.getByRole('main',{name:'Lập BCTC'});
+  await panel.getByLabel('Tên doanh nghiệp').fill('Công ty mẫu');
+  await panel.getByLabel('Địa chỉ doanh nghiệp').fill('Địa chỉ mẫu');
+  await panel.getByText('Mã số thuế và người ký (tùy chọn cho bản nháp)',{exact:true}).click();
+  await panel.getByLabel('Mã số thuế',{exact:true}).fill('0012345678-001');
+  await panel.getByLabel('Người lập biểu',{exact:true}).fill('Nguyễn An');
+  await panel.getByLabel('Kế toán trưởng hoặc phụ trách kế toán').fill('Trần Thị Mẫu');
+  await panel.getByLabel('Người đại diện theo pháp luật').fill('Phạm Báo');
+  await panel.getByLabel('Bắt đầu kỳ').fill('2027-01-01');
+  await panel.getByLabel('Kết thúc kỳ').fill('2027-12-31');
+  await panel.getByLabel('Doanh nghiệp siêu nhỏ').selectOption('true');
+  await panel.getByLabel('Thuế GTGT').selectOption('deduction');
+  await panel.getByLabel('Thuế TNDN').selectOption('turnover');
+  await panel.getByLabel('Quy định khác về lập/nộp BCTC').selectOption('none');
+  await panel.getByRole('checkbox',{name:/Chọn sổ Điều 6\/8/}).check();
+  const text=tt58Template('compile').replace('B01-DNSN\t110\tHiện tại\t\t','B01-DNSN\t110\tHiện tại\t100\tS2d!D13');
+  await panel.getByLabel('Tệp chỉ tiêu nguồn TSV').setInputFiles({name:'nguon.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(text)});
+  await panel.getByRole('button',{name:'Lập và kiểm tra bản nháp'}).click();
+  const download=page.waitForEvent('download');
+  await panel.getByRole('button',{name:'Xuất Excel bản nháp'}).click();
+  const result=await download;
+  const XLSX=await import('xlsx');
+  const {readFile}=await import('node:fs/promises');
+  const sheet=XLSX.read(await readFile((await result.path())!)).Sheets['B01-DNSN'];
+  const rows=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,raw:true});
+  expect(rows.some(row=>row[0]==='Mã số thuế'&&row[1]==='0012345678-001')).toBe(true);
+  expect(rows.some(row=>row[0]==='Nguyễn An'&&row[1]==='Trần Thị Mẫu'&&row[2]==='Phạm Báo')).toBe(true);
+  await page.emulateMedia({media:'print'});
+  const print=page.locator('.finance-paper section').first();
+  await expect(print.getByText(/Chỉ sử dụng nội bộ theo TT58/)).toBeVisible();
+  await expect(print.getByText('Nguyễn An',{exact:true})).toBeVisible();
+  await expect(print.getByText(/0012345678-001/)).toBeVisible();
+  await expect(print.locator('thead')).toHaveCSS('position','static');
+  if(browserName==='chromium'&&process.env.KYSHEET_SIGNED_DRAFT_PDF)
+    await page.pdf({path:process.env.KYSHEET_SIGNED_DRAFT_PDF,preferCSSPageSize:true});
+  await page.emulateMedia({media:'screen'});
+  await panel.getByLabel('Người lập biểu',{exact:true}).fill('Nguyễn An đổi');
+  await expect(panel.getByRole('button',{name:'Xuất Excel bản nháp'})).toHaveCount(0);
+});

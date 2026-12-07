@@ -104,7 +104,8 @@ test('snapshot marks no final release, detects mutations and Excel draft reopens
   const XLSX = await import('xlsx');
   const {checkTT58Snapshot,snapshotMatches} = await import('../src/accounting/snapshot.ts');
   const {exportTT58Draft} = await import('../src/accounting/tt58-excel.ts');
-  const input = {mode:'compile',metadata:{company:'=1+2',address:'Giả lập',start:'2026-07-01',end:'2027-06-30',unit:'VND'},data:sources} as const;
+  const input = {mode:'compile',metadata:{company:'=1+2',address:'Giả lập',start:'2026-07-01',end:'2027-06-30',unit:'VND'},
+    context:{start:'2026-07-01',microEnterprise:true,vat:'deduction',corporateTax:'taxable-income',otherLegalRequirement:'none'},data:sources} as const;
   const snapshot = await checkTT58Snapshot(input);
   assert.equal(snapshot.release,'DRAFT_ONLY');
   assert.ok(Object.isFrozen(snapshot.calculation.rows));
@@ -118,4 +119,33 @@ test('snapshot marks no final release, detects mutations and Excel draft reopens
   assert.equal(sheet.C9.v,'9007199254740993.01');
   assert.equal(book.Sheets['B02-DNSN'].C11.v,-200.009999);
   assert.equal(book.Sheets['Kiểm tra'].B2.v,snapshot.fingerprint);
+});
+
+test('TT58 snapshot builder itself blocks excluded or mismatched statutory cases and labels internal-only drafts',async()=>{
+  const {checkTT58Snapshot,snapshotMatches}=await import('../src/accounting/snapshot.ts');
+  const XLSX=await import('xlsx');
+  const {exportTT58Draft}=await import('../src/accounting/tt58-excel.ts');
+  const metadata={company:'Mẫu',address:'Mẫu',start:'2026-07-01',end:'2027-06-30',unit:'VND',
+    taxId:'0012345678-001',preparer:'=1+2',chiefAccountant:'Phạm Thị Mẫu',legalRepresentative:'Nguyễn Văn Mẫu'} as const;
+  const input={metadata,mode:'compile',data:sources} as const;
+  const context={start:metadata.start,microEnterprise:true,vat:'deduction',corporateTax:'turnover',otherLegalRequirement:'none'} as const;
+  await assert.rejects(checkTT58Snapshot(input),/Chưa xác nhận căn cứ/);
+  await assert.rejects(checkTT58Snapshot({...input,context}),/Chưa xác nhận căn cứ/);
+  await assert.rejects(checkTT58Snapshot({...input,context:{...context,managementElection:true,start:'2027-01-01'}}),/cùng kỳ/);
+  await assert.rejects(checkTT58Snapshot({...input,metadata:{...metadata,end:'2026-12-31'},context}),/12 tháng/);
+  const args={...input,context:{...context,managementElection:true}};
+  const snap=await checkTT58Snapshot(args);
+  assert.equal(snap.obligation?.status,'INTERNAL_ONLY');
+  assert.equal(snap.release,'DRAFT_ONLY');
+  assert.equal(await snapshotMatches(snap,{...args,metadata:{...metadata,preparer:'Tên khác'}}),false);
+  const wb=XLSX.read(exportTT58Draft(snap),{type:'array'});
+  for(const id of ['B01-DNSN','B02-DNSN']){
+    const sheet=wb.Sheets[id];
+    const entries=Object.values(sheet).filter(cell=>cell&&typeof cell==='object'&&'v' in cell);
+    assert.ok(entries.some(cell=>cell.v==='Chỉ sử dụng nội bộ theo TT58'));
+    assert.ok(entries.some(cell=>cell.v===metadata.taxId&&cell.t==='s'));
+    assert.ok(entries.some(cell=>cell.v===metadata.preparer&&cell.t==='s'&&cell.f==null));
+    assert.ok(entries.some(cell=>cell.v===metadata.chiefAccountant));
+    assert.ok(entries.some(cell=>cell.v===metadata.legalRepresentative));
+  }
 });
