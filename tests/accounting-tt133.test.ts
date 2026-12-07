@@ -253,3 +253,26 @@ test('TT133 B09 V.5 aggregates three asset classes using different B01a and B01b
     assert.ok(issues.some(i=>i.id==='FORMULA'&&i.code==='V5.C.N'&&i.difference==='-1'));
   }
 });
+
+test('TT133 B09 V.4 compares gross inventory and V.7 matches the selected work-in-progress code',async()=>{
+  const {validateTT133NotesAgainstIncome}=await import('../src/accounting/report.ts');
+  const obs=(file:string,vals:Record<string,string>)=>Object.fromEntries(Object.entries(vals).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId:file,location:code}} as const]));
+  for(const form of ['B01a-DNN','B01b-DNN'] as const){
+    const work=form==='B01a-DNN'?'170':'240';
+    const {issues}=validateTT133NotesAgainstIncome({
+      [form]:{current:obs('B01',{'140':'199','141':'210','142':'-11',[work]:'41'}),
+        comparison:obs('B01 đầu năm',{'141':'5',[work]:'8'})},
+      'B09-DNN':{current:obs('B09',{'V4.1':'210','V4.2':'0','V4.3':'0','V4.4':'0','V4.5':'0','V4.6':'0','V4.7':'0','V4.T':'210',
+        'V7.1':'30','V7.2':'5','V7.3':'5','V7.T':'40'}),
+        comparison:obs('B09 đầu năm',{'V7.1':'8','V7.2':'0','V7.3':'0'})},
+    },form);
+    const tie=(code:string,period='current')=>issues.find(i=>i.id==='TT133_B09_GROSS_BALANCE'&&i.code===code&&i.period===period);
+    assert.equal(tie('141')?.status,'PASS');
+    assert.equal(tie('141')?.expected,'210');
+    assert.equal(tie('140'),undefined);
+    assert.equal(tie(work)?.difference,'1');
+    assert.deepEqual(tie(work)?.evidence.map(e=>e.sourceId),['B01','B09']);
+    assert.equal(tie(work,'comparison')?.status,'NOT_VERIFIABLE');
+  }
+});

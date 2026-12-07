@@ -202,3 +202,8 @@
 - Kiểm nguyên giá, hao mòn và giá trị còn lại của ba nhóm TSCĐ ở cả đầu/cuối năm; hai mẫu B01 dùng mã riêng. Thiếu nhóm thì không kết luận PASS, không đưa BĐS đầu tư vào cùng tổng. Chưa kiểm biến động hoặc sổ tài sản gốc.
 - Căn cứ B09 V.5 Công báo 1105+1106 tr.12–13 và hướng dẫn B01 Công báo 1103+1104 tr.17/27. Files: AccountingPanel, accounting/{tt133-b09,tt133-b09-fixed,report,regimes}, tài liệu và test.
 - PASS 158 unit/integration, 2 ca Chromium nhắm TT99/TT133 TSCĐ và typecheck/Vite. Chưa merge/deploy.
+
+## TT133 B09 V.4/V.7: đối chiếu tồn kho và xây dựng dở dang
+- Kiểm số đầu/cuối năm của bảy nhóm tồn kho trước dự phòng với mã 141 trên cả hai B01, không lấy mã 140 sau dự phòng. Kiểm ba nhóm xây dựng cơ bản dở dang với B01a.170 hoặc B01b.240; không gộp chi phí sản xuất dở dang.
+- Căn cứ Phụ lục 2 Công báo 1105+1106 tr.12/14 và hướng dẫn B01 Công báo 1103+1104. Files: accounting/{tt133-b09-inventory-cip,tt133-b09,report,regimes}, tài liệu và test.
+- PASS 159 unit/integration, 3 ca Chromium có thay đổi, typecheck/Vite và Wrangler dry-run. Kiểm với tệp mô phỏng, chưa xác minh mẫu MISA/FAST nguyên bản. Không merge/deploy.

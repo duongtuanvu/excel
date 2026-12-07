@@ -1,3 +1,4 @@
+import { TT133_OTHER_BALANCE_TIES } from './tt133-b09-inventory-cip.ts';
 import { TT133_FIXED_REFERENCE, TT133_FIXED_TIES } from './tt133-b09-fixed.ts';
 import { TT133_B09_TRADE_TIES } from './tt133-b09.ts';
 import { TT99_B09, TT99_B09_CASH_REF, TT99_B09_TAX_REF, TT99_B09_INVENTORY_REF, TT99_B09_INVENTORY_GROUPS, TT99_B09_TRADE_TIES, TT99_B09_FIXED_ASSETS } from './tt99-b09.ts';
@@ -178,7 +179,7 @@ const tt133Notes: FormSet = {forms:[TT133_B02,TT133_B09],reference:TT133_B09_REF
 function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(r=>r.form===form&&r.code===code&&r.period===period)?.value ?? missing;
   const coverage:Issue = {id:'B09_PARTIAL_SCOPE',form:'B09-DNN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ tiền, công nợ, tài sản cố định và các bảng số liệu đã liệt kê ở mục VI; không kiểm tra được toàn bộ bản thuyết minh.'};
+    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ tiền, công nợ, tồn kho, xây dựng dở dang, tài sản cố định và các bảng số liệu đã liệt kê ở mục VI; không kiểm tra được toàn bộ bản thuyết minh.'};
   const checks=[coverage];
   for(const period of PERIODS) {
     for(const [noteCode,formCode] of [['VI1.T','01'],['VI2.T','02'],['VI3.T','11'],['VI4.T','21']] as const)
@@ -215,6 +216,14 @@ function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issu
       reference:TT133_B09_CASH_REFERENCE,
       formula:'B09 V.1 Cộng = '+balanceId+'.110 ('+(period==='current'?'cuối năm':'đầu năm')+')',
     },read('B09-DNN','V1.T',period),read(balanceId,'110',period)));
+    if(balanceId) for(const {code,heading,name,reference,simple,classified} of TT133_OTHER_BALANCE_TIES) {
+      const target=balanceId==='B01a-DNN'?simple:classified;
+      const note=read('B09-DNN',code,period);
+      const expected=hasValue(note)&&note.units<0n?{status:'missing' as const,evidence:note.evidence}:note;
+      checks.push(compare({id:'TT133_B09_GROSS_BALANCE',form:balanceId,code:target,period,reference,
+        formula:balanceId+'.'+target+' = B09 '+heading+' · Cộng '+name},
+      read(balanceId,target,period),expected));
+    }
     if(balanceId) for(const {simple,classified,terms} of TT133_FIXED_TIES) {
       const code=balanceId==='B01a-DNN'?simple:classified;
       const formula=balanceId+'.'+code+' = '+(terms[0].sign<0?'−':'')+'tổng B09 V.5 (hữu hình + vô hình + thuê tài chính)';
