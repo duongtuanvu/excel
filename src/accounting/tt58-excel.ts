@@ -1,3 +1,4 @@
+import { F01_COLUMNS } from './tt133-f01.ts';
 import * as XLSX from 'xlsx';
 import { losslessNumericCell } from '../import-number.ts';
 import { hasValue, moneyText } from './core.ts';
@@ -25,6 +26,24 @@ export function exportAccountingDraft(snapshot: TT58Snapshot): ArrayBuffer {
     ws['!cols'] = [{wch:14},{wch:53},{wch:27},{wch:27}];
     XLSX.utils.book_append_sheet(book,ws,form.id);
   }
+  const f01=snapshot.f01;
+  if(f01) {
+    const cells=(values:readonly import('./core.ts').Amount[]|undefined)=>F01_COLUMNS.map((_,i)=>{
+      const value=values?.[i];
+      return value&&hasValue(value) ? losslessNumericCell(moneyText(value.units)) : null;
+    });
+    const rows=[
+      ['BẢN NHÁP — KHÔNG DÙNG ĐỂ NỘP'],['Đơn vị',m.company],['Địa chỉ',m.address],
+      ['F01-DNN · Bảng cân đối tài khoản'],['Kỳ',m.start,m.end],['Đơn vị tính',m.unit],
+      ['Mã tài khoản','Tên tài khoản',...F01_COLUMNS],
+      ...f01.rows.map(row=>[row.code,row.name,...cells(row.entries)]),
+      ['','Tổng cộng',...cells(f01.computed)],
+      ['Người lập biểu','Kế toán trưởng','Người đại diện theo pháp luật'],
+    ];
+    const sheet=XLSX.utils.aoa_to_sheet(rows);
+    sheet['!cols']=[{wch:15},{wch:37},...F01_COLUMNS.map(()=>({wch:25}))];
+    XLSX.utils.book_append_sheet(book,sheet,'F01-DNN');
+  }
   const audit: (string | null)[][] = [
     ['BẢN NHÁP — Không dùng để nộp'],
     ['Snapshot SHA-256',snapshot.fingerprint], ['Phiên bản quy tắc',snapshot.payload.ruleset],
@@ -38,6 +57,7 @@ export function exportAccountingDraft(snapshot: TT58Snapshot): ArrayBuffer {
   for (const row of snapshot.calculation.rows) for (const ref of row.value.evidence) refs.push(
     [row.form,row.code,row.period,row.value.status,ref.sourceId,ref.location],
   );
+  for(const row of f01?.rows ?? []) refs.push(['F01-DNN',row.code,'current','Sáu cột Nợ/Có',row.source.sourceId,row.source.location]);
   XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(refs),'Nguồn số liệu');
   return XLSX.write(book,{type:'array',bookType:'xlsx',compression:true}) as ArrayBuffer;
 }

@@ -33,3 +33,42 @@ test('F01 does not hide duplicate, missing column, or net mismatch',()=>{
   assert.ok(dupe.issues.some(i=>i.id==='F01_DUPLICATE_ROW'));
   assert.equal(F01_TEMPLATE.split('\n')[1].split('\t').length,10);
 });
+
+test('F01 draft uses exactly the supplied source columns; known totals round-trip on the common Excel snapshot',async()=>{
+  const {checkTT58Snapshot,snapshotMatches}=await import('../src/accounting/snapshot.ts');
+  const {exportAccountingDraft}=await import('../src/accounting/tt58-excel.ts');
+  const XLSX=await import('xlsx');
+  const base={metadata:{company:'Mẫu',address:'Địa chỉ mẫu',start:'2026-01-01',end:'2026-12-31',unit:'VND'},
+    mode:'compile',tt133Draft:{balance:'B01a-DNN',eligibleAndGoingConcern:true},data:{}} as const;
+  const f01={sourceId:'so-cai.tsv',scopeConfirmed:true,tsv:[header,account1,account2,presentationOnly].join('\n')} as const;
+  const snapshot=await checkTT58Snapshot({...base,tt133F01:f01});
+  assert.ok(snapshot.f01);
+  assert.equal(snapshot.f01.rows.length,3);
+  assert.equal(snapshot.f01.rows[2].included,false);
+  assert.equal(snapshot.f01.computed?.[2].evidence.length,2);
+  assert.equal(snapshot.f01.issues.filter(i=>i.status==='PASS').length,6);
+  assert.ok(snapshot.calculation.issues.some(i=>i.id==='F01_LEDGER_SCOPE'&&i.status==='NOT_VERIFIABLE'));
+  assert.equal(await snapshotMatches(snapshot,base),false);
+  const book=XLSX.read(exportAccountingDraft(snapshot));
+  const sheet=book.Sheets['F01-DNN'];
+  assert.equal(sheet.A8.v,'111');
+  assert.equal(sheet.C8.v,'9007199254740993.01');
+  assert.equal(sheet.C11.v,'9007199254740993.01');
+  assert.equal(sheet.E11.v,6);
+  assert.equal(sheet.E11.f,undefined);
+  assert.ok(JSON.stringify(book.Sheets['Nguồn số liệu']).includes('Sổ tiền'));
+  await assert.rejects(checkTT58Snapshot({...base,tt133Draft:undefined,tt133F01:f01}),/phạm vi sổ/);
+});
+
+test('F01 compile rejects ready-made total or unsourced rows and does not infer a missing closing column',async()=>{
+  const {buildTT133F01}=await import('../src/accounting/tt133-f01.ts');
+  const build=(...entries:string[])=>buildTT133F01('so-cai.tsv',[header,...entries].join('\n'));
+  const injected=build(account1,account2,total);
+  assert.equal(injected.computed,undefined);
+  assert.ok(injected.issues.some(i=>i.id==='F01_INVALID_SOURCE'&&i.code==='TỔNG'&&i.status==='ERROR'));
+  assert.ok(build(account1.replace('Sổ tiền',''),account2).issues.some(i=>i.id==='F01_INVALID_SOURCE'&&i.code==='111'));
+  const missing=build(account1.replace('9007199254740997.01',''),account2);
+  assert.equal(missing.computed?.[4].status,'missing');
+  assert.equal(missing.rows[0].entries[4].status,'missing');
+  assert.ok(missing.issues.some(i=>i.id==='F01_INCOMPLETE_DRAFT'&&i.code==='111'));
+});

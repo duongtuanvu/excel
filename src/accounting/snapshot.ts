@@ -1,3 +1,4 @@
+import { buildTT133F01 } from './tt133-f01.ts';
 import { mergeTT58BookDetails } from './tt58-ledger-bridge.ts';
 import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
 import type { ReportData } from './core.ts';
@@ -21,6 +22,7 @@ export type TT58SnapshotInput = {
   validationRegime?: 'TT133' | 'TT99';
   tt133Draft?: { balance: TT133DraftBalance; eligibleAndGoingConcern: true; includeCash?: true; cashMethod?: CashMethod133; includeNotes?: true };
   tt99Check?: TT99Check;
+  tt133F01?: { sourceId:string; tsv:string; scopeConfirmed:true };
   validationForm?: 'B01a-DNN' | 'B01b-DNN' | 'B03-DNN' | 'B03-DNN-indirect' | 'B01a+B03' | 'B01b+B03' | 'B02+B09';
   comparableStatements?: true;
   data: ReportData;
@@ -60,6 +62,8 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
   const paired = input.validationForm === 'B01a+B03' || input.validationForm === 'B01b+B03';
   if ((paired || input.validationForm === 'B02+B09' || isTT99Bundle(input.tt99Check)) && input.comparableStatements !== true)
     throw new Error('Chỉ đối chiếu các báo cáo của cùng doanh nghiệp, kỳ và đơn vị trình bày.');
+  if (input.tt133F01 && (!input.tt133Draft || input.tt133F01.scopeConfirmed!==true))
+    throw new Error('F01 chỉ lập trong bản nháp TT133 khi đã xác nhận phạm vi sổ.');
   const regime = regimeFor(input);
   if(input.tt58BookDetails && (regime!=='TT58'||input.tt58ScopeConfirmed!==true))
     throw new Error('Cần xác nhận cùng đơn vị, kỳ và đủ phạm vi sổ chi tiết TT58.');
@@ -80,8 +84,10 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
         : payload.validationForm === 'B03-DNN' ? validateTT133DirectCashFlow(payload.data)
         : validateTT133BaseIncome(payload.data))
       : validateTT58(payload.data,payload.tt58BookDetails);
+  const f01 = payload.tt133F01 ? buildTT133F01(payload.tt133F01.sourceId,payload.tt133F01.tsv) : undefined;
+  const checked = f01 ? {...calculation,issues:[...calculation.issues,...f01.issues]} : calculation;
   const obligation = payload.context ? tt58Obligation(payload.context) : null;
-  return freeze({ payload, calculation, obligation, checkedAt: new Date().toISOString(),
+  return freeze({ payload, calculation:checked, f01, obligation, checkedAt: new Date().toISOString(),
     fingerprint: await sha256(payload), release: 'DRAFT_ONLY' as const, ledgerReconciliation: 'NOT_VERIFIABLE' as const });
 }
 

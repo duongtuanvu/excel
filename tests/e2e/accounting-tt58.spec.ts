@@ -289,3 +289,38 @@ test('TT133 B09 shows partial coverage, preserves values and checks tax against 
   await page.getByRole('button',{name:'B09-DNN',exact:true}).click();
   await expect(page.getByRole('table',{name:/trích mục VI.7/i}).getByRole('cell',{name:/^17/})).toBeVisible();
 });
+
+test('TT133 drafts F01 from the provided ledger values and includes the same table in print and Excel',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Lập BCTC',exact:true}).click();
+  await page.getByLabel('Thông tư lập bản nháp').selectOption('TT133');
+  await page.getByLabel('Tên doanh nghiệp').fill('Doanh nghiệp mẫu');
+  await page.getByLabel('Địa chỉ doanh nghiệp').fill('Địa chỉ mẫu');
+  await page.getByLabel('Bắt đầu kỳ').fill('2026-01-01');
+  await page.getByLabel('Kết thúc kỳ').fill('2026-12-31');
+  await page.getByRole('checkbox',{name:/Doanh nghiệp thuộc phạm vi TT133/}).check();
+  const type='text/tab-separated-values';
+  await page.getByLabel('Tệp chỉ tiêu nguồn TSV').setInputFiles({name:'tt133.tsv',mimeType:type,
+    buffer:Buffer.from('Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01a-DNN\t110\tHiện tại\t105\tSổ tiền')});
+  await page.getByText('Thêm bảng cân đối tài khoản F01-DNN (tùy chọn)',{exact:true}).click();
+  const src=['Mã tài khoản\tTên tài khoản\tCộng tổng\tNợ đầu kỳ\tCó đầu kỳ\tNợ phát sinh\tCó phát sinh\tNợ cuối kỳ\tCó cuối kỳ\tCăn cứ',
+    '111\tTiền\tCó\t100\t0\t5\t0\t105\t0\tSổ Cái',
+    '411\tVốn\tCó\t0\t100\t0\t5\t0\t105\tSổ Cái'].join('\n');
+  await page.getByLabel('Tệp nguồn lập F01-DNN').setInputFiles({name:'so-cai.tsv',mimeType:type,buffer:Buffer.from(src)});
+  const run=page.getByRole('button',{name:'Lập và kiểm tra bản nháp'});
+  await expect(run).toBeDisabled();
+  await page.getByRole('checkbox',{name:/Sổ F01 đúng doanh nghiệp/}).check();
+  await run.click();
+  await page.getByRole('button',{name:'F01-DNN',exact:true}).click();
+  const table=page.getByRole('region',{name:'Bảng F01-DNN'});
+  await expect(table.getByRole('row',{name:/111/})).toContainText('105');
+  const downloaded=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Xuất Excel bản nháp'}).click();
+  expect((await downloaded).suggestedFilename()).toBe('KySheet-TT133-BAN-NHAP.xlsx');
+  await page.emulateMedia({media:'print'});
+  await expect(page.locator('.finance-paper').getByRole('row',{name:/111/})).toContainText('105');
+  await page.emulateMedia({media:'screen'});
+  await page.getByLabel('Địa chỉ doanh nghiệp').fill('Địa chỉ đổi');
+  await expect(run).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Xuất Excel bản nháp'})).toHaveCount(0);
+});

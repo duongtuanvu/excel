@@ -95,3 +95,8 @@
 - Kiểm độc lập ba tổng và đối chiếu VI.9 với B02.51 năm nay/năm trước, sau xác nhận cùng đơn vị, doanh nghiệp và kỳ. Không thay số báo cáo; thiếu số không xem là 0. Phần còn lại của B09 luôn chưa xác minh.
 - Nguồn: mẫu B09 Công báo 1105+1106 tr.26 và hướng dẫn B02 Công báo 1103+1104 tr.38; xem indicator-mapping.md. File: AccountingPanel, accounting/{tt133-b09,report,regimes,snapshot}, test TT133 và E2E.
 - PASS 127 unit/integration; 16 ca Chromium BCTC hồi quy và 1 ca B09 chạy lại PASS sau sửa locator phân biệt hoa/thường. Typecheck, Vite và Wrangler dry-run PASS. CI/WebKit batch này chưa xác minh. Chưa merge/deploy; tiếp tục lập F01.
+
+## TT133: lập bản nháp F01-DNN từ sáu cột nguồn
+- Thêm tệp TSV Sổ Cái/F01 kỳ trước đã trích, kiểm căn cứ từng dòng. Giữ nguyên sáu cột, tự tính dòng tổng có đủ bằng chứng; không lấy tổng nhập tay, không suy diễn số dư khi thiếu và không cộng cả cấp cha và cấp con. Đối chiếu ròng từng tài khoản và ba cặp Nợ/Có. Chưa đối chiếu tự động với sổ gốc.
+- F01 xuất cùng snapshot TT133 ra Excel, có sheet nguồn số liệu và bản in cho PDF. Thay doanh nghiệp/kỳ/tệp phải xác nhận lại. Điều 83.2, Công báo 1103+1104 tr.69–70 và mẫu ở Công báo 1105+1106 tr.32.
+- File: AccountingPanel, accounting/{tt133-f01,F01DraftTable,snapshot,regimes,tt58-excel,TT58DraftPrint}, test F01 và E2E. PASS 129 unit/integration, 18 Chromium BCTC, typecheck/Vite/Workers dry-run. WebKit CI và PDF phân trang chưa xác minh; không merge/deploy.

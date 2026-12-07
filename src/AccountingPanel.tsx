@@ -16,6 +16,8 @@ import { readTT58Tsv, tt58Template, TT58_TSV_BYTES } from './accounting/tt58-tsv
 import { exportAccountingDraft } from './accounting/tt58-excel';
 import TT58DraftPrint from './accounting/TT58DraftPrint';
 import { readTT58BookDetails,TT58_LEDGER_LIMIT,TT58_LEDGER_TEMPLATE } from './accounting/tt58-ledger-bridge';
+import F01DraftTable from './accounting/F01DraftTable';
+import { F01_DRAFT_TEMPLATE,F01_LIMIT } from './accounting/tt133-f01';
 import F01Panel from './accounting/F01Panel';
 import './tt99.css';
 import './accounting/panel.css';
@@ -58,6 +60,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const [election, setElection] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [bookFile,setBookFile] = useState<File|null>(null);
+  const [f01File,setF01File] = useState<File|null>(null);
+  const [f01Scope,setF01Scope] = useState(false);
+  const [f01Limit,setF01Limit] = useState(50);
   const [bookScope,setBookScope] = useState(false);
   const [validationRegime, setValidationRegime] = useState<keyof typeof tt133Forms | 'TT58' | 'TT99' | 'F01'>('TT58');
   const [draftRegime, setDraftRegime] = useState<'TT58'|'TT133'>('TT58');
@@ -86,9 +91,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const now = useRef(0);
   const context: TT58Context = {start:meta.start,microEnterprise:qualification,vat,corporateTax,managementElection:election,otherLegalRequirement:law};
   const eligibility = regime === 'TT58' && meta.start ? tt58Obligation(context) : null;
-  function reset() { now.current++; setSnapshot(null); setError(''); }
+  function reset() { now.current++; setSnapshot(null); setError(''); setF01Limit(50); }
   function changeMeta(event: ChangeEvent<HTMLInputElement>, field: 'company'|'address'|'start'|'end') {
-    reset(); setBookScope(false); setMeta(p => ({...p,[field]:event.target.value}));
+    reset(); setBookScope(false); setF01Scope(false); setMeta(p => ({...p,[field]:event.target.value}));
   }
   function changeFile(event: ChangeEvent<HTMLInputElement>) {
     reset(); setComparable(false); setBookScope(false); const incoming = event.target.files?.[0] ?? null;
@@ -115,7 +120,11 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       const bookDetails = regime==='TT58' && bookFile
         ? readTT58BookDetails(bookFile.name,new TextDecoder('utf-8',{fatal:true}).decode(await bookFile.arrayBuffer()))
         : undefined;
-      const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' && !tt133Compile ? context : undefined,mode,data,
+      if (tt133Compile && f01File && !f01Scope) throw new Error('Cần xác nhận phạm vi sổ F01-DNN.');
+      const tt133F01 = tt133Compile && f01File
+        ? {sourceId:f01File.name,tsv:new TextDecoder('utf-8',{fatal:true}).decode(await f01File.arrayBuffer()),
+          scopeConfirmed:true as const} : undefined;
+      const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' && !tt133Compile ? context : undefined,mode,data,tt133F01,
         tt58BookDetails:bookDetails,tt58ScopeConfirmed:bookDetails&&bookScope ? true:undefined,
         tt133Draft:tt133Compile && eligible133 ? {balance:draftBalance,eligibleAndGoingConcern:true,includeCash:includeCash ? true : undefined,cashMethod:includeCash ? cashMethod : undefined,includeNotes:includeNotes ? true : undefined} : undefined,
         tt99Check:tt99Validate ? cashCheck99 : undefined,
@@ -134,7 +143,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   return <main className="tt99 finance-beta" aria-label={t.title}>
     <header className="tt-head"><div><p className="tt-kicker">Thử nghiệm · {REGIMES[regime].document}</p><h1>{t.title}</h1>
       <p>{mode === 'compile'
-        ? tt133Compile ? 'Lập một mẫu B01, B02-DNN và tùy chọn B03 theo phương pháp đã chọn từ chỉ tiêu có căn cứ. Có thể thêm trích mục VI.7–VI.9 của B09-DNN. Chưa lập đủ B09-DNN hoặc F01-DNN, chưa nhập sổ tự động.'
+        ? tt133Compile ? 'Lập một mẫu B01, B02-DNN và tùy chọn B03 theo phương pháp đã chọn từ chỉ tiêu có căn cứ. Có thể thêm F01-DNN và trích mục VI.7–VI.9 của B09-DNN. Chưa lập đủ B09-DNN, chưa nhập sổ tự động.'
           : 'Lập B01-DNSN và B02-DNSN từ chỉ tiêu đã tổng hợp có căn cứ, chưa nhập sổ tự động.'
         : f01Validate ? 'Kiểm tra Bảng cân đối tài khoản F01-DNN theo TT133, không thay dữ liệu nguồn.' : (tt99Validate ? (grouped99 ? 'Kiểm số học từng mẫu và đối chiếu tiền, lợi nhuận trước thuế giữa các báo cáo khi áp dụng.' : cashCheck99==='income' ? 'Kiểm tra số học B02-DN theo TT99; chưa xác minh lãi trên cổ phiếu hoặc đối chiếu tài khoản.' : forms[0].id === 'B01-DN' ? 'Kiểm tra số học B01-DN mẫu doanh nghiệp hoạt động liên tục và đối chiếu tổng tài sản với tổng nguồn vốn.' : 'Kiểm tra số học B03-DN theo phương pháp đã chọn. Chưa đối chiếu B01/B02 hoặc sổ tiền.')
           : tt133Validate ? (pairedNotes ? 'Kiểm ba bảng B09-DNN VI.7–VI.9 và đối chiếu tổng thuế TNDN với B02-DNN. Chưa bao phủ toàn bộ B09.' : paired ? 'Kiểm tra số học và đối chiếu tiền đầu/cuối kỳ giữa B01 và B03 trực tiếp. Chưa kiểm tra đủ bộ TT133.'
@@ -147,7 +156,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       {mode === 'compile' && <>
         <label className="field">Thông tư lập bản nháp<select value={draftRegime} onChange={e=>{
           const next = e.target.value === 'TT133' ? 'TT133' : 'TT58';
-          reset(); setFile(null); setEligible133(false); setBookFile(null);setBookScope(false); setIncludeCash(false); setIncludeNotes(false); setCashMethod('direct'); setDraftRegime(next);
+          reset(); setFile(null); setEligible133(false); setBookFile(null);setBookScope(false); setIncludeCash(false); setIncludeNotes(false);setF01File(null);setF01Scope(false); setCashMethod('direct'); setDraftRegime(next);
           setSelectedForm(next === 'TT133' ? draftBalance : TT58_FORMS[0].id);
         }}><option value="TT58">TT58/2026/TT-BTC</option><option value="TT133">TT133/2016/TT-BTC</option></select></label>
         {tt133Compile && <>
@@ -208,6 +217,20 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         {grouped99 ? 'Ba báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : 'Hai báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày'}</label>}
       <label className="field finance-wide">{tt133Validate ? 'Tệp báo cáo TT133 TSV' : tt99Validate ? 'Tệp báo cáo TT99 TSV' : t.input}<input key={mode === 'compile' ? draftRegime+'-'+draftBalance+'-'+includeCash+'-'+cashMethod+'-'+includeNotes : validationRegime+'-'+cashCheck99} accept=".tsv,text/tab-separated-values" type="file" onChange={changeFile}/></label>
       <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
+      {tt133Compile && <details className="finance-wide">
+        <summary>Thêm bảng cân đối tài khoản F01-DNN (tùy chọn)</summary>
+        <p>Nhập sáu cột Nợ/Có từ Sổ Cái và nguồn kỳ trước. Không nhập dòng Tổng; KySheet tự cộng các dòng đã chọn và giữ nguyên các ô nguồn.</p>
+        <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF',F01_DRAFT_TEMPLATE],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-TT133-F01-nguon.tsv')}>Tải mẫu nguồn lập F01-DNN</button>
+        <label className="field">Tệp nguồn lập F01-DNN<input type="file" accept=".tsv,text/tab-separated-values" onChange={e=>{
+          reset();setF01Scope(false);
+          const next=e.target.files?.[0]??null;
+          if(next&&(!/\.tsv$/i.test(next.name)||next.size>F01_LIMIT)){
+            setF01File(null);e.target.value='';setError('F01: chỉ nhận TSV tối đa 512 KiB.');
+          } else setF01File(next);
+        }}/></label>
+        {f01File && <label className="tt-check"><input type="checkbox" checked={f01Scope} onChange={e=>{reset();setF01Scope(e.target.checked);}}/>
+          Sổ F01 đúng doanh nghiệp, kỳ và đơn vị; các dòng cộng tổng đủ phạm vi và không trùng</label>}
+      </details>}
       {regime==='TT58' && <details className="finance-wide">
         <summary>Sổ tiền và TSCĐ TT58 (tùy chọn)</summary>
         <p>{mode==='compile'?'Tính chỉ tiêu 110 và 140 từ các dòng đã phân loại. Để trống chỉ tiêu trùng trong tệp tổng hợp.':'Đối chiếu chỉ tiêu 110 và 140 với sổ chi tiết, không thay số báo cáo.'} Chưa đọc định dạng gốc của phần mềm kế toán.</p>
@@ -224,7 +247,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       </details>}
       <div className="tt-actions finance-wide">
         <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF'+tt58Template(mode,forms)],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-'+regime+'-'+mode+'.tsv')}>{t.template}</button>
-        <button className="button primary" type="button" disabled={!file || (regime==='TT58'&&!!bookFile&&!bookScope) || ((paired || pairedNotes || grouped99) && !comparable) || (tt133Compile && !eligible133)} onClick={()=>void run()}>{t.action}</button>
+        <button className="button primary" type="button" disabled={!file || (regime==='TT58'&&!!bookFile&&!bookScope) || ((paired || pairedNotes || grouped99) && !comparable) || (tt133Compile && (!eligible133 || (!!f01File && !f01Scope)))} onClick={()=>void run()}>{t.action}</button>
         {snapshot && mode === 'compile' && <>
           <button className="button" type="button" onClick={excel}>Xuất Excel bản nháp</button>
           <button className="button" type="button" onClick={()=>window.print()}>In / lưu PDF bản nháp</button>
@@ -245,8 +268,13 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
           {i.formula && ' ('+i.formula+')'} {i.difference != null && 'Lệch '+i.difference+' VND.'} <a href={i.reference.url} target="_blank" rel="noreferrer">{i.reference.section}</a>
         </li>)}</ul>
       </section>
-      <nav className="tt-actions" aria-label="Biểu mẫu">{forms.map(f=><button key={f.id} className="button" type="button" aria-pressed={selectedForm===f.id} onClick={()=>setSelectedForm(f.id)}>{f.id}</button>)}</nav>
-      <div className="finance-table" tabIndex={0} role="region" aria-label={'Bảng '+selectedForm}>
+      <nav className="tt-actions" aria-label="Biểu mẫu">{forms.map(f=><button key={f.id} className="button" type="button" aria-pressed={selectedForm===f.id} onClick={()=>setSelectedForm(f.id)}>{f.id}</button>)}
+        {snapshot.f01 && <button className="button" type="button" aria-pressed={selectedForm==='F01-DNN'} onClick={()=>setSelectedForm('F01-DNN')}>F01-DNN</button>}
+      </nav>
+      {selectedForm==='F01-DNN' && snapshot.f01 ? <>
+        <div className="finance-table" tabIndex={0} role="region" aria-label="Bảng F01-DNN"><F01DraftTable draft={snapshot.f01} limit={f01Limit}/></div>
+        {snapshot.f01.rows.length>f01Limit && <button className="button" type="button" onClick={()=>setF01Limit(x=>x+50)}>Xem thêm tài khoản</button>}
+      </> : <div className="finance-table" tabIndex={0} role="region" aria-label={'Bảng '+selectedForm}>
         <table><caption>{forms.find(f=>f.id===selectedForm)?.title} · BẢN NHÁP</caption>
           <thead><tr><th scope="col">Mã</th><th scope="col">Chỉ tiêu</th><th scope="col">{selectedForm.toLowerCase().startsWith('b01')?'Số cuối năm':'Năm nay'}</th><th scope="col">{selectedForm.toLowerCase().startsWith('b01')?'Số đầu năm':'Năm trước'}</th></tr></thead>
           <tbody>{forms.find(f=>f.id===selectedForm)?.indicators.map(f=><tr key={f.code} id={'finance-indicator-'+selectedForm+'-'+f.code}>
@@ -256,7 +284,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
             </td>)}
           </tr>)}</tbody>
         </table>
-      </div>
+      </div>}
     </>}
   </main>;
 }

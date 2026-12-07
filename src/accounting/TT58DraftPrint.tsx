@@ -1,3 +1,4 @@
+import F01DraftTable from './F01DraftTable';
 import { createPortal } from 'react-dom';
 import { hasValue, moneyText } from './core';
 import type { TT58Snapshot } from './snapshot';
@@ -23,6 +24,14 @@ export default function TT58DraftPrint({snapshot}: {snapshot: TT58Snapshot}) {
       </table>
       <p>Người lập: __________________ · Phụ trách kế toán: __________________<br/>Người đại diện theo pháp luật: __________________</p>
     </section>)}
+    {snapshot.f01 && <section>
+      <header><strong>BẢN NHÁP · KHÔNG DÙNG ĐỂ NỘP</strong><p>F01-DNN · TT133/2016/TT-BTC</p>
+        <p>Đơn vị báo cáo: {metadata.company}<br/>Địa chỉ: {metadata.address}<br/>
+          Kỳ kế toán: {date(metadata.start)} – {date(metadata.end)} · Đơn vị: VND</p>
+      </header>
+      <F01DraftTable draft={snapshot.f01}/>
+      <p>Người lập biểu: __________________ · Kế toán trưởng: __________________<br/>Người đại diện theo pháp luật: __________________</p>
+    </section>}
     <section>
       <h2>Kiểm tra bản nháp</h2>
       <p>Chưa đối chiếu đầy đủ sổ. Snapshot SHA-256: {snapshot.fingerprint}</p>
