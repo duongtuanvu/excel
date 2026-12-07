@@ -297,3 +297,22 @@ test('TT133 B09 V.11 and V.12 check scope, exact provisions and missing maturity
   },'B01a-DNN');
   assert.ok(simple.issues.some(i=>i.id==='TT133_B09_PROVISIONS'&&i.status==='PASS'));
 });
+
+test('TT133 B09 V.10 and V.13a check balance-sheet tax and equity, preserving signed treasury shares',()=>{
+  const notes=input({'V10.T':'60','V13.C1':'70','V13.C2':'10','V13.C3':'5','V13.C4':'-7',
+    'V13.C5':'-2','V13.C6':'10','V13.T':'86'});
+  for(const form of ['B01a-DNN','B01b-DNN'] as const) {
+    const [tax,equity,capital,surplus,other,treasury,fx,funds,earnings]=form==='B01a-DNN'?
+      ['313','400','411','412','413','414','415','416','417']:['413','500','511','512','513','514','515','516','517'];
+    const result=validateTT133NotesAgainstIncome({[form]:{current:input({
+      [tax]:'59',[equity]:'86',[capital]:'70',[surplus]:'10',[other]:'5',[treasury]:'-7',[fx]:'-2',[funds]:'15',[earnings]:'-5',
+    }),comparison:input({[funds]:'5'})},'B02-DNN':{current:input({'51':'777'})},
+      'B09-DNN':{current:notes,comparison:input({'V13.C6':'5'})}},form);
+    const tie=(code:string,period='current')=>result.issues.find(i=>i.id==='TT133_B09_TAX_EQUITY'&&i.code===code&&i.period===period);
+    assert.equal(tie('V10.T')?.difference,'1');
+    assert.equal(tie('V13.C4')?.status,'PASS');
+    assert.equal(tie('V13.C6')?.expected,'10');
+    assert.equal(tie('V13.C6','comparison')?.status,'NOT_VERIFIABLE');
+    assert.ok(result.issues.some(i=>i.id==='FORMULA'&&i.code==='V13.T'&&i.status==='PASS'));
+  }
+});

@@ -855,3 +855,17 @@ test('TT99 V.14 confirms prepaid balances are compared without transferring betw
   await expect(page.getByText(/B09 V14.S = B01.161.*Lệch 1 VND/)).toBeVisible();
   await expect(page.getByText(/B09 V14.L = B01.271.*Lệch -1 VND/)).toBeVisible();
 });
+
+test('TT133 B09 compares the combined funds and retained earnings to both explicit B01 values',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01a+B02+B09');
+  const rows=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01a-DNN\t416\tHiện tại\t27\tQuỹ vốn chủ',
+    'B01a-DNN\t417\tHiện tại\t-4\tLỗ chưa phân phối','B09-DNN\tV13.C6\tHiện tại\t24\tTổng thuyết minh'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'von-chu.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(rows)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B09 V13.C6 = B01a-DNN.416 \+ B01a-DNN.417.*Lệch 1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/von-chu.tsv.*Lỗ chưa phân phối/)).toBeVisible();
+});

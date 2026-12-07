@@ -1,3 +1,4 @@
+import { TT133_B09_TAX_EQUITY } from './tt133-b09-tax-equity.ts';
 import { TT133_B09_LIABILITIES } from './tt133-b09-liabilities.ts';
 import { TT133_OTHER_BALANCE_NOTES } from './tt133-b09-inventory-cip.ts';
 import { TT133_FIXED_NOTES } from './tt133-b09-fixed.ts';
@@ -40,7 +41,7 @@ const total = (code:string,label:string,codes:string[],reference=TT133_B09_REFER
 
 // The published tables have no indicator codes. These are stable KySheet import/evidence IDs only.
 export const TT133_B09:Form = {
-  id:'B09-DNN',title:'Thuyết minh BCTC · Trích mục VI.7–VI.9, VI.1a–VI.6 và V.1/V.3–V.5/V.7/V.9/V.11–V.12 (chưa đầy đủ)',
+  id:'B09-DNN',title:'Thuyết minh BCTC · Trích mục VI.7–VI.9, VI.1a–VI.6 và V.1/V.3–V.5/V.7/V.9–V.13 (chưa đầy đủ)',
   indicators:[
     item('V1.1','V.1 · Tiền mặt','Sổ chi tiết tiền mặt',TT133_B09_CASH_REFERENCE),
     item('V1.2','V.1 · Tiền gửi ngân hàng không kỳ hạn','Sổ chi tiết tiền gửi không kỳ hạn',TT133_B09_CASH_REFERENCE),
@@ -50,6 +51,7 @@ export const TT133_B09:Form = {
     ...TT133_FIXED_NOTES,
     ...TT133_OTHER_BALANCE_NOTES,
     ...TT133_B09_LIABILITIES,
+    ...TT133_B09_TAX_EQUITY,
     item('VI1.1','VI.1a · Doanh thu bán hàng hóa','Sổ chi tiết doanh thu hàng hóa',salesReference),
     item('VI1.2','VI.1a · Doanh thu bán thành phẩm','Sổ chi tiết doanh thu thành phẩm',salesReference),
     item('VI1.3','VI.1a · Doanh thu cung cấp dịch vụ','Sổ chi tiết doanh thu dịch vụ',salesReference),

@@ -258,3 +258,7 @@
 ## TT99 B09 V.5/V.14: tài sản thiếu và chi phí chờ phân bổ
 - Đối chiếu giá trị tài sản thiếu chờ xử lý với B01.137, chi phí chờ phân bổ với B01.161/.271 theo kỳ hạn gốc. Không cộng cột số lượng hoặc bù trừ sai lệch giữa hai kỳ hạn.
 - PASS 171 unit/integration, ca Chromium có hai lệch ngược chiều cùng tổng số, typecheck/Vite. Hồi quy Chromium toàn repo đang chạy tại batch này. Không merge/deploy.
+
+## TT133 B09 V.10/V.13a: thuế còn phải nộp và vốn chủ sở hữu
+- Đối chiếu số thuế tại ngày báo cáo với B01, tách khỏi chi phí trên B02 và tiền thực nộp. Kiểm các cột vốn chủ, đúng dấu, và đối chiếu cột gộp quỹ/lợi nhuận bằng cả hai mã B01 tương ứng. Không suy diễn số dư hay thay đổi số liệu đầu/cuối năm.
+- PASS 172 unit/integration, 3 ca Chromium, typecheck/Vite. Không merge/deploy.
