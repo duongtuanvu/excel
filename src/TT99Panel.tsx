@@ -331,18 +331,18 @@ export default function TT99Panel() {
       setDirty(false);setNotice('Đã tạo tệp hồ sơ. Dùng Mở hồ sơ để tiếp tục lần sau.');
     });
   }
-  function exportFile(mode: 'draft' | 'final') {
+  function exportFile(mode: 'draft' | 'review') {
     void run(async () => {
       const bytes = await exportTT99Workbook(project, mode);
-      download(bytes, 'BCTC-TT99-' + (mode === 'draft' ? 'NHAP-' : '') + periodTag + '.xlsx', WORKBOOK_MIME);
-      setNotice(mode === 'draft' ? 'Đã xuất bản nháp Excel.' : 'Đã xuất bộ báo cáo tài chính.');
+      download(bytes, 'BCTC-TT99-BAN-NHAP-' + (mode === 'review' ? 'IN-' : '') + periodTag + '.xlsx', WORKBOOK_MIME);
+      setNotice(mode === 'draft' ? 'Đã xuất bản nháp Excel.' : 'Đã xuất bản nháp trình bày để in.');
     });
   }
 
   return <main className="tt99" aria-labelledby="tt99-title">
     <header className="tt-head">
       <div><p className="tt-kicker">BCTC năm · Thông tư 99/2025/TT-BTC</p>
-        <h1 id="tt99-title">Lập báo cáo tài chính</h1><p>Báo cáo riêng của doanh nghiệp hoạt động liên tục · Phương pháp lưu chuyển tiền trực tiếp</p></div>
+        <h1 id="tt99-title">Lập báo cáo tài chính</h1><p>Báo cáo riêng của doanh nghiệp hoạt động liên tục · Phương pháp lưu chuyển tiền trực tiếp</p><p>Chỉ xuất bản nháp; chưa hỗ trợ bộ BCTC chính thức.</p></div>
       <div className="tt-actions">
         <button className="button" type="button" disabled={controlsLocked} onClick={saveFile}><UiIcon name="save" size={15}/>Lưu hồ sơ</button>
         <button className="button" type="button" disabled={controlsLocked} onClick={() => openInput.current?.click()}><UiIcon name="folder" size={15}/>Mở hồ sơ</button>
@@ -396,7 +396,7 @@ export default function TT99Panel() {
             onClick={() => setForm(id)}>{id}-DN</button>)}</nav>
         <div className="tt-report-head"><h2>{TITLES[form]}</h2>
           <div className="tt-actions"><button type="button" className="button" onClick={() => exportFile('draft')}>Xuất bản nháp Excel</button>
-            <button type="button" className="button primary" disabled={report.issues.length > 0} onClick={() => exportFile('final')}><UiIcon name="download" size={14}/>Xuất BCTC Excel</button></div></div>
+            <button type="button" className="button primary" disabled={report.issues.length > 0} onClick={() => exportFile('review')}><UiIcon name="download" size={14}/>Xuất bản nháp để in</button></div></div>
         <IssueList issues={report.issues}/>
         {form === 'B09' ? <Notes notes={report.notes}
           onText={(id, text) => changeProject({notes: {...project.notes, [id]: text}, notesCompletion: {...project.notesCompletion, [id]: false}}, false)}

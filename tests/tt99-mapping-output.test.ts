@@ -53,15 +53,18 @@ test('a thousand untagged sales and two supplier payments reconcile across four 
   assert.equal(restored.journal[0].description, 'Bán hàng hóa');
   assert.equal(restored.journal[0].b02, undefined);
   assert.deepEqual(evaluateTT99Project(restored).issues, []);
-  const final = XLSX.read(await exportTT99Workbook(restored,'final'),{type:'array'});
-  assert.deepEqual(final.SheetNames, ['B01-DN','B02-DN','B03-DN','B09-DN']);
-  const cell = (form: string, code: string) => XLSX.utils.sheet_to_json<unknown[]>(final.Sheets[form],{header:1}).find(r => r[1] === code)?.[3];
+  const review = XLSX.read(await exportTT99Workbook(restored,'review'),{type:'array'});
+  assert.deepEqual(review.SheetNames, ['B01-DN','B02-DN','B03-DN','B09-DN']);
+  for(const name of review.SheetNames) assert.match(String(review.Sheets[name].A8.v),/BẢN NHÁP.*không dùng để nộp/);
+  assert.deepEqual(review.Workbook?.Names?.filter(n=>n.Name==='_xlnm.Print_Titles').map(n=>n.Ref),
+    ["'B01-DN'!$8:$9","'B02-DN'!$8:$9","'B03-DN'!$8:$9","'B09-DN'!$8:$8"]);
+  const cell = (form: string, code: string) => XLSX.utils.sheet_to_json<unknown[]>(review.Sheets[form],{header:1}).find(r => r[1] === code)?.[3];
   assert.equal(cell('B01-DN','280'), 1000000);
   assert.equal(cell('B02-DN','60'), 1000000);
   assert.equal(cell('B03-DN','02'), -5000);
   assert.equal(cell('B03-DN','70'), 1000000);
   delete restored.mappingDecisions![cashGroup.key];
-  await assert.rejects(exportTT99Workbook(restored,'final'), /Chưa thể xuất BCTC.*B03/);
+  await assert.rejects(exportTT99Workbook(restored,'review'), /Chưa thể xuất BCTC.*B03/);
   const draft = XLSX.read(await exportTT99Workbook(restored, 'draft'), {type:'array'});
   const exceptions = XLSX.utils.sheet_to_json<unknown[]>(draft.Sheets['Duyệt ngoại lệ'], {header:1});
   assert.equal(exceptions.filter(row => row[0] === 'B03' && row[3] === 'Chờ duyệt').length, 2);

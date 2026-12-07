@@ -20,13 +20,13 @@ test('save and reopen the original evidence, notes, company type and long analyt
   assert.throws(() => parseTT99Project(text.replace('"version":1','"version":2')), /phiên bản/);
 });
 
-test('draft retains exact money and missing cells, final refuses missing statements and unedited B09 outlines', async () => {
+test('draft retains exact money and missing cells, the print draft refuses missing statements and unedited B09 outlines', async () => {
   const p = emptyTT99Project();
   p.lines.push({form:'B02',code:'01',period:'current',amount:'100000000000000.01',source:'Bảng doanh thu!7'});
   p.notes = { I:noteOutline('I') }; p.notesCompletion = { I:true };
   const report = evaluateTT99Project(p);
   assert.equal(report.notes.find(n => n.id === 'I')!.reviewed,false);
-  await assert.rejects(exportTT99Workbook(p,'final'),/Chưa thể xuất/);
+  await assert.rejects(exportTT99Workbook(p,'review'),/Chưa thể xuất/);
   const book = XLSX.read(await exportTT99Workbook(p,'draft'),{type:'array'});
   const data = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets['B02-DN'],{header:1,defval:null});
   const row = data.find(r => r[1] === '01')!;
@@ -80,4 +80,9 @@ test('changing TT99 period/company form invalidates mapping approvals while keep
   assert.equal(changeTT99Project(p,{ name:'Cập nhật tên hiển thị' }).mappingDecisions,p.mappingDecisions);
   assert.equal(changeTT99Project(p,{ start:p.start }).mappingDecisions,p.mappingDecisions);
   assert.ok(p.mappingDecisions?.example);
+});
+
+test('legacy TT99 rejects the retired official mode even from a runtime caller', async () => {
+  // @ts-expect-error Intentionally submitting a retired runtime value.
+  await assert.rejects(exportTT99Workbook(emptyTT99Project(),'final'),/Chưa hỗ trợ xuất BCTC chính thức/);
 });

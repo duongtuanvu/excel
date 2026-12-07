@@ -215,3 +215,8 @@
 ## TT99 B09 VII.6/VII.10: kiểm chi phí tài chính và chi phí theo yếu tố
 - Kiểm tổng chi phí tài chính ròng với B02.23, chi phí đi vay đã vào chi phí tài chính với B02.24. Không cộng chi phí đi vay lần hai, không đưa khoản vốn hóa vào số nguồn. VII.10 kiểm cộng năm yếu tố, không ép khớp tổng chi phí theo chức năng.
 - Căn cứ Phụ lục IV Công báo 1577+1578 tr.88–91 và 1579+1580 tr.92–93. Files: accounting/{tt99-b09-expenses,tt99-b09,report,regimes}, tài liệu và test. PASS 161 unit/integration, 2 ca Chromium có thay đổi và typecheck/Vite.
+
+## Chặn hiểu nhầm bản in TT99 nhập sổ là BCTC chính thức
+- Giữ toàn bộ luồng nhập MISA, duyệt, bốn sheet và phép tính. Tệp in chỉ xuất sau khi hết lỗi đã kiểm và luôn ghi BẢN NHÁP trong tên tệp, trên bốn biểu và trong dải tiêu đề in lặp. Chặn mode final cũ ngay trong hàm tạo workbook. Bản có lỗi vẫn xuất được dạng nháp kiểm tra, kèm bảng lỗi và căn cứ.
+- Bổ sung docs/accounting/b09-coverage.md, nêu rõ phần chưa được xác minh và giới hạn đối với tệp gốc MISA/FAST. PASS 162 unit/integration, Chromium xuất lại bộ TT99 nhập sổ (bốn sheet, nhãn, số tiền), build/typecheck, Wrangler dry-run. Full hồi quy chạy với cổng mặc định, timeout gốc; lượt thử khác cổng/timeout 5 giây có lỗi môi trường, không tính PASS.
+- CI TT99 tài sản cố định và [TT133 tài sản cố định](https://github.com/duongtuanvu/excel/actions/runs/47755498850) đã qua build, unit, Chromium và WebKit; release bỏ qua. Không merge/deploy.

@@ -54,7 +54,7 @@ test('MISA journal needs one supplier review for two payments and preserves the 
   await review.getByRole('button',{name:'Hủy duyệt'}).click();
   await page.getByRole('button',{name:'B03-DN',exact:true}).click();
   await expect(payment).toHaveText('Cần bổ sung');
-  await expect(page.getByRole('button',{name:'Xuất BCTC Excel',exact:true})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Xuất bản nháp để in',exact:true})).toBeDisabled();
 });
 
 test('retain the draft measure when checking the source or changing to TT99', async ({ page }) => {
@@ -77,8 +77,8 @@ test('TT99: use the template, trace 131/312, retain exact statements and restore
   await page.goto('/');
   await page.getByRole('button',{name:'BCTC TT99',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Lập báo cáo tài chính'})).toBeVisible();
-  const exportFinal = page.getByRole('button',{name:'Xuất BCTC Excel',exact:true});
-  await expect(exportFinal).toBeDisabled();
+  const exportReview = page.getByRole('button',{name:'Xuất bản nháp để in',exact:true});
+  await expect(exportReview).toBeDisabled();
   async function download(label: string, file: string) {
     const pending = page.waitForEvent('download');
     await page.getByRole('button',{name:label,exact:true}).click();
@@ -131,7 +131,7 @@ test('TT99: use the template, trace 131/312, retain exact statements and restore
   const draft = XLSX.read(await download('Xuất bản nháp Excel','draft.xlsx'),{type:'buffer'});
   expect(draft.SheetNames).toContain('Nguồn số liệu');
   expect(draft.Sheets['B01-DN'].A8.v).toContain('NHÁP');
-  await expect(exportFinal).toBeDisabled();
+  await expect(exportReview).toBeDisabled();
   await page.getByRole('button',{name:'B09-DN',exact:true}).click();
   const notes = page.locator('.tt-note');
   for (let i = 0; i < await notes.count(); i++) {
@@ -141,9 +141,16 @@ test('TT99: use the template, trace 131/312, retain exact statements and restore
     await editor.getByRole('checkbox').check();
     await editor.locator('summary').click();
   }
-  await expect(exportFinal).toBeEnabled();
-  const out = XLSX.read(await download('Xuất BCTC Excel','final.xlsx'),{type:'buffer'});
+  await expect(exportReview).toBeEnabled();
+  const filePromise=page.waitForEvent('download');
+  await exportReview.click();
+  const exported=await filePromise;
+  expect(exported.suggestedFilename()).toContain('BAN-NHAP-IN');
+  const exportedPath=testInfo.outputPath('review.xlsx');
+  await exported.saveAs(exportedPath);
+  const out = XLSX.read(readFileSync(exportedPath),{type:'buffer'});
   expect(out.SheetNames).toEqual(['B01-DN','B02-DN','B03-DN','B09-DN']);
+  for(const sheet of out.SheetNames) expect(out.Sheets[sheet].A8.v).toMatch(/BẢN NHÁP.*không dùng để nộp/);
   function amount(form: string, code: string) {
     return XLSX.utils.sheet_to_json<unknown[]>(out.Sheets[form],{header:1}).find(r => r[1] === code)?.[3];
   }
@@ -156,5 +163,5 @@ test('TT99: use the template, trace 131/312, retain exact statements and restore
   await page.getByRole('button',{name:'BCTC TT99',exact:true}).click();
   await page.getByLabel('Tệp hồ sơ TT99').setInputFiles({name:'dossier.json',mimeType:'application/json',buffer:saved});
   await expect(row('131')).toContainText('100.000.000');
-  await expect(exportFinal).toBeEnabled();
+  await expect(exportReview).toBeEnabled();
 });

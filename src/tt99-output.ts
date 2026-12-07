@@ -23,7 +23,7 @@ const titles = {
 type Form = keyof typeof titles;
 type Cells = (string | number | null)[][];
 type Spreadsheet = typeof import('xlsx');
-type ExportMode = 'draft' | 'final';
+type ExportMode = 'draft' | 'review';
 const statementForms: FormId[] = ['B01','B02','B03'];
 const numberFormat = '#,##0.######;(#,##0.######);0';
 
@@ -64,7 +64,7 @@ function heading(p: TT99Project, form: Form, mode: ExportMode): Cells {
     [titles[form]], [form === 'B03' ? 'Phương pháp trực tiếp' : 'Báo cáo tài chính riêng năm'],
     [form === 'B01' ? 'Tại ngày ' + dateText(p.end) : 'Từ ngày ' + dateText(p.start) + ' đến ngày ' + dateText(p.end)],
     ['Đơn vị tính: Đồng Việt Nam'],
-    [mode === 'draft' ? 'BẢN NHÁP · Ô trống là số liệu cần bổ sung' : ''],
+    [mode === 'draft' ? 'BẢN NHÁP · Ô trống là số liệu cần bổ sung' : 'BẢN NHÁP · Chưa nghiệm thu, không dùng để nộp'],
   ];
 }
 
@@ -152,9 +152,10 @@ function appendNotes(x: Spreadsheet, book: WorkBook, p: TT99Project, result: Ret
 }
 
 export async function exportTT99Workbook(project: TT99Project, mode: ExportMode): Promise<ArrayBuffer> {
+  if (mode !== 'draft' && mode !== 'review') throw new Error('Chưa hỗ trợ xuất BCTC chính thức.');
   const mapping = mapAccountingSources(project, project.mappingDecisions);
   const result = evaluateTT99Project(project, buildMappedStatements(project, mapping));
-  if (mode === 'final' && result.issues.length) throw new Error('Chưa thể xuất BCTC. ' + result.issues[0]);
+  if (mode === 'review' && result.issues.length) throw new Error('Chưa thể xuất BCTC nháp để in. ' + result.issues[0]);
   const x = XLSX;
   const book = x.utils.book_new();
   for (const form of statementForms) {
@@ -193,11 +194,11 @@ export async function exportTT99Workbook(project: TT99Project, mode: ExportMode)
       x.utils.book_append_sheet(book, worksheet(x,approvals,[10,28,66,20,16,9,18,60,72]), 'Duyệt ngoại lệ');
     }
   }
-  book.Workbook = { Names: statementForms.map((name,index) => ({
-    Name:'_xlnm.Print_Titles', Sheet:index, Ref:"'" + name + "-DN'!$9:$9",
+  book.Workbook = { Names: [...statementForms,'B09'].map((name,index) => ({
+    Name:'_xlnm.Print_Titles', Sheet:index, Ref:"'" + name + "-DN'!" + (name==='B09'?'$8:$8':'$8:$9'),
   })) };
   const bytes = x.write(book,{type:'array',bookType:'xlsx',compression:true}) as ArrayBuffer;
-  return mode === 'final' ? fitStatementPages(bytes) : bytes;
+  return mode === 'review' ? fitStatementPages(bytes) : bytes;
 }
 
 export async function createTT99Template(): Promise<ArrayBuffer> {
