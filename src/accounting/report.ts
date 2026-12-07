@@ -1,3 +1,4 @@
+import { TT99_B09_BIOLOGY_TIES } from './tt99-b09-biology.ts';
 import { TT133_B09_MOVEMENT_GROUPS } from './tt133-b09-movements.ts';
 import { TT99_B09_INVESTMENT_TIES } from './tt99-b09-investments.ts';
 import { TT133_B09_PROPERTY_TIES, TT133_B09_OTHER_PAYABLE } from './tt133-b09-property.ts';
@@ -489,7 +490,7 @@ function tt99NotesChecks(rows:readonly Row[]):Issue[] {
       issues.push(compare({id:'TT99_B09_INVESTMENTS',form:'B01-DN',code:b01,period,reference,
         formula:'B01.'+b01+' = '+(sign<0?'−':'')+'B09 '+code+' ('+periodLabel+')'},actual,expected));
     }
-    for(const {code,b01,reference} of [...TT99_B09_ASSET_TIES,...TT99_B09_OTHER_PAYABLE_TIES]) {
+    for(const {code,b01,reference} of [...TT99_B09_ASSET_TIES,...TT99_B09_OTHER_PAYABLE_TIES,...TT99_B09_BIOLOGY_TIES]) {
       const note=read('B09-DN',code,period), balance=read('B01-DN',b01,period);
       if(note.status==='missing'&&balance.status==='missing') continue;
       issues.push(compare({id:code.startsWith('V21.')?'TT99_B09_OTHER_PAYABLE':'TT99_B09_ASSET_DETAIL',form:'B09-DN',code,period,reference,

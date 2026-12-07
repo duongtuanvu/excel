@@ -135,3 +135,8 @@ Mục 2.4.4.4, Công báo 1103+1104 tr.56: B03 mã 60 hiện tại đối chiế
 ### TT133 B09-DNN: số dư và biến động V.5/V.11
 
 - [Mẫu B09-DNN, Công báo 1105+1106 tr.12–13 và 15](https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2016/8/21048/15526-1-1332016tt-btc15583pdf#page=11): so cuối năm với đầu năm + tăng − giảm theo từng loại TSCĐ (nguyên giá/hao mòn riêng) và từng nhóm vay ngắn hạn, vay dài hạn, nợ gốc thuê. Dòng tăng/giảm là trị số dương thuộc riêng năm nay, thêm hậu tố `.I`/`.O` vào mã dòng số dư thuyết minh KySheet. Không cộng dòng “Trong đó”, không đối chiếu vay 1:1 sang B01 chưa tách cổ phiếu ưu đãi. Không nhập mặc định biến động bằng 0 và không thay số cuối năm.
+
+### TT99 B09-DN: giá gốc sinh học V.12.1 và tổng nội bộ VII.7/VII.8
+
+- V.12.1: so giá gốc, không dùng giá thu hồi, của súc vật lấy sản phẩm một lần với B01.151/.236, cây trồng mùa vụ/lấy sản phẩm một lần với .152/.237, súc vật chưa trưởng thành với .232. Không lấy tổng dự phòng .153/.238 trừ trực tiếp vào hàng giá gốc. [Mẫu Công báo 1577+1578 tr.68](https://congbao.chinhphu.vn/tai-ve-van-ban-so-99-2025-tt-btc-46529-59652?format=pdf#page=67) và [hướng dẫn B01 tr.63–64, 69–71](https://congbao.chinhphu.vn/tai-ve-van-ban-so-99-2025-tt-btc-46529-59655?format=pdf#page=62).
+- VII.7/VII.8: cộng đúng các khoản thu nhập/chi phí khác trong bảng thuyết minh [Công báo 1577+1578 tr.89–90](https://congbao.chinhphu.vn/tai-ve-van-ban-so-99-2025-tt-btc-46529-59652?format=pdf#page=88). Không so trực tiếp hai tổng với B02.31/.32 khi mẫu B02 dùng chênh lệch thu và giá trị còn lại/chi phí thanh lý, nhượng bán TSCĐ [hướng dẫn tr.93–94](https://congbao.chinhphu.vn/tai-ve-van-ban-so-99-2025-tt-btc-46529-59655?format=pdf#page=92).

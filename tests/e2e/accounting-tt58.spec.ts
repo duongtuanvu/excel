@@ -1067,3 +1067,25 @@ test('TT133 B09 V.5 finds an opening-to-closing asset movement mismatch without 
   await expect(issue.getByText(/biendong.tsv.*Tăng năm nay/)).toBeVisible();
   await expect(page.getByText(/NOT_VERIFIABLE.*B09 V11.1 cuối năm = đầu năm \+ tăng − giảm/)).toBeVisible();
 });
+
+test('TT99 B09 keeps biological gross balances apart from provisions and checks gross other-income rows internally',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const tsv=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t151\tHiện tại\t120\tGiá gốc trên B01',
+    'B01-DN\t153\tHiện tại\t-9\tDự phòng B01','B09-DN\tV12.1.AS\tHiện tại\t119\tGiá gốc trên B09',
+    'B02-DN\t31\tHiện tại\t20\tThu nhập khác trình bày thuần',
+    'B09-DN\tVII7.1\tHiện tại\t40\tThu nhượng bán','B09-DN\tVII7.2\tHiện tại\t0\tKhông phát sinh',
+    'B09-DN\tVII7.3\tHiện tại\t0\tKhông phát sinh','B09-DN\tVII7.4\tHiện tại\t0\tKhông phát sinh',
+    'B09-DN\tVII7.5\tHiện tại\t1\tTài trợ','B09-DN\tVII7.6\tHiện tại\t0\tKhông phát sinh',
+    'B09-DN\tVII7.T\tHiện tại\t42\tTổng thu nhập khác'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'sinh-hoc.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/B09 V12.1.AS = B01.151.*Lệch -1 VND/)).toBeVisible();
+  const issue=page.getByRole('listitem').filter({hasText:/VII7.1 \+ VII7.2.*Lệch 1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/sinh-hoc.tsv.*Thu nhượng bán/)).toBeVisible();
+  await expect(page.getByText(/B09 VII7.T = B02.31/)).toHaveCount(0);
+});

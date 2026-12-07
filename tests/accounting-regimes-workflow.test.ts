@@ -502,3 +502,23 @@ test('TT99 V.2 separates recoverable values, maturity classes and BCC reserves; 
     assert.ok(issues.some(i=>i.id==='FORMULA'&&i.code==='V8B.G'&&i.status==='PASS'));
   }
 });
+
+test('TT99 V.12.1 compares biological asset gross amounts; VII.7–VII.8 sum only within B09',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  const {issues}=validateTT99Statement({
+    'B01-DN':{current:obs('B01',{'151':'120','152':'150','236':'20','237':'50','232':'45','153':'-7','238':'-4'})},
+    'B02-DN':{current:obs('B02',{'31':'20','32':'0'})},
+    'B09-DN':{current:obs('B09',{'V12.1.AS':'120','V12.1.AL':'20','V12.1.AT':'140','V12.1.CS':'149',
+      'V12.1.CL':'50','V12.1.CT':'199','V12.1.I':'45',
+      'VII7.1':'40','VII7.2':'0','VII7.3':'0','VII7.4':'0','VII7.5':'1.01','VII7.6':'0','VII7.T':'41.02',
+      'VII8.1':'20','VII8.2':'0','VII8.3':'0','VII8.4':'0','VII8.T':'20'})},
+  },'set-notes');
+  for(const code of ['V12.1.AS','V12.1.AL','V12.1.CL','V12.1.I'])
+    assert.ok(issues.some(i=>i.id==='TT99_B09_ASSET_DETAIL'&&i.code===code&&i.status==='PASS'));
+  assert.equal(issues.find(i=>i.id==='TT99_B09_ASSET_DETAIL'&&i.code==='V12.1.CS')?.difference,'-1');
+  assert.equal(issues.find(i=>i.id==='FORMULA'&&i.code==='VII7.T'&&i.period==='current')?.difference,'0.01');
+  assert.equal(issues.find(i=>i.id==='FORMULA'&&i.code==='VII8.T'&&i.period==='current')?.status,'PASS');
+  assert.ok(!issues.some(i=>i.id==='TT99_B09_INCOME'&&/^VII[78]/.test(i.code)));
+});

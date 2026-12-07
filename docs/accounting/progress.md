@@ -298,3 +298,8 @@
 ### 2026-12-07 · TT133: kiểm số dư đầu/cuối và hai cột tăng/giảm B09
 - Ruleset v23: đối chiếu V.5 nguyên giá/hao mòn của ba nhóm TSCĐ và V.11 khoản vay/nợ gốc thuê. Chỉ kiểm khi nhập biến động, từ chối nhập năm so sánh cho cột tăng/giảm, hiện NOT_VERIFIABLE khi thiếu số; giữ căn cứ bốn ô. Không cộng dòng Trong đó hoặc tự điền 0.
 - Files: accounting/{core,regimes,report,report-xlsx,tt58-tsv,tt133-b09,tt133-b09-movements}, docs và tests. Căn cứ Công báo 1105+1106 tr.12–13, 15. PASS 181 unit/integration, typecheck/build local, 3 E2E Chromium liên quan; chưa merge/deploy. WebKit theo CI.
+
+### 2026-12-07 · TT99: giá gốc sinh học và phép cộng thu nhập/chi phí khác
+- Ruleset v24: V.12.1 đối chiếu riêng nhóm sinh học ngắn/dài hạn với B01 tại giá gốc. VII.7/VII.8 tính tổng nội bộ theo mẫu B09, không so trực tiếp tổng trước xử lý thanh lý TSCĐ với số lãi/lỗ trên B02. Không tự suy ra dự phòng hoặc giá có thể thu hồi.
+- Files: AccountingPanel, accounting/{regimes,report,tt99-b09,tt99-b09-biology,tt99-b09-expenses}, tài liệu và kiểm thử. Nguồn Công báo 1577+1578 tr.68, 89–90 và 1579+1580 tr.63–64, 69–71, 93–94.
+- PASS 182 unit/integration, typecheck/build local và 3 E2E Chromium liên quan. Chờ CI của commit này. Chưa nghiệm thu các phần B09 ngoài bảng phạm vi hoặc tệp xuất BCTC nguyên bản MISA/FAST. XML/HTKK để sau, không merge/deploy.

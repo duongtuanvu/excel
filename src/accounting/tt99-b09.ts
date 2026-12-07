@@ -1,3 +1,4 @@
+import { TT99_B09_BIOLOGY } from './tt99-b09-biology.ts';
 import { TT99_B09_INVESTMENT_NOTES } from './tt99-b09-investments.ts';
 import { TT99_B09_MATURE_LIVESTOCK, TT99_B09_PROPERTY } from './tt99-b09-property.ts';
 import { TT99_B09_TAX_DIVIDENDS } from './tt99-b09-tax-dividends.ts';
@@ -107,6 +108,7 @@ export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích ti�
   ...TT99_B09_LIABILITIES,
   ...TT99_B09_ACCRUALS,
   ...TT99_B09_ASSETS,
+  ...TT99_B09_BIOLOGY,
   ...TT99_B09_PROPERTY,
   ...TT99_B09_INVESTMENT_NOTES,
   ...TT99_B09_TAX_DIVIDENDS,
