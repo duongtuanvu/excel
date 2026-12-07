@@ -481,3 +481,24 @@ test('TT99 B09 reconciles investment property, mature livestock and other payabl
   assert.equal(pick('TT99_B09_OTHER_PAYABLE','V21.L')?.status,'PASS');
   assert.equal(pick('FORMULA','V21.L')?.status,'PASS');
 });
+
+test('TT99 V.2 separates recoverable values, maturity classes and BCC reserves; V.4 and V.8 use stated gross figures',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  for(const option of ['set-notes','set-notes-stock'] as const){
+    const {issues}=validateTT99Statement({
+      'B01-DN':{current:obs('B01',{'124':'-12','125':'13','126':'-2','264':'-19','265':'300','266':'-25','135':'61','215':'70','252':'140'}),
+        comparison:obs('B01 trước',{'264':'-3'})},
+      'B09-DN':{current:obs('B09',{'V2B.SD':'12','V2B.LG':'300','V2B.LD':'25','V2C.BS':'13','V2C.DS':'2',
+        'V2C.DL':'20','V4.S':'60','V4.L':'70','V8B.1':'20','V8B.2':'80','V8B.3':'10','V8B.4':'30','V8B.G':'140'}),
+        comparison:obs('B09 trước',{'V2C.DS':'3'})},
+    },option);
+    const pick=(code:string,period='current')=>issues.find(i=>i.id==='TT99_B09_INVESTMENTS'&&i.code===code&&i.period===period);
+    for(const code of ['124','125','126','265','266','215','252']) assert.equal(pick(code)?.status,'PASS');
+    assert.equal(pick('264')?.difference,'1');
+    assert.equal(pick('264','comparison')?.status,'NOT_VERIFIABLE');
+    assert.equal(pick('135')?.difference,'1');
+    assert.ok(issues.some(i=>i.id==='FORMULA'&&i.code==='V8B.G'&&i.status==='PASS'));
+  }
+});

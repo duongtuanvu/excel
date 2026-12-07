@@ -992,3 +992,19 @@ test('TT58 S2d alone compiles a draft cash row, rejects a different book year, a
   await expect(receivables.getByText(/Chưa có dữ liệu/i).first()).toBeVisible();
   await expect(panel.getByRole('button',{name:'Xuất Excel bản nháp'})).toBeVisible();
 });
+
+test('TT99 V.2c does not move short-term BCC loss allowance into the other equity investments line',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes-stock');
+  const rows=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t126\tHiện tại\t-3\tBCC ngắn hạn B01',
+    'B01-DN\t264\tHiện tại\t-7\tDự phòng đầu tư B01','B09-DN\tV2C.DS\tHiện tại\t3\tBCC ngắn hạn B09',
+    'B09-DN\tV2C.DL\tHiện tại\t8\tDự phòng phần dài hạn B09'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'dau-tu.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(rows)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B01.264 = −B09 V2C.DL.*Lệch 1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/dau-tu.tsv.*Dự phòng phần dài hạn B09/)).toBeVisible();
+});

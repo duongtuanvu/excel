@@ -1,3 +1,4 @@
+import { TT99_B09_INVESTMENT_TIES } from './tt99-b09-investments.ts';
 import { TT133_B09_PROPERTY_TIES, TT133_B09_OTHER_PAYABLE } from './tt133-b09-property.ts';
 import { TT99_B09_PROPERTY_REF, TT99_B09_PROPERTY_TIES, TT99_B09_OTHER_PAYABLE_TIES } from './tt99-b09-property.ts';
 import { TT99_B09_TAX_DIVIDEND_TIES } from './tt99-b09-tax-dividends.ts';
@@ -405,7 +406,7 @@ export const isTT99NotesBundle = (check:TT99Check|undefined) => check?.includes(
 function tt99NotesChecks(rows:readonly Row[]):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
   const issues:Issue[]=[{id:'TT99_B09_PARTIAL_SCOPE',form:'B09-DN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền, công nợ, tài sản thiếu, chi phí chờ phân bổ, tồn kho, tài sản cố định, súc vật trưởng thành, bất động sản đầu tư, nợ thuê và quá hạn, chi phí phải trả, dự phòng, doanh thu và thuế; chưa kiểm toàn bộ B09-DN.'}];
+    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền, đầu tư tài chính, công nợ, tài sản thiếu, xây dựng dở dang, chi phí chờ phân bổ, tồn kho, tài sản cố định, súc vật trưởng thành, bất động sản đầu tư, nợ thuê và quá hạn, chi phí phải trả, dự phòng, doanh thu và thuế; chưa kiểm toàn bộ B09-DN.'}];
   for(const period of PERIODS) {
     const periodLabel=period==='current'?'cuối năm':'đầu năm';
     const formulas = [
@@ -450,6 +451,14 @@ function tt99NotesChecks(rows:readonly Row[]):Issue[] {
       }catch {
         issues.push({...rule,status:'ERROR',message:'Tổng bất động sản đầu tư vượt giới hạn số.',evidence});
       }
+    }
+    for(const {code,b01,reference,sign} of TT99_B09_INVESTMENT_TIES) {
+      const actual=read('B01-DN',b01,period), note=read('B09-DN',code,period);
+      if(actual.status==='missing'&&note.status==='missing') continue;
+      const expected=hasValue(note)&&note.units<0n?{status:'missing' as const,evidence:note.evidence}:
+        hasValue(note)&&sign<0?{...note,units:-note.units}:note;
+      issues.push(compare({id:'TT99_B09_INVESTMENTS',form:'B01-DN',code:b01,period,reference,
+        formula:'B01.'+b01+' = '+(sign<0?'−':'')+'B09 '+code+' ('+periodLabel+')'},actual,expected));
     }
     for(const {code,b01,reference} of [...TT99_B09_ASSET_TIES,...TT99_B09_OTHER_PAYABLE_TIES]) {
       const note=read('B09-DN',code,period), balance=read('B01-DN',b01,period);

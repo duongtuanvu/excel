@@ -125,3 +125,9 @@ Mục 2.4.4.4, Công báo 1103+1104 tr.56: B03 mã 60 hiện tại đối chiế
 ### TT58: sổ chi tiết tiền S2d-DNSN → B01.110
 
 [TT58, Công báo 323](https://congbao.chinhphu.vn/van-ban/thong-tu-so-58-2026-tt-btc-469663.htm), Điều 6.2.2d tr.90–91, Điều 8.2.2c tr.96 và Điều 10.2.2.1b1 tr.108: cộng số dư tiền mặt và tiền gửi không kỳ hạn tại cùng thời điểm. Bộ đọc XLSX nhận đúng một sheet S2d theo mẫu, có hai khối tổng hợp tiền, theo đơn vị VND. So số cuối kỳ mỗi khối với số đầu + thu/gửi − chi/rút, và nếu có dòng phát sinh thì phải cộng khớp với tổng thu, chi. Chỉ chuyển số đầu/cuối kỳ đã khớp, không cộng lại tiền luân chuyển. Chưa hỗ trợ sổ nhiều sheet hoặc tách nhiều tài khoản, không đưa tiền có kỳ hạn vào mã 110. Hoàn tất nhập cần người dùng xác nhận đủ phạm vi, cùng doanh nghiệp, kỳ và đơn vị.
+
+### TT99 B09-DN V.2, V.4 và V.8b
+
+- V.2 đối chiếu giá gốc và dự phòng (ghi âm trên B01) của chứng khoán kinh doanh mã .121/.122, khoản giữ đến đáo hạn .123/.124 và .265/.266. Loại tương đương tiền. Với đầu tư góp vốn: .261/.262 là đầu tư vào công ty con/liên doanh liên kết; .125/.126 là phần BCC ngắn hạn không đồng kiểm soát với quyền lợi phụ thuộc lợi nhuận sau thuế; .263/.264 không gồm khoản BCC đã trình bày ngắn hạn. Người dùng khai riêng theo phạm vi đã đối chiếu, không lấy toàn bộ nhóm BCC hoặc dự phòng 2292 cho một mã.
+- V.4 dùng giá trị ghi sổ trước dự phòng của phải thu khác ngắn/dài hạn cho .135/.215; BCC đồng kiểm soát thuộc từng kỳ hạn đã nằm trong tổng, không cộng mục V.4c lần nữa. V.8b cộng giá gốc bốn nhóm XDCB để kiểm .252; không dùng giá trị có thể thu hồi, không áp sang .251 (chi phí SXKD dở dang dài hạn sau dự phòng).
+- Nguồn: [bảng mẫu Phụ lục IV, Công báo 1577+1578 tr.57–61 và 63–64](https://congbao.chinhphu.vn/tai-ve-van-ban-so-99-2025-tt-btc-46529-59652?format=pdf#page=56); [hướng dẫn các mã B01, Công báo 1579+1580 tr.58–61, 67, 72–74](https://congbao.chinhphu.vn/tai-ve-van-ban-so-99-2025-tt-btc-46529-59655?format=pdf#page=57).

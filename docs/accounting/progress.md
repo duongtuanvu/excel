@@ -285,3 +285,7 @@
 - TT58 ruleset v6: đọc sổ S2d-DNSN XLSX ghi rõ TT58, năm và VND; xác minh số đầu/cuối, thu/gửi, chi/rút và tổng chi tiết nếu có. Đọc trong Worker với giới hạn ZIP/XLSX, có dừng/timeout. Giữ vị trí ô, 0 có căn cứ và giá trị thập phân chính xác; từ chối dữ liệu không khớp. Mẫu tổng hợp XLSX tải ngay trong app.
 - Dùng được ở luồng lập nháp và luồng kiểm B01.110; không coi đây là kiểm toàn bộ sổ hoặc hỗ trợ bất cứ XLSX xuất từ MISA/FAST. Mẫu thử tổng hợp dựa trên Công báo 323 tr.90–91, 96 và 108.
 - Files: AccountingPanel, workbook-input, accounting/{regimes,report-xlsx-client,report-xlsx.worker,tt58-s2d-xlsx,tt58-excel}, docs, fixtures/tests. PASS 178 unit/integration, typecheck/build local; 5 kịch bản Chromium khác nhau (lập/kiểm S2d, sổ TSV, TT99, TT133). Cấu trúc thử là mẫu tổng hợp tự tạo, không phải tệp xuất gốc. Không merge/deploy.
+
+### 2026-12-07 · TT99: đối chiếu đầu tư tài chính, phải thu khác, XDCB dở dang
+- TT99 ruleset v23: B09 V.2a/b/c, V.4 và nguyên giá V.8b. Không dùng giá trị hợp lý thay giá gốc, không trộn dự phòng BCC ngắn hạn với dài hạn, loại tương đương tiền, đối chiếu phải thu khác trước dự phòng và kiểm tổng nguyên giá xây dựng. Chưa xác minh giá trị thu hồi, biến động hoặc thuyết minh điều kiện giao dịch.
+- Files: AccountingPanel, accounting/{regimes,report,tt99-b09,tt99-b09-investments}, tài liệu và tests. Căn cứ Công báo 1577+1578 tr.57–64 và 1579+1580 tr.58–74. PASS 179 unit/integration, kiểm Chromium đầu tư/BCC và build local; build chuẩn và Wrangler dry-run PASS.
