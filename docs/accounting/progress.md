@@ -197,3 +197,8 @@
 - Kiểm tra số đầu/cuối năm theo từng nhóm hữu hình, vô hình và thuê tài chính. B09 ghi nguyên giá và trị số hao mòn; B01 đối chiếu theo dấu âm của hao mòn. Kiểm giá trị còn lại riêng, giữ giá trị và căn cứ nguồn; không gộp bất động sản đầu tư. Chưa kiểm bảng biến động trong năm hoặc thuyết minh bằng chữ.
 - Căn cứ Phụ lục IV, Công báo 1577+1578 tr.64–67 và 1579+1580 tr.67–69. Files: accounting/{tt99-b09,report,regimes}, AccountingPanel, tài liệu và test.
 - PASS 157 unit/integration, 32 Chromium BCTC, typecheck/Vite và Wrangler dry-run. Hồi quy toàn repo 61/61 Chromium PASS ở batch XLSX trước đó. Không merge/deploy.
+
+## TT133 B09 V.5: đối chiếu tài sản cố định với B01a/B01b
+- Kiểm nguyên giá, hao mòn và giá trị còn lại của ba nhóm TSCĐ ở cả đầu/cuối năm; hai mẫu B01 dùng mã riêng. Thiếu nhóm thì không kết luận PASS, không đưa BĐS đầu tư vào cùng tổng. Chưa kiểm biến động hoặc sổ tài sản gốc.
+- Căn cứ B09 V.5 Công báo 1105+1106 tr.12–13 và hướng dẫn B01 Công báo 1103+1104 tr.17/27. Files: AccountingPanel, accounting/{tt133-b09,tt133-b09-fixed,report,regimes}, tài liệu và test.
+- PASS 158 unit/integration, 2 ca Chromium nhắm TT99/TT133 TSCĐ và typecheck/Vite. Chưa merge/deploy.

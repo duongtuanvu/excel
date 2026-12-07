@@ -228,3 +228,28 @@ test('TT133 B09 trade balances use unclassified B01a totals or non-netted B01b m
     'B09-DNN':notes},'B01a-DNN').issues;
   assert.equal(simple.filter(i=>i.id==='B09_TRADE_BALANCE'&&i.period==='current'&&i.status==='PASS').length,4);
 });
+
+test('TT133 B09 V.5 aggregates three asset classes using different B01a and B01b codes',async()=>{
+  const {validateTT133NotesAgainstIncome}=await import('../src/accounting/report.ts');
+  const obs=(vals:Record<string,string>)=>Object.fromEntries(Object.entries(vals).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId:'mẫu kiểm',location:code}} as const]));
+  for(const form of ['B01a-DNN','B01b-DNN'] as const){
+    const [gross,depr,net]=form==='B01a-DNN'?['151','152','150']:['221','222','220'];
+    const input={
+      [form]:{current:obs({[gross]:'9007199254740998.01',[depr]:'-5',[net]:'9007199254740993.01'}),
+        comparison:obs({[gross]:'10',[depr]:'0',[net]:'10'})},
+      'B09-DNN':{current:obs({'V5.A.G':'9007199254740993.01','V5.A.D':'4','V5.A.N':'9007199254740989.01',
+        'V5.B.G':'3','V5.B.D':'0','V5.B.N':'3','V5.C.G':'2','V5.C.D':'0','V5.C.N':'1'}),
+        comparison:obs({'V5.A.G':'10','V5.A.D':'0','V5.A.N':'10','V5.B.G':'0','V5.B.D':'0','V5.B.N':'0'})},
+    };
+    const {issues}=validateTT133NotesAgainstIncome(input,form);
+    const tie=(code:string,period='current')=>issues.find(i=>i.id==='TT133_B09_FIXED_ASSET'&&i.code===code&&i.period===period);
+    assert.equal(tie(gross)?.status,'PASS');
+    assert.equal(tie(gross)?.evidence.length,4);
+    assert.equal(tie(net)?.status,'PASS');
+    assert.equal(tie(depr)?.status,'ERROR');
+    assert.equal(tie(depr)?.difference,'-1');
+    assert.equal(tie(gross,'comparison')?.status,'NOT_VERIFIABLE');
+    assert.ok(issues.some(i=>i.id==='FORMULA'&&i.code==='V5.C.N'&&i.difference==='-1'));
+  }
+});

@@ -648,3 +648,19 @@ test('TT99 B09 flags depreciation carried to B01 without changing either source 
   await expect(issue.getByText(/tscd.tsv.*Tổng hao mòn/)).toBeVisible();
   await expect(issue.getByText('Số đối chiếu: -13 VND')).toBeVisible();
 });
+
+test('TT133 B09 V.5 uses B01b fixed-asset codes and preserves sources',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01b+B02+B09');
+  const rows=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01b-DNN\t222\tHiện tại\t-6\tHao mòn trên B01b',
+    'B09-DNN\tV5.A.D\tHiện tại\t3\tHao mòn hữu hình','B09-DNN\tV5.B.D\tHiện tại\t0\tHao mòn vô hình',
+    'B09-DNN\tV5.C.D\tHiện tại\t2\tHao mòn thuê tài chính'];
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'tt133-tscd.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(rows.join('\n'))});
+  await page.getByRole('checkbox',{name:/cùng doanh nghiệp.*cùng kỳ/}).first().check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B01b-DNN.222 = −tổng B09 V.5.*Lệch -1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/tt133-tscd.tsv.*Hao mòn thuê tài chính/)).toBeVisible();
+  await expect(issue.getByText('Số đối chiếu: -5 VND')).toBeVisible();
+});

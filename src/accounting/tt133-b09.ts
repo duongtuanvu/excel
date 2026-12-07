@@ -1,3 +1,4 @@
+import { TT133_FIXED_NOTES } from './tt133-b09-fixed.ts';
 import type { Form, Indicator, LegalReference } from './core.ts';
 
 export const TT133_B09_REFERENCE: LegalReference = {
@@ -37,13 +38,14 @@ const total = (code:string,label:string,codes:string[],reference=TT133_B09_REFER
 
 // The published tables have no indicator codes. These are stable KySheet import/evidence IDs only.
 export const TT133_B09:Form = {
-  id:'B09-DNN',title:'Thuyết minh BCTC · Trích mục VI.7–VI.9, VI.1a–VI.6 và V.1/V.3/V.9 (chưa đầy đủ)',
+  id:'B09-DNN',title:'Thuyết minh BCTC · Trích mục VI.7–VI.9, VI.1a–VI.6 và V.1/V.3/V.5/V.9 (chưa đầy đủ)',
   indicators:[
     item('V1.1','V.1 · Tiền mặt','Sổ chi tiết tiền mặt',TT133_B09_CASH_REFERENCE),
     item('V1.2','V.1 · Tiền gửi ngân hàng không kỳ hạn','Sổ chi tiết tiền gửi không kỳ hạn',TT133_B09_CASH_REFERENCE),
     item('V1.3','V.1 · Tương đương tiền','Sổ chi tiết các khoản đủ điều kiện là tương đương tiền',TT133_B09_CASH_REFERENCE),
     total('V1.T','V.1 · Cộng tiền và tương đương tiền',['V1.1','V1.2','V1.3'],TT133_B09_CASH_REFERENCE),
     ...TT133_B09_TRADE_TIES.map(({code,label,reference})=>item(code,label,'Số dư theo đối tượng, không cộng lại dòng trong đó',reference,'non-negative')),
+    ...TT133_FIXED_NOTES,
     item('VI1.1','VI.1a · Doanh thu bán hàng hóa','Sổ chi tiết doanh thu hàng hóa',salesReference),
     item('VI1.2','VI.1a · Doanh thu bán thành phẩm','Sổ chi tiết doanh thu thành phẩm',salesReference),
     item('VI1.3','VI.1a · Doanh thu cung cấp dịch vụ','Sổ chi tiết doanh thu dịch vụ',salesReference),
