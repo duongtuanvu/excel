@@ -566,7 +566,7 @@ test('TT99 B01 reconciles independently sourced 131/331 after scope confirmation
   await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
   await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('balance');
   const mimeType='text/tab-separated-values';
-  const report='Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01-DN\t131\tHiện tại\t136\tB01';
+  const report='Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01-DN\t131\tHiện tại\t136\tB01\nB01-DN\t311\tHiện tại\t20\tB01 phải trả';
   await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'b01.tsv',mimeType,buffer:Buffer.from(report)});
   await page.getByText('Đối chiếu sổ chi tiết 131/331 TT99 (tùy chọn)',{exact:true}).click();
   const ledger=['Kỳ\tTài khoản\tBên số dư\tKỳ hạn\tMã đối tượng\tSố dư\tCăn cứ',
@@ -582,6 +582,9 @@ test('TT99 B01 reconciles independently sourced 131/331 after scope confirmation
   await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
   await expect(issue.getByText(/so-131-331.tsv · Dòng 3/)).toBeVisible();
   await expect(page.getByRole('row',{name:/^131 /})).toContainText('136');
+  const missing=page.getByRole('listitem').filter({hasText:/Chưa có nhóm sổ.*B01\.311 = cộng số dư 331\/Có\/Ngắn hạn/});
+  await missing.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(missing.getByText(/b01.tsv.*B01 phải trả/)).toBeVisible();
 });
 
 test('TT133 B01a trade ledger checks opening and closing groups without silently assuming missing maturities',async({page})=>{

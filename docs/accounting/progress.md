@@ -225,3 +225,7 @@
 - Nhận VND/VNĐ/Đồng Việt Nam, không tự quy đổi nghìn/triệu. Mẫu in có thể có đúng một dòng đánh số cột, số thứ tự trước tên và công thức in kèm. Chỉ nhận công thức khi mã và các hạng có dấu khớp quy tắc đã đăng ký; sai báo đúng ô, không tự sửa số. Mẫu KySheet chuẩn vẫn buộc đúng tên chỉ tiêu.
 - Tham chiếu mẫu B02-DN Phụ lục IV Công báo 1577+1578 tr.45–46. File kiểm là fixture dựng theo bố cục, **không** phải tệp kết xuất gốc MISA/FAST. Các giới hạn về bố cục chưa biết và sổ gốc còn nguyên.
 - PASS 163 unit/integration, 2 ca Chromium tập trung vào kiểm XLSX, typecheck/Vite và Wrangler dry-run. Không merge/deploy, không làm XML.
+
+## Không bỏ sót dòng B01 có số khi nhóm sổ 131/331 chưa nạp
+- Đối chiếu lấy cả nhóm sổ có dữ liệu và các chỉ tiêu B01 thuộc phạm vi đang có số. Nếu thiếu toàn bộ bên số dư, kỳ hạn hoặc kỳ tương ứng, trả NOT_VERIFIABLE và dẫn lại đúng ô/dòng B01. Phân biệt số 0 hoặc KPH có căn cứ với nhóm sổ bị thiếu. Áp dụng TT99 B01-DN và TT133 B01a/B01b; không tuyên bố đã đối chiếu cả sổ.
+- PASS 164 unit/integration, hai ca Chromium đối chiếu 131/331 và typecheck/Vite. Hồi quy trước đó 66/66 Chromium đạt tại batch nhãn bản nháp. Files: accounting/{tt99-trade-books,regimes}, test logic và trình duyệt. Không merge/deploy.

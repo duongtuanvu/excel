@@ -40,3 +40,20 @@ test('TT133 trade books do not borrow TT99 liability codes or assume the absent 
   const b=compareTradeBooks(base,{'B01b-DNN':{current:current('411','9')}},'B01b-DNN');
   assert.deepEqual(b.map(x=>[x.code,x.status]),[['411','PASS']]);
 });
+
+test('a displayed B01 balance without any matching source group explicitly remains unverified',async()=>{
+  const {compareTradeBooks}=await import('../src/accounting/tt99-trade-books.ts');
+  const observation=(text:string,location:string)=>({status:'value',text,evidence:{sourceId:'B01.xlsx',location}} as const);
+  for(const form of ['B01-DN','B01a-DNN','B01b-DNN'] as const) {
+    const payable=form==='B01b-DNN'?'411':'311';
+    const data={[form]:{current:{'131':observation('10','D4'),[payable]:observation('20','D8')},
+      comparison:{'131':observation('0','E4')}}};
+    const head=TT99_TRADE_BOOK_TEMPLATE+row('131','Nợ','Ngắn hạn','KH1','10');
+    const tsv=form==='B01a-DNN'?head+'\n'+row('131','Nợ','Dài hạn','KH1','KPH'):head;
+    const issues=compareTradeBooks({sourceId:'so.tsv',tsv,scopeConfirmed:true},data,form);
+    assert.equal(issues.find(i=>i.code==='131'&&i.period==='current')?.status,'PASS');
+    assert.deepEqual(issues.find(i=>i.code===payable)?.evidence,[{sourceId:'B01.xlsx',location:'D8'}]);
+    assert.equal(issues.find(i=>i.code===payable)?.status,'NOT_VERIFIABLE');
+    assert.equal(issues.find(i=>i.code==='131'&&i.period==='comparison')?.status,'NOT_VERIFIABLE');
+  }
+});

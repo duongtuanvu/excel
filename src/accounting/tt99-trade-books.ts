@@ -1,4 +1,4 @@
-import { amount, exactTotal, hasValue, moneyText } from './core.ts';
+import { amount, exactTotal, hasValue, moneyText, PERIODS } from './core.ts';
 import type { Amount, Issue, LegalReference, Observation, Period, ReportData } from './core.ts';
 
 const header='Kỳ\tTài khoản\tBên số dư\tKỳ hạn\tMã đối tượng\tSố dư\tCăn cứ';
@@ -56,32 +56,42 @@ export function compareTradeBooks(input:TradeBookInput,report:ReportData,form:Tr
   if(!groups.size) throw new Error('Không có số dư 131/331 để đối chiếu.');
   const issues:Issue[]=[];
   const handled=new Set<string>();
-  for(const {key,period,values:groupValues} of groups.values()){
+  const totalBySide=form==='B01a-DNN';
+  const familyOf=(key:TradeKey)=>key.slice(0,key.lastIndexOf('/')) as keyof typeof tt133Simple;
+  const codeFor=(key:TradeKey)=>form==='B01-DN'?map[key][0]:totalBySide?tt133Simple[familyOf(key)]:tt133Classified[key];
+  const candidates:{key:TradeKey;period:Period}[]=[...groups.values()];
+  for(const period of PERIODS) for(const key of Object.keys(map) as TradeKey[]) {
+    const observed=report[form]?.[period]?.[codeFor(key)];
+    if(observed&&observed.status!=='missing') candidates.push({key,period});
+  }
+  for(const {key,period} of candidates){
     const [normal,page]=map[key];
-    const family=key.slice(0,key.lastIndexOf('/')) as keyof typeof tt133Simple;
-    const totalBySide=form==='B01a-DNN';
-    const code=form==='B01-DN'?normal:totalBySide?tt133Simple[family]:tt133Classified[key];
+    const family=familyOf(key);
+    const code=codeFor(key);
     const unique=period+'/'+code;
     if(handled.has(unique)) continue;
     handled.add(unique);
     const short=groups.get(period+'/'+family+'/Ngắn hạn');
     const long=groups.get(period+'/'+family+'/Dài hạn');
-    const values=totalBySide?[...(short?.values??[]),...(long?.values??[])]:groupValues;
+    const specific=groups.get(period+'/'+key);
+    const values=totalBySide?[...(short?.values??[]),...(long?.values??[])]:specific?.values??[];
     const reference=form==='B01-DN'?ref(normal,page):{document:'133/2016/TT-BTC',
       section:'Điều 81, mẫu '+form+', mã '+code,
       url:'https://congbao.chinhphu.vn/van-ban/thong-tu-so-133-2016-tt-btc-21048.htm'};
     const base={id:form==='B01-DN'?'TT99_TRADE_LEDGER':'TT133_TRADE_LEDGER',form,code,period,reference,
       formula:(form==='B01-DN'?'B01':form)+'.'+code+' = cộng số dư '+(totalBySide?family+' cả ngắn và dài hạn':key)+' theo đối tượng'};
-    if(totalBySide&&(!short||!long)){
-      issues.push({...base,status:'NOT_VERIFIABLE',
-        message:'B01a gộp hai kỳ hạn. Cần nạp cả ngắn hạn và dài hạn; nếu một nhóm không có số dư, ghi rõ KPH hoặc 0 có căn cứ.',
-        evidence:values.flatMap(v=>v.evidence)});
-      continue;
-    }
     let expected:Amount, actual:Amount;
     try {
-      expected=exactTotal(values.map((_,i)=>({code:String(i),sign:1})),code=>values[+code]);
       actual=amount(report[form]?.[period]?.[code]);
+      if(totalBySide ? !short||!long : !specific){
+        issues.push({...base,status:'NOT_VERIFIABLE',
+          message:totalBySide
+            ?'B01a gộp hai kỳ hạn. Cần nạp cả ngắn hạn và dài hạn; nếu một nhóm không có số dư, ghi rõ KPH hoặc 0 có căn cứ.'
+            :'Chưa có nhóm sổ tương ứng với số B01; không coi phần chưa nạp là 0 hoặc KPH.',
+          evidence:[...actual.evidence,...values.flatMap(v=>v.evidence)]});
+        continue;
+      }
+      expected=exactTotal(values.map((_,i)=>({code:String(i),sign:1})),code=>values[+code]);
     } catch(e) {
       issues.push({...base,status:'ERROR',message:e instanceof Error?e.message:'Không tính được tổng.',
         evidence:values.flatMap(v=>v.evidence)});
