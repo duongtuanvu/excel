@@ -30,13 +30,23 @@ const incomeRef=(section:string,page:number):LegalReference=>({
 const goods=incomeRef('VII.1a',86), deduct=incomeRef('VII.2',87), re=incomeRef('VII.4',88);
 const pretax:LegalReference={...t,page:91,url:t.url.replace('#page=91','#page=90')};
 
+const receivable=incomeRef('V.3 · giá trị ghi sổ',59);
+const payable=incomeRef('V.17 · số còn phải trả',73);
+export const TT99_B09_TRADE_TIES = [
+  {code:'V3.S',indicator:'131',label:'V.3 · Phải thu khách hàng ngắn hạn (giá trị ghi sổ)',reference:receivable},
+  {code:'V3.L',indicator:'211',label:'V.3 · Phải thu khách hàng dài hạn (giá trị ghi sổ)',reference:{...receivable,page:60,url:receivable.url.replace('#page=58','#page=59')}},
+  {code:'V17.S',indicator:'311',label:'V.17 · Phải trả người bán ngắn hạn',reference:payable},
+  {code:'V17.L',indicator:'331',label:'V.17 · Phải trả người bán dài hạn',reference:payable},
+] as const;
+
 /** Local IDs for numeric excerpts. The form uses dates for V.1 and reporting years for VII.11. */
-export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích tiền, tồn kho, doanh thu và thuế (chưa đầy đủ)',indicators:[
+export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích tiền, công nợ, tồn kho, doanh thu và thuế (chưa đầy đủ)',indicators:[
   item('V1.1','V.1 · Tiền mặt không bị hạn chế',c),
   item('V1.2','V.1 · Tiền gửi không kỳ hạn không bị hạn chế',c),
   item('V1.3','V.1 · Tiền đang chuyển không bị hạn chế',c),
   item('V1.4','V.1 · Tương đương tiền không bị hạn chế',c),
   total('V1.T','V.1 · Cộng tiền và tương đương tiền không bị hạn chế',c,['V1.1','V1.2','V1.3','V1.4']),
+  ...TT99_B09_TRADE_TIES.map(({code,label,reference})=>item(code,label,reference,'non-negative')),
   item('VII1.1','VII.1a · Doanh thu bán sản phẩm, hàng hóa (không gồm bất động sản đầu tư)',goods),
   item('VII1.2','VII.1a · Doanh thu dịch vụ (không gồm xây dựng)',goods),
   item('VII1.3','VII.1a · Doanh thu dịch vụ xây dựng phát sinh trong kỳ',goods),

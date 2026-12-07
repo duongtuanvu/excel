@@ -170,3 +170,7 @@
 ## TT133 B09 VI.5/VI.6: kiểm chi phí tài chính, lãi vay và chi phí quản lý
 - So B02.22/.23/.24 với chi phí tài chính ròng, lãi vay đã tính chi phí và chi phí bán hàng/quản lý sau giảm. Khoản ghi giảm nhập trị số dương và trừ một lần; số thiếu hoặc dấu không đúng không suy diễn thành số khớp. Chưa xác minh phần vốn hóa lãi vay trực tiếp từ sổ.
 - Nguồn B09 VI.5/VI.6 Công báo 1105+1106 tr.17–18, B02 mã 22–24 Công báo 1103+1104 tr.37. Files: accounting/{tt133-b09,report,regimes}, tài liệu và test. PASS 150 unit/integration, 28 Chromium BCTC, typecheck/Vite và Wrangler dry-run. B09 toàn bộ, định dạng gốc MISA/FAST ở chế độ kiểm, kiểm toán nghiệp vụ và XML HTKK chưa nghiệm thu.
+
+## TT99 B09 V.3/V.17: đối chiếu công nợ
+- Thêm kiểm giá trị ghi sổ phải thu khách hàng và phải trả người bán, tách ngắn/dài hạn và đầu/cuối năm, với B01.131/.211/.311/.331. Không lấy dự phòng, không cộng phần bên liên quan hoặc quá hạn lần hai. Chưa kiểm chi tiết từng đối tượng/trần công bố trong phần B09.
+- Căn cứ Công báo 1577+1578 tr.59–60, 73–74; hướng dẫn B01 tại Công báo 1579+1580 tr.60, 66, 76, 80. PASS 151 unit/integration, 28 Chromium BCTC và typecheck/build.

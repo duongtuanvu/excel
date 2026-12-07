@@ -274,3 +274,21 @@ test('TT99 B09 adds only period construction revenue and keeps property-disposal
   assert.ok(wrong.issues.some(i=>i.id==='FORMULA'&&i.code==='VII1.T'&&i.difference==='900'));
   assert.ok(wrong.issues.some(i=>i.id==='TT99_B09_INCOME'&&i.code==='VII4.T'&&i.difference==='1'));
 });
+
+test('TT99 B09 trade balances compare each maturity/side without applying provisions or netting',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  const result=validateTT99Statement({
+    'B01-DN':{current:obs('B01',{'131':'9007199254740993.01','211':'25','311':'45','331':'70'}),comparison:obs('B01 cũ',{'131':'50','311':'20'})},
+    'B09-DN':{current:obs('B09',{'V3.S':'9007199254740993.02','V3.L':'25','V17.S':'70','V17.L':'45'}),comparison:obs('B09 cũ',{'V3.S':'50'})},
+  },'set-notes');
+  const by=(code:string,period='current')=>result.issues.find(i=>i.id==='TT99_B09_TRADE_BALANCE'&&i.code===code&&i.period===period);
+  assert.equal(by('V3.S')?.difference,'0.01');
+  assert.deepEqual(by('V3.S')?.evidence.map(e=>e.sourceId),['B09','B01']);
+  assert.equal(by('V3.L')?.status,'PASS');
+  assert.equal(by('V17.S')?.difference,'25');
+  assert.equal(by('V17.L')?.difference,'-25');
+  assert.equal(by('V3.S','comparison')?.status,'PASS');
+  assert.equal(by('V17.S','comparison')?.status,'NOT_VERIFIABLE');
+});
