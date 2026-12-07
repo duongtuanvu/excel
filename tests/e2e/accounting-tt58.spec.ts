@@ -240,16 +240,17 @@ test('TT58 compares a reported balance to supporting cash and asset rows without
   await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
   const type='text/tab-separated-values';
   await page.getByLabel('Tệp báo cáo TT58 TSV').setInputFiles({name:'bao-cao.tsv',mimeType:type,buffer:Buffer.from(
-    'Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01-DNSN\t110\tHiện tại\t49\t\nB01-DNSN\t140\tHiện tại\t80\t\nB01-DNSN\t120\tHiện tại\t74\t')});
+    'Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01-DNSN\t110\tHiện tại\t49\t\nB01-DNSN\t140\tHiện tại\t80\t\nB01-DNSN\t120\tHiện tại\t74\t\nB02-DNSN\t10\tHiện tại\t30\t')});
   await page.getByText('Chi tiết sổ TT58 (tùy chọn)',{exact:true}).click();
   const s='Kỳ\tNhóm\tMã dòng sổ\tSố dư tiền hoặc nguyên giá\tHao mòn lũy kế\tCăn cứ\n'+
     'Cuối năm\tTiền mặt\tQ1\t20\t\tSổ quỹ\nCuối năm\tTiền gửi không kỳ hạn\tNH1\t30\t\tSổ tiền\n'+
-    'Cuối năm\tTSCĐ\tC1\t100\t20\tSổ TSCĐ\nCuối năm\tNợ phải thu\tCN1\t75\t\tS4a';
+    'Cuối năm\tTSCĐ\tC1\t100\t20\tSổ TSCĐ\nCuối năm\tNợ phải thu\tCN1\t75\t\tS4a\nNăm nay\tChi phí thuế TNDN trong kỳ\tTH1\t45\t\tS2b';
   await page.getByLabel('Tệp chi tiết sổ TT58').setInputFiles({name:'chi-tiet.tsv',mimeType:type,buffer:Buffer.from(s)});
   const run=page.getByRole('button',{name:'Kiểm tra số học'});
   await expect(run).toBeDisabled();
   await page.getByRole('checkbox',{name:/Đã đối chiếu cùng doanh nghiệp/}).check();
   await run.click();
+  await expect(page.getByText(/Chi phí thuế TNDN = thuế TNDN.*Lệch -15 VND/)).toBeVisible();
   await expect(page.getByText(/Nợ phải thu = tổng số dư.*Lệch -1 VND/)).toBeVisible();
   await expect(page.getByText(/Tiền = tiền mặt \+ tiền gửi không kỳ hạn.*Lệch -1 VND/)).toBeVisible();
   await expect(page.getByRole('table',{name:/tình hình tài chính/i}).getByRole('cell',{name:/^49/})).toBeVisible();
@@ -343,4 +344,32 @@ test('TT99 B09 checks only the verified note tables and shows cash and tax discr
   await expect(page.getByText(/chưa kiểm toàn bộ B09-DN/)).toBeVisible();
   await page.getByRole('button',{name:'B09-DN',exact:true}).click();
   await expect(page.getByRole('columnheader',{name:'Đầu năm / Năm trước'})).toBeVisible();
+});
+
+test('TT58 builds B02 from book data without a dummy statement file',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Lập BCTC',exact:true}).click();
+  const panel=page.getByRole('main',{name:'Lập BCTC'});
+  await panel.getByLabel('Tên doanh nghiệp').fill('Công ty mẫu');
+  await panel.getByLabel('Địa chỉ doanh nghiệp').fill('Địa chỉ mẫu');
+  await panel.getByLabel('Bắt đầu kỳ').fill('2026-07-01');
+  await panel.getByLabel('Kết thúc kỳ').fill('2027-06-30');
+  await panel.getByLabel('Doanh nghiệp siêu nhỏ').selectOption('true');
+  await panel.getByLabel('Thuế GTGT').selectOption('deduction');
+  await panel.getByLabel('Thuế TNDN').selectOption('taxable-income');
+  await panel.getByLabel('Quy định khác về lập/nộp BCTC').selectOption('none');
+  await panel.getByText('Chi tiết sổ TT58 (tùy chọn)',{exact:true}).click();
+  const tsv=['Kỳ\tNhóm\tMã dòng sổ\tSố dư hoặc nguyên giá\tHao mòn lũy kế\tCăn cứ',
+    'Năm nay\tDoanh thu và thu nhập trước giảm trừ\tD1\t105\t\tS2b',
+    'Năm nay\tGiảm trừ doanh thu\tG1\t5\t\tS2b',
+    'Năm nay\tCác khoản chi phí trong kỳ\tC1\t70\t\tS2b',
+    'Năm nay\tChi phí thuế TNDN trong kỳ\tT1\t6\t\tS2b'].join('\n');
+  await panel.getByLabel('Tệp chi tiết sổ TT58').setInputFiles({name:'so-58.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  const run=panel.getByRole('button',{name:'Lập và kiểm tra bản nháp'});
+  await expect(run).toBeDisabled();
+  await panel.getByRole('checkbox',{name:/Đã đối chiếu cùng doanh nghiệp/}).check();
+  await run.click();
+  await panel.getByRole('button',{name:'B02-DNSN',exact:true}).click();
+  await expect(panel.getByRole('row',{name:/Lợi nhuận sau thuế TNDN/})).toContainText('24');
+  await expect(panel.getByRole('button',{name:'Xuất Excel bản nháp'})).toBeVisible();
 });

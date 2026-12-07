@@ -85,3 +85,45 @@ test('TT58 book adapter rejects a reused detail or negative balance and accepts 
   assert.ok(readTT58BookDetails('legacy.tsv',['Kỳ\tNhóm\tMã dòng sổ\tSố dư tiền hoặc nguyên giá\tHao mòn lũy kế\tCăn cứ',...lines].join('\n')).length>0);
   assert.throws(()=>readTT58BookDetails('blank.tsv',TT58_LEDGER_TEMPLATE),/Chưa có dòng chi tiết/);
 });
+
+test('TT58 separate year-to-date S2b figures from closing balances; signed losses remain losses',async()=>{
+  // Fixed by hand: assets 850, debt 400 and equity 450. Net sales 1,000,
+  // cost 700, pretax 300, tax expense 60 and net 240. Outstanding tax is only 30.
+  const rows=[
+    'Cuối năm\tTiền mặt\tQ1\t100\t\tS2d',
+    'Cuối năm\tTiền gửi không kỳ hạn\tNH1\t50\t\tS2d',
+    'Cuối năm\tNợ phải thu\tPT1\t50\t\tS4a',
+    'Cuối năm\tHàng tồn kho\tK1\t200\t\tS2c',
+    'Cuối năm\tTSCĐ\tTS1\t400\t100\tS4b',
+    'Cuối năm\tTài sản khác\tTSK1\t150\t\tTiền gửi kỳ hạn',
+    'Cuối năm\tNợ phải trả\tN1\t370\t\tS4a',
+    'Cuối năm\tThuế còn phải nộp\tT1\t30\t\tSổ thuế',
+    'Cuối năm\tVốn đã góp\tVG1\t500\t\tS4d vốn',
+    'Cuối năm\tLãi hoặc lỗ chưa phân phối\tLN1\t-60\t\tS4d lợi nhuận chưa phân phối',
+    'Cuối năm\tCác quỹ thuộc vốn chủ\tQU1\t10\t\tS4d quỹ',
+    'Năm nay\tDoanh thu và thu nhập trước giảm trừ\tDT1\t1100\t\tS2b doanh thu',
+    'Năm nay\tGiảm trừ doanh thu\tGT1\t100\t\tS2b giảm trừ',
+    'Năm nay\tCác khoản chi phí trong kỳ\tCP1\t700\t\tS2b chi phí',
+    'Năm nay\tChi phí thuế TNDN trong kỳ\tT1\t60\t\tS2b thuế',
+    'Năm trước\tChi phí thuế TNDN trong kỳ\tT1\t22\t\tS2b cột năm trước',
+  ];
+  const books=read(rows);
+  const draft=await checkTT58Snapshot({metadata,mode:'compile',data:{},tt58BookDetails:books,tt58ScopeConfirmed:true});
+  const at=(form:string,code:string,period='current')=>{
+    const value=draft.calculation.rows.find(r=>r.form===form&&r.code===code&&r.period===period)!.value;
+    return hasValue(value)?moneyText(value.units):value.status;
+  };
+  assert.deepEqual(['200','300','320','400','420','500'].map(k=>at('B01-DNSN',k)),['850','400','30','450','-60','850']);
+  assert.deepEqual(['01','02','03','10','20'].map(k=>at('B02-DNSN',k)),['1000','700','300','60','240']);
+  assert.equal(at('B02-DNSN','10','comparison'),'22');
+  assert.equal(at('B02-DNSN','01','comparison'),'missing');
+  const report=readTT58Tsv('financial.tsv',[
+    'Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B02-DNSN\t01\tHiện tại\t1000\t','B02-DNSN\t10\tHiện tại\t30\t',
+  ].join('\n'),'validate');
+  const checked=await checkTT58Snapshot({metadata,mode:'validate',data:report,tt58BookDetails:books,tt58ScopeConfirmed:true});
+  assert.ok(checked.calculation.issues.some(i=>i.id==='TT58_BOOK_RECONCILIATION'&&i.form==='B02-DNSN'&&i.code==='01'&&i.status==='PASS'));
+  assert.ok(checked.calculation.issues.some(i=>i.id==='TT58_BOOK_RECONCILIATION'&&i.form==='B02-DNSN'&&i.code==='10'&&i.difference==='-30'));
+  assert.throws(()=>read([rows[11]]),/nhập đủ nhóm/);
+  assert.throws(()=>read([rows[12].replace('Năm nay','Cuối năm')]),/Cần kỳ/);
+  assert.throws(()=>read([rows[11],rows[12].replace('100','-100')]),/không được âm/);
+});

@@ -123,10 +123,10 @@ export const validateTT133BaseIncome = (report: ReportData) => ({
 export function validateTT58(report: ReportData,bookDetails:readonly TT58BookSelection[] = []) {
   const result = inspect(tt58, report, 'validate');
   const checks = bookDetails.map(({code,period,observation})=>{
-    const {page,section,formula}=tt58BookRule(code);
-    return compare({id:'TT58_BOOK_RECONCILIATION',form:'B01-DNSN',code,period,
-      reference:tt58Ref('Điều 10.2.2.1.'+section,page),formula},
-      result.rows.find(r=>r.form==='B01-DNSN'&&r.code===code&&r.period===period)?.value ?? missing,amount(observation));
+    const {page,legalSection,formula,form}=tt58BookRule(code);
+    return compare({id:'TT58_BOOK_RECONCILIATION',form,code,period,
+      reference:tt58Ref(legalSection,page),formula},
+      result.rows.find(r=>r.form===form&&r.code===code&&r.period===period)?.value ?? missing,amount(observation));
   });
   return { ...result,issues:[...result.issues,...checks],ledgerReconciliation: 'NOT_VERIFIABLE' } as const;
 }

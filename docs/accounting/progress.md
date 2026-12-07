@@ -110,3 +110,8 @@
 - Thêm bộ kiểm độc lập B01/B02 và trích B09, hai biến thể doanh nghiệp. Kiểm tổng tiền không bị hạn chế V.1, chi phí thuế và chi tiết hoãn lại VII.11; đối chiếu với B01.110, B02.50/.51/.52 đúng kỳ. Không thay số nguồn, không biến ô thiếu thành 0, không suy từ khoản hạn chế hoặc giả định số thuế.
 - Nguồn: TT99 Phụ lục IV, Công báo 1577+1578 tr.56–57, 91–92 và 1579+1580 tr.57, 94–95. Files: accounting/{tt99-b09,report,regimes}, AccountingPanel, tests kế toán và E2E. PASS 132 unit/integration, 19 Chromium BCTC, build local. Chưa kiểm toàn bộ B09 hoặc đối chiếu sổ gốc; XML/HTKK vẫn chưa xác minh.
 - Hồi quy của batch TT58 ngay trước đó: **48/48 Chromium toàn repo**, build chuẩn và Wrangler dry-run PASS; không deploy. WebKit/CI batch mới còn chờ.
+
+## TT58: lập và kiểm B01/B02 từ TSV chi tiết đã phân loại
+- Bao phủ nguồn cho toàn bộ chỉ tiêu đầu vào hai mẫu Điều 10 (thêm B01.150/420/430 và B02.01/02/10). Tách số dư khỏi phát sinh, không nhầm chi phí thuế kỳ với thuế còn nợ; giữ lợi nhuận âm. Không tự tính quy định thuế từ sổ thiếu.
+- Cho lập nháp chỉ với TSV sổ, không cần tệp tổng hợp rỗng. Kiểm độc lập vẫn cần báo cáo đã lập để so và không ghi đè số. Chưa tự phân loại/chuyển đổi định dạng xuất trực tiếp từ phần mềm, chưa đối chiếu sổ gốc toàn diện.
+- Căn cứ TT58 Điều 10.2.2.1/2, Công báo 323 tr.108–111. Files: accounting/{tt58-ledger-bridge,report,regimes}, AccountingPanel, test sổ TT58 và E2E. PASS 133 unit/integration và 20 Chromium BCTC, typecheck/Vite. Chưa xác minh CI/WebKit cho đầu nhánh.
