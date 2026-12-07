@@ -220,3 +220,8 @@
 - Giữ toàn bộ luồng nhập MISA, duyệt, bốn sheet và phép tính. Tệp in chỉ xuất sau khi hết lỗi đã kiểm và luôn ghi BẢN NHÁP trong tên tệp, trên bốn biểu và trong dải tiêu đề in lặp. Chặn mode final cũ ngay trong hàm tạo workbook. Bản có lỗi vẫn xuất được dạng nháp kiểm tra, kèm bảng lỗi và căn cứ.
 - Bổ sung docs/accounting/b09-coverage.md, nêu rõ phần chưa được xác minh và giới hạn đối với tệp gốc MISA/FAST. PASS 162 unit/integration, Chromium xuất lại bộ TT99 nhập sổ (bốn sheet, nhãn, số tiền), build/typecheck, Wrangler dry-run. Full hồi quy chạy với cổng mặc định, timeout gốc; lượt thử khác cổng/timeout 5 giây có lỗi môi trường, không tính PASS.
 - CI TT99 tài sản cố định và [TT133 tài sản cố định](https://github.com/duongtuanvu/excel/actions/runs/47755498850) đã qua build, unit, Chromium và WebKit; release bỏ qua. Không merge/deploy.
+
+## Kiểm Excel theo bố cục mẫu in: cột, số thứ tự và công thức in kèm
+- Nhận VND/VNĐ/Đồng Việt Nam, không tự quy đổi nghìn/triệu. Mẫu in có thể có đúng một dòng đánh số cột, số thứ tự trước tên và công thức in kèm. Chỉ nhận công thức khi mã và các hạng có dấu khớp quy tắc đã đăng ký; sai báo đúng ô, không tự sửa số. Mẫu KySheet chuẩn vẫn buộc đúng tên chỉ tiêu.
+- Tham chiếu mẫu B02-DN Phụ lục IV Công báo 1577+1578 tr.45–46. File kiểm là fixture dựng theo bố cục, **không** phải tệp kết xuất gốc MISA/FAST. Các giới hạn về bố cục chưa biết và sổ gốc còn nguyên.
+- PASS 163 unit/integration, 2 ca Chromium tập trung vào kiểm XLSX, typecheck/Vite và Wrangler dry-run. Không merge/deploy, không làm XML.

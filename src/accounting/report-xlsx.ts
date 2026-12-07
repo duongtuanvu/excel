@@ -2,10 +2,12 @@ import { utils } from 'xlsx';
 import { readSheetRows,readSourceWorkbook } from '../workbook-input.ts';
 import { amount } from './core.ts';
 import type { Form,FormData,Observation,Period,ReportData } from './core.ts';
+import { matchesPrintedIndicator } from './report-xlsx-label.ts';
 import { checkReportXlsx } from './xlsx-guard.ts';
 
 export const XLSX_REPORT_METADATA_SHEETS = ['Kiểm tra','Nguồn số liệu'] as const;
 const key=(v:unknown)=>typeof v==='string' ? v.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi') : '';
+const currencies=new Set(['vnd','vnđ','đồng việt nam']);
 const headerKey=(v:unknown)=>key(v).replace(/\s*\(\d{1,2}\)$/,'');
 const formColumns = [
   {code:0,label:1,amounts:[2,3],note:-1,official:false},
@@ -47,7 +49,7 @@ export async function readFinancialReportXlsx(name:string,bytes:ArrayBuffer,form
     const header=layouts.findIndex(Boolean), layout=layouts[header];
     if(!layout) throw new Error('Sheet '+id+': cần các cột Mã, Chỉ tiêu và đúng hai cột kỳ theo mẫu KySheet hoặc bố cục biểu mẫu có cột Thuyết minh.');
     const units=grid.slice(0,header).map(statedUnit).filter(unit=>unit!==undefined);
-    if(!units.length||units.some(unit=>unit!=='vnd'))
+    if(!units.length||units.some(unit=>!currencies.has(unit)))
       throw new Error('Sheet '+id+': phải ghi rõ Đơn vị tính | VND trước tiêu đề.');
     const seen=new Set<string>();
     const indicators=new Map(form.indicators.map(d=>[d.code,d]));
@@ -56,14 +58,18 @@ export async function readFinancialReportXlsx(name:string,bytes:ArrayBuffer,form
     for(let i=header+1;i<grid.length;i++){
       const row=grid[i];
       if(row.every(c=>c==null||c==='')) continue;
+      // Only a matching numbered legend immediately below the known printed header.
+      if(layout.official && i===header+1 && [1,2,3,4,5].every((v,c)=>String(row[c]??'').trim()===String(v))
+        && row.slice(5).every(c=>c==null||c==='')) continue;
       const cell=(c:number)=>id+'!'+utils.encode_cell({r:i,c});
       const rawCode=row[layout.code];
       const displayed=layout.official&&typeof rawCode==='number'&&Number.isSafeInteger(rawCode)
         ? ws['!data']?.[i]?.[layout.code]?.w : undefined;
       const code=typeof rawCode==='string'?rawCode.trim() : typeof displayed==='string'&&/^\d+$/.test(displayed)&&Number(displayed)===rawCode?displayed:'';
       if(!indicators.has(code)||seen.has(code)) throw new Error(cell(layout.code)+': mã chỉ tiêu không hợp lệ hoặc bị trùng, giữ số 0 ở đầu mã.');
-      if(key(row[layout.label])!==key(indicators.get(code)!.label))
-        throw new Error(cell(layout.label)+': tên chỉ tiêu không khớp mẫu KySheet.');
+      const definition=indicators.get(code)!;
+      if(layout.official?!matchesPrintedIndicator(row[layout.label],definition):key(row[layout.label])!==key(definition.label))
+        throw new Error(cell(layout.label)+': tên chỉ tiêu hoặc công thức in kèm không khớp mẫu KySheet.');
       const limit=Math.max(...layout.amounts)+1;
       if(row.slice(limit).some(c=>c!=null&&c!=='')) throw new Error(cell(limit)+': không hỗ trợ cột dữ liệu ngoài mẫu.');
       seen.add(code);

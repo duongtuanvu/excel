@@ -82,3 +82,23 @@ test('official column order XLSX uses the actual amount cells, not the Thuyết 
   ws.A1.v='Đơn vị tính: Nghìn VND';
   await assert.rejects(readFinancialReportXlsx('mixed-unit.xlsx',bytes(book),TT58_FORMS),/Đơn vị tính.*VND/);
 });
+
+test('printed TT99 rows allow a verified formula and reject a visibly wrong formula or a false legend',async()=>{
+  const form=tt99CheckForms('income')[0];
+  const input=XLSX.utils.book_new();
+  const sheet=XLSX.utils.aoa_to_sheet([
+    ['Đơn vị tính: Đồng Việt Nam'],['Chỉ tiêu','Mã số','Thuyết minh','Năm nay','Năm trước'],
+    [1,2,3,4,5],
+    ['1. Doanh thu bán hàng và cung cấp dịch vụ','01',null,'9007199254740993.01',100],
+    ['3. Doanh thu thuần về bán hàng và cung cấp dịch vụ (10 = 01 − 02)','10',null,'9007199254740990.01',90],
+    ['12. Lợi nhuận thuần từ hoạt động kinh doanh (30 = 20 + 21 + 22 − (23 + 25 + 26))','30',null,'65',60],
+  ]);
+  XLSX.utils.book_append_sheet(input,sheet,form.id);
+  const data=await readFinancialReportXlsx('b02-in.xlsx',bytes(input),[form]);
+  assert.equal(data[form.id]?.current?.['01']?.status,'value');
+  assert.deepEqual(data[form.id]?.current?.['30']?.evidence,{sourceId:'b02-in.xlsx',location:'B02-DN!D6'});
+  sheet.A6.v='12. Lợi nhuận thuần từ hoạt động kinh doanh (30 = 20 + 22 − (23 + 25 + 26))';
+  await assert.rejects(readFinancialReportXlsx('in-sai.xlsx',bytes(input),[form]),/A6.*công thức in kèm/);
+  sheet.D3.v=45;
+  await assert.rejects(readFinancialReportXlsx('legend-sai.xlsx',bytes(input),[form]),/B3.*mã chỉ tiêu/);
+});

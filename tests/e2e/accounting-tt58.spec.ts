@@ -712,3 +712,22 @@ test('TT99 B09 VII.6 distinguishes borrowing cost from all financial costs',asyn
   await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
   await expect(issue.getByText(/cp-tai-chinh.tsv.*Chi phí đi vay trên B09/)).toBeVisible();
 });
+
+test('printed B02 rejects a mismatched formula written in the indicator label before checking money',async({page})=>{
+  const XLSX=await import('xlsx');
+  const book=XLSX.utils.book_new();
+  const sheet=XLSX.utils.aoa_to_sheet([
+    ['Đơn vị tính: Đồng Việt Nam'],['Chỉ tiêu','Mã số','Thuyết minh','Năm nay','Năm trước'],
+    [1,2,3,4,5],['1. Doanh thu bán hàng và cung cấp dịch vụ','01',null,100,90],
+    ['3. Doanh thu thuần về bán hàng và cung cấp dịch vụ (10 = 01 + 02)','10',null,100,80],
+  ]);
+  XLSX.utils.book_append_sheet(book,sheet,'B02-DN');
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'b02-in-sai.xlsx',
+    mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx',compression:true}) as Buffer});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByRole('alert')).toContainText('B02-DN!A5: tên chỉ tiêu hoặc công thức in kèm không khớp');
+});
