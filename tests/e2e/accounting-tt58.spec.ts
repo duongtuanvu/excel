@@ -891,3 +891,20 @@ test('XLSX B03 with a declared indirect method cannot enter the direct checker',
   await page.getByRole('button',{name:'Kiểm tra số học'}).click();
   await expect(page.getByRole('alert')).toContainText('phương pháp lưu chuyển tiền in trên tệp không khớp phương pháp đã chọn');
 });
+
+test('TT99 B09 V.19a reports the tax liability B01 maturity difference with the matching source',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const rows=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t314\tHiện tại\t91\tThuế ngắn hạn B01',
+    'B01-DN\t333\tHiện tại\t50\tThuế dài hạn B01','B09-DN\tV19.S\tHiện tại\t90\tThuế ngắn hạn B09',
+    'B09-DN\tV19.L\tHiện tại\t51\tThuế dài hạn B09'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'thue-phai-nop.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(rows)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B09 V19.S = B01.314.*Lệch -1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/thue-phai-nop.tsv.*Thuế ngắn hạn B01/)).toBeVisible();
+  await expect(page.getByText(/B09 V19.L = B01.333.*Lệch 1 VND/)).toBeVisible();
+});

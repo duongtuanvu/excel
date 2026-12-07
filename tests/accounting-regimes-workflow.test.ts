@@ -440,3 +440,22 @@ test('TT99 V.5 uses asset amounts, and V.14 keeps prepaid classifications unchan
   assert.equal(tie('V14.L','comparison')?.status,'NOT_VERIFIABLE');
   assert.ok(issues.some(i=>i.id==='FORMULA'&&i.code==='V5.T'&&i.status==='PASS'));
 });
+
+test('TT99 B09 V.18/V.19a checks liability balances and does not confuse tax expense or cash',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  const {issues}=validateTT99Statement({
+    'B01-DN':{current:obs('B01',{'313':'20','314':'91','333':'51','163':'900'}),
+      comparison:obs('B01 đầu năm',{'314':'50'})},
+    'B02-DN':{current:obs('B02',{'51':'55'})},
+    'B09-DN':{current:obs('B09',{'V18.T':'21','V19.S':'90','V19.L':'51','V19.T':'141'})},
+  },'set-notes');
+  const tie=(code:string,period='current')=>issues.find(i=>i.id==='TT99_B09_TAX_DIVIDEND'&&i.code===code&&i.period===period);
+  assert.equal(tie('V18.T')?.difference,'1');
+  assert.equal(tie('V19.S')?.difference,'-1');
+  assert.equal(tie('V19.L')?.status,'PASS');
+  assert.equal(tie('V19.S','comparison')?.status,'NOT_VERIFIABLE');
+  assert.ok(issues.some(i=>i.id==='FORMULA'&&i.code==='V19.T'&&i.status==='PASS'));
+  assert.ok(!issues.some(i=>i.id==='TT99_B09_TAX_DIVIDEND'&&i.formula?.includes('163')));
+});

@@ -266,3 +266,7 @@
 ## Excel: kiểm phương pháp B03 và nhận tiêu đề nhóm không có dữ liệu
 - Nếu file ghi rõ trực tiếp/gián tiếp, phương pháp phải khớp chế độ đã chọn. Chỉ bỏ qua nhãn nhóm in đúng mẫu khi cả dòng không có ô dữ liệu; nếu có số/mã cùng dòng thì báo đúng ô đó. Không thay số liệu hoặc tự chọn phương pháp.
 - PASS 173 unit/integration, 3 Chromium gồm ca từ chối tệp B03 sai phương pháp, typecheck/Vite. Full hồi quy ở batch V.5/V.14 trước đó: 74/74 Chromium. Tệp gốc MISA/FAST vẫn chưa xác minh.
+
+## TT99 B09 V.18/V.19a: cổ tức, lợi nhuận và thuế phải trả
+- Đối chiếu số dư B01.313/.314/.333 ở cả đầu/cuối năm; kiểm cộng phần nghĩa vụ thuế ngắn/dài hạn. Không trộn phải thu, đã thanh toán, thuế hoãn lại hoặc chi phí thuế.
+- PASS 174 unit/integration và 3 ca Chromium trọng điểm, typecheck/Vite. Hồi quy đầy đủ 74/74 Chromium đạt tại batch TT99 V.5/V.14 trước đó. Không merge/deploy.

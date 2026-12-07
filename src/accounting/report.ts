@@ -1,3 +1,4 @@
+import { TT99_B09_TAX_DIVIDEND_TIES } from './tt99-b09-tax-dividends.ts';
 import { TT133_B09_TAX_EQUITY_TIES } from './tt133-b09-tax-equity.ts';
 import { TT99_B09_ASSET_TIES } from './tt99-b09-assets.ts';
 import { TT99_B09_ACCRUAL_TIES } from './tt99-b09-accruals.ts';
@@ -406,6 +407,12 @@ function tt99NotesChecks(rows:readonly Row[]):Issue[] {
       const note=read('B09-DN',code,period), balance=read('B01-DN',b01,period);
       if(note.status==='missing'&&balance.status==='missing') continue;
       issues.push(compare({id:'TT99_B09_ASSET_DETAIL',form:'B09-DN',code,period,reference,
+        formula:'B09 '+code+' = B01.'+b01},note,balance));
+    }
+    for(const {code,b01,reference} of TT99_B09_TAX_DIVIDEND_TIES) {
+      const note=read('B09-DN',code,period), balance=read('B01-DN',b01,period);
+      if(note.status==='missing'&&balance.status==='missing') continue;
+      issues.push(compare({id:'TT99_B09_TAX_DIVIDEND',form:'B09-DN',code,period,reference,
         formula:'B09 '+code+' = B01.'+b01},note,balance));
     }
     for(const {code,b01,reference} of TT99_B09_ACCRUAL_TIES) {
