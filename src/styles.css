@@ -950,6 +950,9 @@ tfoot th { background: #eaf5ee; color: #19563f; font-weight: 750; }
   .studio-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 940px) {
+  .topbar { height: auto; flex-wrap: wrap; padding-block: 8px; gap: 8px; }
+  .mode-switcher { order: 3; width: 100%; flex-wrap: wrap; }
+  .header-right { margin-left: auto; }
   .user-trigger-copy, .user-trigger-chevron { display: none; }
   .user-trigger { padding: 4px; max-width: none; }
   .topbar .privacy { display: none; }

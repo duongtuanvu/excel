@@ -83,3 +83,30 @@ export function reportCheckWorkbook(forms:readonly Form[]):ArrayBuffer {
   }
   return XLSX.write(wb,{type:'array',bookType:'xlsx',compression:true}) as ArrayBuffer;
 }
+
+/** Internal review artifact, never a financial statement or an HTKK payload. */
+export function exportCheckWorkbook(snapshot:TT58Snapshot):ArrayBuffer {
+  if(snapshot.payload.mode!=='validate') throw new Error('Cần kết quả kiểm BCTC độc lập.');
+  const wb=XLSX.utils.book_new();
+  const rows:(string|null)[][]=[
+    ['KẾT QUẢ KIỂM TRA NỘI BỘ — KHÔNG DÙNG ĐỂ NỘP'],
+    ['Thông tư',REGIMES[snapshot.payload.regime].document],['Phiên bản quy tắc',snapshot.payload.ruleset],
+    ['SHA-256',snapshot.fingerprint],['Kiểm lúc',snapshot.checkedAt],
+    ['Phạm vi','Không kiểm toán, không chứng nhận tuân thủ và chưa đối chiếu sổ toàn diện'],
+    ['#','Trạng thái','Mã phép kiểm','Mẫu','Mã chỉ tiêu','Kỳ','Số nguồn','Số đối chiếu','Chênh lệch','Công thức','Kết quả','Căn cứ','Đường dẫn'],
+  ];
+  const sources:(string|null)[][]=[['#','Mẫu','Mã chỉ tiêu','Tệp nguồn','Vị trí']];
+  for(const [i,issue] of snapshot.calculation.issues.entries()){
+    const id=String(i+1);
+    rows.push([id,issue.status,issue.id,issue.form,issue.code,issue.period,issue.actual??null,issue.expected??null,
+      issue.difference??null,issue.formula??null,issue.message,issue.reference.document+' · '+issue.reference.section,issue.reference.url]);
+    for(const ev of issue.evidence) sources.push([id,issue.form,issue.code,ev.sourceId,ev.location]);
+  }
+  const result=XLSX.utils.aoa_to_sheet(rows);
+  result['!cols']=[{wch:7},{wch:20},{wch:34},{wch:14},{wch:14},{wch:12},{wch:27},{wch:27},{wch:27},{wch:55},{wch:70},{wch:60},{wch:48}];
+  XLSX.utils.book_append_sheet(wb,result,'Kết quả nội bộ');
+  const sourceSheet=XLSX.utils.aoa_to_sheet(sources);
+  sourceSheet['!cols']=[{wch:7},{wch:18},{wch:14},{wch:35},{wch:65}];
+  XLSX.utils.book_append_sheet(wb,sourceSheet,'Căn cứ từng phép kiểm');
+  return XLSX.write(wb,{type:'array',bookType:'xlsx',compression:true}) as ArrayBuffer;
+}

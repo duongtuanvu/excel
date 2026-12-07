@@ -17,7 +17,7 @@ import type { TT58Snapshot, TT58ReportMetadata } from './accounting/snapshot';
 import { readTT58Tsv, tt58Template, TT58_TSV_BYTES } from './accounting/tt58-tsv';
 import { readReportXlsxInWorker } from './accounting/report-xlsx-client';
 import { REPORT_XLSX_MAX } from './accounting/xlsx-guard';
-import { exportAccountingDraft,reportCheckWorkbook } from './accounting/tt58-excel';
+import { exportAccountingDraft,reportCheckWorkbook,exportCheckWorkbook } from './accounting/tt58-excel';
 import TT58DraftPrint from './accounting/TT58DraftPrint';
 import { readTT58BookDetails,TT58_LEDGER_LIMIT,TT58_LEDGER_TEMPLATE } from './accounting/tt58-ledger-bridge';
 import F01DraftTable from './accounting/F01DraftTable';
@@ -366,6 +366,11 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
           catch { setError('Không tạo được tệp mẫu XLSX.'); }
         }}>Tải mẫu Excel kiểm tra</button>}
         <button className="button primary" type="button" disabled={(!file && !canBuildFromBooks) || (analyzeTrend && trendOn && (!trendComparable || !thresholdValid)) || (!!priorFile && (!priorAgree || Object.values(priorDates).some(date=>!date))) || (regime==='TT58'&&!!bookFile&&!bookScope) || ((paired || pairedNotes || grouped99) && !comparable) || (tt133Compile && (!eligible133 || (!!f01File && !f01Scope))) || (tt99Compile && !tt99Eligible)} onClick={()=>void run()}>{t.action}</button>
+        {snapshot && mode === 'validate' && <button className="button" type="button" onClick={()=>{
+          try { download(new Blob([exportCheckWorkbook(snapshot)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),
+            'KySheet-'+regime+'-KET-QUA-NOI-BO.xlsx'); }
+          catch { setError('Không tạo được tệp kết quả nội bộ.'); }
+        }}>Tải kết quả kiểm tra nội bộ</button>}
         {snapshot && mode === 'compile' && <>
           <button className="button" type="button" onClick={excel}>Xuất Excel bản nháp</button>
           <button className="button" type="button" onClick={()=>window.print()}>In / lưu PDF bản nháp</button>

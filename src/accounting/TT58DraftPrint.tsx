@@ -18,14 +18,16 @@ export default function TT58DraftPrint({snapshot}: {snapshot: TT58Snapshot}) {
       <table><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th>{form.id.startsWith('B09')?'Cuối năm / Năm nay':form.id.startsWith('B01')?'Số cuối năm':'Năm nay'}</th><th>{form.id.startsWith('B09')?'Đầu năm / Năm trước':form.id.startsWith('B01')?'Số đầu năm':'Năm trước'}</th></tr></thead>
         <tbody>{form.indicators.map(def=><tr key={def.code}><td>{def.code}</td><td>{def.label}</td>
           {snapshot.calculation.rows.filter(r=>r.form===form.id&&r.code===def.code).map(r=><td key={r.period}>
-            {hasValue(r.value) ? moneyText(r.value.units) : r.value.status==='not-applicable' ? 'Không áp dụng' : ''}
+            {hasValue(r.value) ? <span className="finance-print-money"
+              style={{fontSize:Math.min(9,180/moneyText(r.value.units).length)+'pt'}}>{moneyText(r.value.units)}</span>
+              : r.value.status==='not-applicable' ? 'Không áp dụng' : ''}
           </td>)}
         </tr>)}</tbody>
       </table>
       <p>Người lập: __________________ · Phụ trách kế toán: __________________<br/>Người đại diện theo pháp luật: __________________</p>
     </section>)}
     {snapshot.f01 && <section>
-      <header><strong>BẢN NHÁP · KHÔNG DÙNG ĐỂ NỘP</strong><p>F01-DNN · TT133/2016/TT-BTC</p>
+      <header><strong>BẢN NHÁP · KHÔNG DÙNG ĐỂ NỘP</strong><p>F01-DNN · TT133/2016/TT-BTC</p><h1>Bảng cân đối tài khoản</h1>
         <p>Đơn vị báo cáo: {metadata.company}<br/>Địa chỉ: {metadata.address}<br/>
           Kỳ kế toán: {date(metadata.start)} – {date(metadata.end)} · Đơn vị: VND</p>
       </header>

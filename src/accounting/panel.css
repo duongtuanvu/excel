@@ -1,10 +1,13 @@
+.finance-beta { min-width: 0; max-width: min(100%, 1640px); }
 .finance-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; border: 0; padding: 0; margin-block: 16px; min-inline-size: 0; }
 .finance-inputs .field { min-width: 0; }
 .finance-inputs input, .finance-inputs select { width: 100%; min-width: 0; }
-.finance-wide { grid-column: 1 / -1; }
+.finance-inputs input[type=checkbox] { width: auto; flex: none; }
+.finance-wide { grid-column: 1 / -1; min-width: 0; }
 .finance-results { margin-block: 16px; }
 .finance-results li, .finance-table td { overflow-wrap: anywhere; }
-.finance-table { overflow: auto; margin-block: 12px; }
+.finance-table { overflow: auto; margin-block: 12px; min-width: 0; max-width: 100%; }
+.finance-beta .tt-actions > button { white-space: normal; max-width: 100%; }
 .finance-table table { width: 100%; border-collapse: collapse; min-width: 460px; }
 .finance-table th, .finance-table td { text-align: start; padding: 9px 12px; border-block-end: 1px solid #d6dfdf; }
 .finance-table caption { text-align: start; font-weight: 700; padding-block: 10px; }
@@ -18,10 +21,16 @@
   .finance-paper header { break-inside: avoid; }
   .finance-paper h1 { font-size: 16pt; }
   .finance-paper td, .finance-paper th { border: 0.25mm solid #777; padding: 2mm; overflow-wrap: anywhere; }
-  .finance-paper table { border-collapse: collapse; width: 100%; }
+  .finance-paper table { border-collapse: collapse; width: 100%; table-layout: fixed; white-space: normal; }
+  .finance-paper table:not(.finance-f01-table) thead th:nth-child(1) { width: 12%; }
+  .finance-paper table:not(.finance-f01-table) thead th:nth-child(2) { width: 40%; }
+  .finance-paper table:not(.finance-f01-table) thead th:nth-child(n+3) { width: 24%; }
+  .finance-paper .finance-f01-table thead th:nth-child(1) { width: 11%; }
+  .finance-paper .finance-f01-table thead th:nth-child(2) { width: 17%; }
   .finance-paper th, .finance-paper td { text-align: start; }
   .finance-paper td:nth-child(n+3) { text-align: end; }
   .finance-paper thead { display: table-header-group; }
   .finance-paper tr { break-inside: avoid; }
+  .finance-print-money { display: block; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
   .finance-paper p { overflow-wrap: anywhere; }
 }

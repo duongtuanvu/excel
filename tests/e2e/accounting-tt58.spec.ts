@@ -42,6 +42,10 @@ test('independent BCTC validator shows a one-dong error and does not offer offic
   await expect(panel.getByText(/Lệch 1 VND/)).toBeVisible();
   await expect(panel.getByText(/Đối chiếu sổ: chưa thực hiện/)).toBeVisible();
   await expect(panel.getByRole('button',{name:/Xuất/})).toHaveCount(0);
+  const audit=page.waitForEvent('download');
+  await panel.getByRole('button',{name:'Tải kết quả kiểm tra nội bộ'}).click();
+  expect((await audit).suggestedFilename()).toBe('KySheet-TT58-KET-QUA-NOI-BO.xlsx');
+
 });
 
 test('validator offers TT133 B02 explicitly and requires a fresh file after switching', async ({page})=>{
@@ -293,7 +297,7 @@ test('TT133 B09 shows partial coverage, preserves values and checks tax against 
   await expect(page.getByRole('table',{name:/trích mục VI.7/i}).getByRole('cell',{name:/^17/})).toBeVisible();
 });
 
-test('TT133 drafts F01 from the provided ledger values and includes the same table in print and Excel',async({page})=>{
+test('TT133 drafts F01 from the provided ledger values and includes the same table in print and Excel',async({page,browserName})=>{
   await page.goto('/');
   await page.getByRole('button',{name:'Lập BCTC',exact:true}).click();
   await page.getByLabel('Thông tư lập bản nháp').selectOption('TT133');
@@ -322,6 +326,7 @@ test('TT133 drafts F01 from the provided ledger values and includes the same tab
   expect((await downloaded).suggestedFilename()).toBe('KySheet-TT133-BAN-NHAP.xlsx');
   await page.emulateMedia({media:'print'});
   await expect(page.locator('.finance-paper').getByRole('row',{name:/111/})).toContainText('105');
+  if (process.env.KYSHEET_PDF_F01 && browserName==='chromium') await page.pdf({path:process.env.KYSHEET_PDF_F01,preferCSSPageSize:true});
   await page.emulateMedia({media:'screen'});
   await page.getByLabel('Địa chỉ doanh nghiệp').fill('Địa chỉ đổi');
   await expect(run).toBeDisabled();
@@ -375,7 +380,7 @@ test('TT58 builds B02 from book data without a dummy statement file',async({page
   await expect(panel.getByRole('button',{name:'Xuất Excel bản nháp'})).toBeVisible();
 });
 
-test('TT99 assembles the indirect cash-flow draft and keeps its MISA workflow available',async({page})=>{
+test('TT99 assembles the indirect cash-flow draft and keeps its MISA workflow available',async({page,browserName})=>{
   await page.goto('/');
   await expect(page.getByRole('button',{name:'BCTC TT99',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Lập BCTC',exact:true}).click();
@@ -396,6 +401,7 @@ test('TT99 assembles the indirect cash-flow draft and keeps its MISA workflow av
   await page.getByRole('button',{name:'B03-DN',exact:true}).click();
   await expect(page.getByRole('row',{name:/Lợi nhuận từ hoạt động kinh doanh trước thay đổi vốn lưu động/})).toContainText('120');
   await expect(page.getByRole('button',{name:'B09-DN',exact:true})).toBeVisible();
+  if (process.env.KYSHEET_PDF_99 && browserName==='chromium') await page.pdf({path:process.env.KYSHEET_PDF_99,preferCSSPageSize:true});
   await page.getByLabel('Phương pháp lập B03-DN').selectOption('direct');
   await expect(run).toBeDisabled();
   await expect(page.getByRole('button',{name:'Xuất Excel bản nháp'})).toHaveCount(0);
@@ -476,6 +482,17 @@ test('validation issues disclose actual, expected and evidence and navigate to t
   await expect(error.getByText(/doi-chieu.tsv · dòng 2/)).toBeVisible();
   await error.getByRole('link',{name:'B02-DNSN · 03'}).click();
   await expect(page.getByRole('row',{name:/Lợi nhuận kế toán trước thuế TNDN/})).toBeFocused();
+  for(const width of [320,375,768,1280]){
+    await page.setViewportSize({width,height:810});
+    const horizontal=await page.evaluate(()=>({
+      width:document.documentElement.scrollWidth,
+      offenders:[...document.querySelectorAll('main.finance-beta *')].filter(el=>!el.closest('.finance-table') && el.getBoundingClientRect().right>innerWidth+1)
+        .slice(0,8).map(el=>[el.tagName,el.className,Math.round(el.getBoundingClientRect().right)]),
+    }));
+    expect(horizontal.width,JSON.stringify(horizontal.offenders)).toBeLessThanOrEqual(width);
+    await expect(error.getByText('Số đối chiếu: 50 VND')).toBeVisible();
+  }
+
 });
 
 test('TT133 shows a prior-period opening discrepancy as review-required without altering the imported balance',async({page})=>{

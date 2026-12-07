@@ -153,3 +153,8 @@
 ## Cảnh báo phân tích B02: biến động doanh thu và chi phí
 - Tùy chọn cho cả ba thông tư khi có B02, mặc định tắt. Ngưỡng cấu hình 1–1.000%, xác nhận số hai năm có thể so sánh; so chính xác bằng BigInt, không có chia cho 0. Tách WARNING khỏi ERROR; không kết luận sai phạm hoặc tự chỉnh nguồn.
 - Phạm vi chỉ doanh thu và giá vốn/chi phí, không khẳng định phát hiện toàn bộ bất thường. Files: AccountingPanel, accounting/{anomalies,snapshot,ReviewIssue}, test và test-strategy.md. PASS 146 unit/integration, 27 Chromium BCTC và build/typecheck. Hồi quy toàn bộ 56/56 Chromium trên commit trước (42c7495) PASS; không merge/deploy.
+
+## Xuất kết quả kiểm nội bộ và kiểm thực tế bản in
+- Kiểm tra BCTC có tệp XLSX nội bộ riêng, ghim SHA-256, giá trị nguồn/đối chiếu, công thức, chênh lệch và dẫn chiếu từng phép. Không biến tên tệp hoặc căn cứ bắt đầu bằng dấu = thành công thức. Không phải BCTC chính thức/HTKK.
+- Phát hiện và sửa thanh menu tràn ngang tại viewport 768, tiêu đề F01 tách khỏi bảng khi in và số tiền lớn TT58 bị xuống dòng. Retest 320/375/768/1280, bộ kiểm và tải nội bộ PASS. Xuất PDF Chromium thật cho TT58, F01 TT133 và B03 gián tiếp TT99: A4, đọc lại được văn bản; TT58 giữ nguyên 9007199254740993.01, kiểm hình trang F01 có tiêu đề/bảng/ký trên cùng trang. Chưa nghiệm thu in mọi báo cáo/dữ liệu.
+- Files: accounting/{tt58-excel,TT58DraftPrint,F01DraftTable,panel.css}, AccountingPanel, CSS header và tests. PASS 147 unit/integration, 5 ca chạy lại trên build sau sửa; full trước sửa ghi nhận 56 PASS và 1 fail ở viewport 768, không coi là full PASS. CI [42c7495](https://github.com/duongtuanvu/excel/actions/runs/47746079864) xác nhận Chromium/WebKit PASS trước batch này.
