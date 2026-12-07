@@ -276,3 +276,24 @@ test('TT133 B09 V.4 compares gross inventory and V.7 matches the selected work-i
     assert.equal(tie(work,'comparison')?.status,'NOT_VERIFIABLE');
   }
 });
+
+test('TT133 B09 V.11 and V.12 check scope, exact provisions and missing maturity separately',()=>{
+  const provisions={'V12.1':'9007199254740993.01','V12.2':'0','V12.3':'2','V12.T':'9007199254740995.01'};
+  const notes=input({...provisions,'V11.1':'80','V11.2':'30','V11.3':'40','V11.T':'150'});
+  const result=validateTT133NotesAgainstIncome({
+    'B01b-DNN':{current:input({'417':'9007199254740993.00','426':'2','416':'100','425':'100'}),
+      comparison:input({'417':'2'})},
+    'B09-DNN':{current:notes,comparison:input({'V12.T':'2'})},
+  },'B01b-DNN');
+  const index=(id:string,period='current')=>result.issues.find(i=>i.id===id&&i.period===period);
+  assert.equal(index('TT133_B09_PROVISIONS')?.difference,'0.01');
+  assert.deepEqual(index('TT133_B09_PROVISIONS')?.evidence.map(e=>e.location),['B02-DNN!V12.T','B02-DNN!417','B02-DNN!426']);
+  assert.equal(index('TT133_B09_PROVISIONS','comparison')?.status,'NOT_VERIFIABLE');
+  assert.equal(index('TT133_B09_LOAN_SCOPE')?.status,'NOT_VERIFIABLE');
+  assert.ok(result.issues.some(i=>i.code==='V11.T'&&i.id==='FORMULA'&&i.status==='PASS'));
+  const simple=validateTT133NotesAgainstIncome({
+    'B01a-DNN':{current:input({'318':'9007199254740995.01'})},
+    'B09-DNN':{current:notes},
+  },'B01a-DNN');
+  assert.ok(simple.issues.some(i=>i.id==='TT133_B09_PROVISIONS'&&i.status==='PASS'));
+});

@@ -734,3 +734,19 @@ test('printed B02 rejects a mismatched formula written in the indicator label be
   await page.getByRole('button',{name:'Kiểm tra số học'}).click();
   await expect(page.getByRole('alert')).toContainText('B02-DN!A5: tên chỉ tiêu hoặc công thức in kèm không khớp');
 });
+
+test('TT133 B09 V.12 compares both B01b maturity groups without treating borrowing as equal',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01b+B02+B09');
+  const data=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01b-DNN\t417\tHiện tại\t10\tNgắn hạn',
+    'B01b-DNN\t426\tHiện tại\t20\tDài hạn','B09-DNN\tV12.T\tHiện tại\t31\tDự phòng trên B09',
+    'B09-DNN\tV11.T\tHiện tại\t101\tVay trên B09'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'du-phong.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(data)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B09 V.12 = B01b-DNN.417 \+ B01b-DNN.426.*Lệch 1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/du-phong.tsv.*Dự phòng trên B09/)).toBeVisible();
+  await expect(page.getByText(/Chưa đối chiếu vay và thuê tài chính với B01/)).toBeVisible();
+});

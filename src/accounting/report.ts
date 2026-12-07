@@ -1,3 +1,4 @@
+import { TT133_B09_DEBT_REF, TT133_B09_PROVISIONS_REF } from './tt133-b09-liabilities.ts';
 import { TT133_OTHER_BALANCE_TIES } from './tt133-b09-inventory-cip.ts';
 import { TT133_FIXED_REFERENCE, TT133_FIXED_TIES } from './tt133-b09-fixed.ts';
 import { TT133_B09_TRADE_TIES } from './tt133-b09.ts';
@@ -179,7 +180,7 @@ const tt133Notes: FormSet = {forms:[TT133_B02,TT133_B09],reference:TT133_B09_REF
 function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(r=>r.form===form&&r.code===code&&r.period===period)?.value ?? missing;
   const coverage:Issue = {id:'B09_PARTIAL_SCOPE',form:'B09-DNN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ tiền, công nợ, tồn kho, xây dựng dở dang, tài sản cố định và các bảng số liệu đã liệt kê ở mục VI; không kiểm tra được toàn bộ bản thuyết minh.'};
+    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ tiền, công nợ, tồn kho, xây dựng dở dang, tài sản cố định, số dư vay và dự phòng, cùng các bảng số liệu đã liệt kê ở mục VI; không kiểm tra được toàn bộ bản thuyết minh.'};
   const checks=[coverage];
   for(const period of PERIODS) {
     for(const [noteCode,formCode] of [['VI1.T','01'],['VI2.T','02'],['VI3.T','11'],['VI4.T','21']] as const)
@@ -239,6 +240,25 @@ function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issu
         continue;
       }
       checks.push(compare(rule,read(balanceId,code,period),expected));
+    }
+    if(balanceId) {
+      const code='V12.T';
+      const provisionCodes=balanceId==='B01a-DNN'?['318']:['417','426'];
+      const target=read('B09-DNN',code,period);
+      const rule={id:'TT133_B09_PROVISIONS',form:'B09-DNN',code,period,reference:TT133_B09_PROVISIONS_REF,
+        formula:'B09 V.12 = '+provisionCodes.map(id=>balanceId+'.'+id).join(' + ')};
+      try {
+        const expected=exactTotal(provisionCodes.map(id=>({code:id,sign:1})),id=>read(balanceId,id,period));
+        checks.push(compare(rule,target,expected));
+      } catch(e) {
+        checks.push({...rule,status:'ERROR',message:e instanceof Error?e.message:'Tổng dự phòng vượt giới hạn số.',evidence:target.evidence});
+      }
+      // B01 may also contain mandatorily redeemable preference shares. Without
+      // their own confirmed amount there is no unconditional equality with V.11.
+      const loan=read('B09-DNN','V11.T',period);
+      if(loan.status!=='missing') checks.push({id:'TT133_B09_LOAN_SCOPE',form:'B09-DNN',code:'V11.T',period,
+        status:'NOT_VERIFIABLE',reference:TT133_B09_DEBT_REF,evidence:loan.evidence,
+        message:'Chưa đối chiếu vay và thuê tài chính với B01: chỉ tiêu B01 có thể gồm cổ phiếu ưu đãi bắt buộc mua lại, cần nguồn tách riêng.'});
     }
     if(balanceId) for(const {code,simple,classified,reference} of TT133_B09_TRADE_TIES) {
       const codes:readonly string[]=balanceId==='B01a-DNN'?[simple]:classified;

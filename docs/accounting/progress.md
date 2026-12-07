@@ -229,3 +229,7 @@
 ## Không bỏ sót dòng B01 có số khi nhóm sổ 131/331 chưa nạp
 - Đối chiếu lấy cả nhóm sổ có dữ liệu và các chỉ tiêu B01 thuộc phạm vi đang có số. Nếu thiếu toàn bộ bên số dư, kỳ hạn hoặc kỳ tương ứng, trả NOT_VERIFIABLE và dẫn lại đúng ô/dòng B01. Phân biệt số 0 hoặc KPH có căn cứ với nhóm sổ bị thiếu. Áp dụng TT99 B01-DN và TT133 B01a/B01b; không tuyên bố đã đối chiếu cả sổ.
 - PASS 164 unit/integration, hai ca Chromium đối chiếu 131/331 và typecheck/Vite. Hồi quy trước đó 66/66 Chromium đạt tại batch nhãn bản nháp. Files: accounting/{tt99-trade-books,regimes}, test logic và trình duyệt. Không merge/deploy.
+
+## TT133 B09 V.11/V.12: số dư vay, nợ gốc thuê và dự phòng phải trả
+- Lập/kiểm các dòng chính và tổng đầu/cuối năm. Không cộng lại phần “Trong đó” hoặc coi thiếu kỳ hạn như 0. Đối chiếu dự phòng phải trả với B01a.318 hoặc B01b.417 + .426; chưa đối chiếu tổng vay với B01 có thể chứa cả cổ phiếu ưu đãi phân loại nợ. Chưa kiểm cột tăng/giảm.
+- PASS 165 unit/integration, ca Chromium kiểm dự phòng sai 1 VND và truy xuất ô nguồn, typecheck/Vite. Dữ liệu mô phỏng, chưa xác minh tệp gốc MISA/FAST.
