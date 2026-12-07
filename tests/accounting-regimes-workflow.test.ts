@@ -271,7 +271,7 @@ test('TT99 B09 adds only period construction revenue and keeps property-disposal
   const results=draft.issues.filter(i=>i.id==='TT99_B09_INCOME'&&i.period==='current');
   assert.deepEqual(results.filter(i=>['VII1.T','VII2.T','VII4.T'].includes(i.code)).map(i=>[i.code,i.actual,i.status]),
     [['VII1.T','145','PASS'],['VII2.T','5','PASS'],['VII4.T','-5','PASS']]);
-  for(const omitted of ['VII3.T','VII5.T'])
+  for(const omitted of ['VII3.T','VII5.T','VII6.T','VII6.1'])
     assert.equal(results.find(i=>i.code===omitted)?.status,'NOT_VERIFIABLE');
   const wrong=validateTT99Statement({...data,'B09-DN':{current:report({...values,'VII1.T':'1045','VII4.T':'-4'})}},'set-notes');
   assert.ok(wrong.issues.some(i=>i.id==='FORMULA'&&i.code==='VII1.T'&&i.difference==='900'));
@@ -340,4 +340,25 @@ test('TT99 VII.3 and VII.5 match B02 independently of property disposals and sep
   assert.equal(link('VII5.T','comparison')?.status,'NOT_VERIFIABLE');
   assert.ok(result.issues.some(i=>i.id==='FORMULA'&&i.code==='VII3.T'&&i.period==='current'&&i.status==='PASS'));
   assert.deepEqual(link('VII5.T')?.evidence.map(e=>e.sourceId),['B09','B02']);
+});
+
+test('TT99 B09 VII.6 subtracts reductions once and VII.10 sums by nature without equating unlike reports',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,items:Record<string,string>)=>Object.fromEntries(Object.entries(items).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  const result=validateTT99Statement({
+    'B02-DN':{current:obs('B02',{'23':'24','24':'21','11':'88','25':'200','26':'400'}),comparison:obs('B02 năm trước',{'23':'7','24':'2'})},
+    'B09-DN':{current:obs('B09',{'VII6.1':'20','VII6.2':'0','VII6.3':'4','VII6.4':'0','VII6.5':'1','VII6.6':'2',
+      'VII6.7':'0','VII6.8':'0','VII6.9':'3','VII6.T':'24',
+      'VII10.1':'20','VII10.2':'13','VII10.3':'7','VII10.4':'4','VII10.5':'3','VII10.T':'48'}),
+      comparison:obs('B09 năm trước',{'VII6.9':'-2','VII6.T':'7'})},
+  },'set-notes');
+  const link=(code:string,period='current')=>result.issues.find(i=>i.id==='TT99_B09_INCOME'&&i.code===code&&i.period===period);
+  assert.equal(link('VII6.T')?.status,'PASS');
+  assert.equal(link('VII6.1')?.difference,'-1');
+  assert.equal(link('VII6.1','comparison')?.status,'NOT_VERIFIABLE');
+  assert.equal(link('VII10.T'),undefined);
+  assert.ok(result.issues.some(i=>i.id==='FORMULA'&&i.code==='VII6.T'&&i.period==='current'&&i.status==='PASS'));
+  assert.ok(result.issues.some(i=>i.id==='INVALID_SIGN'&&i.code==='VII6.9'&&i.period==='comparison'));
+  assert.ok(result.issues.some(i=>i.id==='FORMULA'&&i.code==='VII10.T'&&i.difference==='1'));
 });

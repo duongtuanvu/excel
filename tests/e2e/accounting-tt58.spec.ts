@@ -696,3 +696,19 @@ test('TT99 B09 VII.3 compares cost of sales separately from disposal of investme
   await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
   await expect(issue.getByText(/gia-von.tsv.*Thuyết minh giá vốn/)).toBeVisible();
 });
+
+test('TT99 B09 VII.6 distinguishes borrowing cost from all financial costs',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const report=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B02-DN\t23\tHiện tại\t100\tChi phí tài chính trên B02',
+    'B02-DN\t24\tHiện tại\t10\tChi phí đi vay trên B02','B09-DN\tVII6.T\tHiện tại\t100\tTổng thuyết minh',
+    'B09-DN\tVII6.1\tHiện tại\t9\tChi phí đi vay trên B09'];
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'cp-tai-chinh.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(report.join('\n'))});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B09 VII6.1 = B02.24.*Lệch -1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/cp-tai-chinh.tsv.*Chi phí đi vay trên B09/)).toBeVisible();
+});

@@ -1,3 +1,4 @@
+import { TT99_B09_EXPENSE_NOTES } from './tt99-b09-expenses.ts';
 import type {Form,Indicator,LegalReference} from './core.ts';
 
 export const TT99_B09_CASH_REF:LegalReference={
@@ -94,6 +95,7 @@ export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích ti�
   item('VII5.6','VII.5 · Chiết khấu thanh toán được hưởng',finance),
   item('VII5.7','VII.5 · Doanh thu hoạt động tài chính khác',finance),
   total('VII5.T','VII.5 · Cộng doanh thu hoạt động tài chính',finance,['VII5.1','VII5.2','VII5.3','VII5.4','VII5.5','VII5.6','VII5.7']),
+  ...TT99_B09_EXPENSE_NOTES,
   item('VII11.P','VII.11 · Lợi nhuận kế toán trước thuế',pretax),
   item('VII11.C','VII.11 · Chi phí thuế TNDN hiện hành',t),
   item('VII11.D','VII.11 · Chi phí thuế TNDN hoãn lại',t),

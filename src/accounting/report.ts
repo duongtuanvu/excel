@@ -344,7 +344,7 @@ function tt99NotesChecks(rows:readonly Row[]):Issue[] {
     ] as const;
     for(const [id,code,form,expectCode,formula,reference] of formulas)
       issues.push(compare({id,form:'B09-DN',code,period,reference,formula},read('B09-DN',code,period),read(form,expectCode,period)));
-    for(const [noteCode,indicator] of [['VII1.T','01'],['VII2.T','02'],['VII3.T','11'],['VII4.T','21'],['VII5.T','22']] as const)
+    for(const [noteCode,indicator] of [['VII1.T','01'],['VII2.T','02'],['VII3.T','11'],['VII4.T','21'],['VII5.T','22'],['VII6.T','23'],['VII6.1','24']] as const)
       issues.push(compare({id:'TT99_B09_INCOME',form:'B09-DN',code:noteCode,period,
         reference:TT99_B09.indicators.find(item=>item.code===noteCode)!.reference,formula:'B09 '+noteCode+' = B02.'+indicator,
       },read('B09-DN',noteCode,period),read('B02-DN',indicator,period)));

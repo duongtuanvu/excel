@@ -211,3 +211,7 @@
 ## TT99 B09 VII.3/VII.5: giá vốn và doanh thu tài chính
 - Kiểm tổng giá vốn sau khoản ghi giảm với B02.11 và bảy nhóm doanh thu tài chính với B02.22, riêng từng năm. Không gộp lãi/lỗ thanh lý BĐSĐT, không tự tính lại chênh lệch tỷ giá.
 - Căn cứ Công báo 1577+1578 tr.87–88 và 1579+1580 tr.91–92. PASS 160 unit/integration, ca Chromium mới và typecheck/Vite. CI [batch bố cục XLSX](https://github.com/duongtuanvu/excel/actions/runs/47755221587) đã PASS; các batch mới hơn có kiểm riêng.
+
+## TT99 B09 VII.6/VII.10: kiểm chi phí tài chính và chi phí theo yếu tố
+- Kiểm tổng chi phí tài chính ròng với B02.23, chi phí đi vay đã vào chi phí tài chính với B02.24. Không cộng chi phí đi vay lần hai, không đưa khoản vốn hóa vào số nguồn. VII.10 kiểm cộng năm yếu tố, không ép khớp tổng chi phí theo chức năng.
+- Căn cứ Phụ lục IV Công báo 1577+1578 tr.88–91 và 1579+1580 tr.92–93. Files: accounting/{tt99-b09-expenses,tt99-b09,report,regimes}, tài liệu và test. PASS 161 unit/integration, 2 ca Chromium có thay đổi và typecheck/Vite.
