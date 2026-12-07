@@ -1,4 +1,4 @@
-import { TT99_B09, TT99_B09_CASH_REF, TT99_B09_TAX_REF } from './tt99-b09.ts';
+import { TT99_B09, TT99_B09_CASH_REF, TT99_B09_TAX_REF, TT99_B09_INVENTORY_REF, TT99_B09_INVENTORY_GROUPS } from './tt99-b09.ts';
 import { tt58BookRule } from './tt58-ledger-bridge.ts';
 import { TT133_B09, TT133_B09_REFERENCE, TT133_B09_CASH_REFERENCE } from './tt133-b09.ts';
 import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
@@ -7,7 +7,7 @@ import { TT99_B03_DIRECT, TT99_B03_INDIRECT } from './tt99-b03.ts';
 import { TT99_B02 } from './tt99-b02.ts';
 import { TT133_B03_DIRECT, TT133_B03_INDIRECT } from './tt133-b03.ts';
 import { amount, exactTotal, hasValue, missing, moneyText, PERIODS } from './core.ts';
-import type { Amount, Form, Issue, LegalReference, Period, ReportData } from './core.ts';
+import type { Amount, Form, Issue, LegalReference, Period, ReportData, Term } from './core.ts';
 import { TT58_FORMS, tt58Ref } from './tt58.ts';
 import { TT133_B02, TT133_B01A } from './tt133.ts';
 import { TT133_B01B } from './tt133-b01b.ts';
@@ -62,9 +62,11 @@ function inspect({forms, reference, balance}: FormSet, data: ReportData, mode: '
         id: 'INDICATOR_UNAVAILABLE', form: form.id, code: definition.code, period, reference: definition.reference, evidence: value.evidence,
         message: value.status === 'missing' ? 'Chưa có số liệu hoặc thiếu căn cứ để tính.' : 'Cần xác minh căn cứ không áp dụng; không quy về 0.',
       });
-      if (definition.sign === 'non-positive' && hasValue(value) && value.units > 0n) issues.push({
+      const sign=definition.sign;
+      if (sign && hasValue(value) && (sign==='non-positive' ? value.units>0n : value.units<0n)) issues.push({
         status: 'ERROR', id: 'INVALID_SIGN', form: form.id, code: definition.code, period, reference: definition.reference,
-        evidence: value.evidence, actual: moneyText(value.units), message: 'Chỉ tiêu phải được trình bày âm hoặc bằng 0.',
+        evidence: value.evidence, actual: moneyText(value.units),
+        message: sign==='non-positive'?'Chỉ tiêu phải được trình bày âm hoặc bằng 0.':'Chỉ tiêu cần trị số không âm.',
       });
       if (mode === 'validate' && definition.terms) {
         const formula = definition.terms.map((t, i) => (t.sign < 0 ? ' − ' : i ? ' + ' : '') + t.code).join('');
@@ -268,18 +270,38 @@ export const isTT99NotesBundle = (check:TT99Check|undefined) => check?.includes(
 function tt99NotesChecks(rows:readonly Row[]):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
   const issues:Issue[]=[{id:'TT99_B09_PARTIAL_SCOPE',form:'B09-DN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền không bị hạn chế V.1 và phần số liệu thuế VII.11; chưa kiểm toàn bộ B09-DN.'}];
+    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền không bị hạn chế V.1, tồn kho V.7 và phần số liệu thuế VII.11; chưa kiểm toàn bộ B09-DN.'}];
   for(const period of PERIODS) {
     const periodLabel=period==='current'?'cuối năm':'đầu năm';
     const formulas = [
       ['TT99_B09_CASH','V1.T','B01-DN','110','B09 V.1 Cộng = B01.110 ('+periodLabel+')', TT99_B09_CASH_REF],
-      ['TT99_B09_PRETAX','VII11.P','B02-DN','50','B09 VII.11 Lợi nhuận trước thuế = B02.50',TT99_B09.indicators[5].reference],
+      ['TT99_B09_PRETAX','VII11.P','B02-DN','50','B09 VII.11 Lợi nhuận trước thuế = B02.50',TT99_B09.indicators.find(def=>def.code==='VII11.P')!.reference],
       ['TT99_B09_CURRENT_TAX','VII11.C','B02-DN','51','B09 VII.11 Thuế hiện hành = B02.51',TT99_B09_TAX_REF],
       ['TT99_B09_DEFERRED_TAX','VII11.D','B02-DN','52','B09 VII.11 Thuế hoãn lại = B02.52',TT99_B09_TAX_REF],
       ['TT99_B09_DEFERRED_DETAIL','VII11.DT','B09-DN','VII11.D','B09 VII.11 Tổng thuế hoãn lại (**) = dòng thuế hoãn lại',TT99_B09_TAX_REF],
     ] as const;
     for(const [id,code,form,expectCode,formula,reference] of formulas)
       issues.push(compare({id,form:'B09-DN',code,period,reference,formula},read('B09-DN',code,period),read(form,expectCode,period)));
+    const gross:Term[]=TT99_B09_INVENTORY_GROUPS.map((_,i)=>({code:'V7.G'+(i+1),sign:1}));
+    const reserve:Term[]=TT99_B09_INVENTORY_GROUPS.map((_,i)=>({code:'V7.D'+(i+1),sign:-1}));
+    for(const [b01Code,formula,terms] of [
+      ['141','B01.141 = tổng giá gốc tồn kho B09 V.7',gross],
+      ['142','B01.142 = − tổng trị số dự phòng tồn kho B09 V.7',reserve],
+      ['140','B01.140 = giá gốc − dự phòng tồn kho B09 V.7',[...gross,...reserve]],
+    ] as const) {
+      const rule={id:'TT99_B09_INVENTORY',form:'B01-DN',code:b01Code,period,formula,reference:TT99_B09_INVENTORY_REF};
+      const raw=terms.map(t=>read('B09-DN',t.code,period));
+      if(raw.every(v=>v.status==='missing')) continue;
+      let expected:Amount=missing;
+      try{
+        if(!raw.some(v=>hasValue(v)&&v.units<0n)) expected=exactTotal(terms,code=>read('B09-DN',code,period));
+        else expected={status:'missing',evidence:raw.flatMap(v=>v.evidence)};
+      }catch{
+        issues.push({...rule,status:'ERROR',message:'Tổng tồn kho vượt giới hạn số.',evidence:raw.flatMap(v=>v.evidence)});
+        continue;
+      }
+      issues.push(compare(rule,read('B01-DN',b01Code,period),expected));
+    }
   }
   return issues;
 }

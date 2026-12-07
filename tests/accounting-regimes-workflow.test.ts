@@ -236,3 +236,25 @@ test('TT99 and TT133 full independent bundles combine cash, pretax, and notes wi
     assert.ok(calculation.issues.some(x=>x.id.endsWith('PARTIAL_SCOPE')&&x.status==='NOT_VERIFIABLE'));
   }
 });
+
+test('TT99 B09 V.7 reconciles distinct gross and reserve totals without including ineligible long-term balances',async()=>{
+  const {tt99CheckForms}=await import('../src/accounting/report.ts');
+  const form='B09-DN', header='Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ';
+  const line=(id:string,key:string,value:string)=>[id,key,'Hiện tại',value,'Sổ chi tiết tồn kho'].join('\t');
+  const entries=[
+    line('B01-DN','140','100'),line('B01-DN','141','110'),line('B01-DN','142','-10'),
+    ...Array.from({length:8},(_,i)=>line(form,'V7.G'+(i+1),i===0?'50':i===5?'60':'0')),
+    ...Array.from({length:8},(_,i)=>line(form,'V7.D'+(i+1),i===5?'10':'0')),
+  ];
+  const run=(revised:string[])=>checkTT58Snapshot({metadata,mode:'validate',validationRegime:'TT99',
+    tt99Check:'set-notes',comparableStatements:true,data:readTT58Tsv('inventory.tsv',[header,...revised].join('\n'),'validate',tt99CheckForms('set-notes'))});
+  const found=(await run(entries)).calculation.issues.filter(i=>i.id==='TT99_B09_INVENTORY');
+  assert.deepEqual(found.map(i=>[i.code,i.actual,i.expected,i.status]),[
+    ['141','110','110','PASS'],['142','-10','-10','PASS'],['140','100','100','PASS'],
+  ]);
+  const partial=(await run(entries.filter(line=>!line.includes('\tV7.G8\t')))).calculation.issues;
+  assert.ok(partial.some(i=>i.id==='TT99_B09_INVENTORY'&&i.code==='141'&&i.status==='NOT_VERIFIABLE'));
+  const wrong=(await run(entries.map(row=>row.replace('\tV7.D6\tHiện tại\t10\t','\tV7.D6\tHiện tại\t-10\t')))).calculation.issues;
+  assert.ok(wrong.some(i=>i.id==='INVALID_SIGN'&&i.code==='V7.D6'));
+  assert.ok(wrong.some(i=>i.id==='TT99_B09_INVENTORY'&&i.code==='142'&&i.status==='NOT_VERIFIABLE'));
+});

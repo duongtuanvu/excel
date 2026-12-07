@@ -536,3 +536,17 @@ test('opt-in TT58 trend warning stays separate from arithmetic errors',async({pa
   await run.click();
   await expect(page.getByText(/0 lỗi · 0 cảnh báo/)).toBeVisible();
 });
+
+test('TT99 B09 V.7 checks gross inventory independently of its provisions',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const lines=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t141\tHiện tại\t91\tB01',
+    ...Array.from({length:8},(_,i)=>'B09-DN\tV7.G'+(i+1)+'\tHiện tại\t'+(i===0?'90':'0')+'\tB09')];
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'ton-kho.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(lines.join('\n'))});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/B01.141 = tổng giá gốc tồn kho B09 V.7.*Lệch 1 VND/)).toBeVisible();
+  await expect(page.getByRole('row',{name:/^141 /})).toContainText('91');
+});
