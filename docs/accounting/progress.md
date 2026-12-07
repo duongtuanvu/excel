@@ -250,3 +250,7 @@
 ## Excel: nhận mã mẫu được in trong bảng, không bắt đổi tên sheet
 - Chấp nhận sheet có tên khác nếu phần tiêu đề khai báo một mã Mẫu số thuộc đúng bộ đang kiểm. Vẫn dẫn về tên sheet và tọa độ gốc. Từ chối mã mâu thuẫn, hai sheet cùng một mẫu, hoặc đơn vị không phải đồng Việt Nam. Chấp nhận nhãn đơn vị ở bên phải như bố cục in.
 - PASS 169 unit/integration, 3 ca Chromium XLSX, typecheck/Vite. Bộ kiểm dùng tệp mô phỏng cấu trúc; chưa xác minh theo tệp xuất trực tiếp MISA/FAST.
+
+## TT99 B09 V.20/V.22: chi phí phải trả và doanh thu chờ phân bổ
+- Đối chiếu B01 theo từng kỳ hạn và thời điểm; kiểm cộng chi phí phải trả. Không tự thêm khoản rủi ro hợp đồng vào doanh thu chờ phân bổ, không gộp kỳ hạn để che sai lệch.
+- PASS 170 unit/integration, 3 ca Chromium, typecheck/Vite, build và Wrangler dry-run. Không merge/deploy.

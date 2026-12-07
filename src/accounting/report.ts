@@ -1,3 +1,4 @@
+import { TT99_B09_ACCRUAL_TIES } from './tt99-b09-accruals.ts';
 import { TT99_B09_PROVISIONS_REF, TT99_B09_DEFERRED_BALANCE_REF, TT99_B09_TAX_PAYABLE } from './tt99-b09-liabilities.ts';
 import { TT133_B09_DEBT_REF, TT133_B09_PROVISIONS_REF } from './tt133-b09-liabilities.ts';
 import { TT133_OTHER_BALANCE_TIES } from './tt133-b09-inventory-cip.ts';
@@ -353,7 +354,7 @@ export const isTT99NotesBundle = (check:TT99Check|undefined) => check?.includes(
 function tt99NotesChecks(rows:readonly Row[]):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
   const issues:Issue[]=[{id:'TT99_B09_PARTIAL_SCOPE',form:'B09-DN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền, công nợ, tồn kho, tài sản cố định, nợ thuê và quá hạn, dự phòng, doanh thu, bất động sản đầu tư và thuế; chưa kiểm toàn bộ B09-DN.'}];
+    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền, công nợ, tồn kho, tài sản cố định, nợ thuê và quá hạn, chi phí phải trả, dự phòng, doanh thu, bất động sản đầu tư và thuế; chưa kiểm toàn bộ B09-DN.'}];
   for(const period of PERIODS) {
     const periodLabel=period==='current'?'cuối năm':'đầu năm';
     const formulas = [
@@ -383,6 +384,12 @@ function tt99NotesChecks(rows:readonly Row[]):Issue[] {
           formula:'B01.'+b01Code+' = '+(sign<0?'−':'')+'B09 '+code+' ('+periodLabel+')',reference},
           read('B01-DN',b01Code,period),expected));
       }
+    }
+    for(const {code,b01,reference} of TT99_B09_ACCRUAL_TIES) {
+      const note=read('B09-DN',code,period), balance=read('B01-DN',b01,period);
+      if(note.status==='missing'&&balance.status==='missing') continue;
+      issues.push(compare({id:'TT99_B09_ACCRUAL',form:'B09-DN',code,period,reference,
+        formula:'B09 '+code+' = B01.'+b01},note,balance));
     }
     for(const [code,b01Code] of [['V25.S','322'],['V25.L','343']] as const) {
       const note=read('B09-DN',code,period);

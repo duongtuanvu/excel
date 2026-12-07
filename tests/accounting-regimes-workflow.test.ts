@@ -402,3 +402,22 @@ test('TT99 V.16 checks lease principal and interest within each year and overdue
   assert.equal(pick('V16DD.I.T')?.status,'NOT_VERIFIABLE');
   assert.equal(issues.filter(i=>i.id==='FORMULA'&&i.code==='V16D.T.A').length,2);
 });
+
+test('TT99 B09 accrued and deferred balances compare by maturity without adding contract-risk notes',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  const {issues}=validateTT99Statement({
+    'B01-DN':{current:obs('B01',{'316':'500','334':'12','319':'990','337':'80'}),
+      comparison:obs('B01 đầu năm',{'316':'200','337':'90'})},
+    'B09-DN':{current:obs('B09',{'V20.S':'500','V20.L':'11','V20.T':'511','V22.S':'990','V22.L':'81'}),
+      comparison:obs('B09 đầu năm',{'V20.S':'200'})},
+  },'set-notes');
+  const tie=(code:string,period='current')=>issues.find(i=>i.id==='TT99_B09_ACCRUAL'&&i.code===code&&i.period===period);
+  assert.equal(tie('V20.S')?.status,'PASS');
+  assert.equal(tie('V20.L')?.difference,'-1');
+  assert.equal(tie('V22.S')?.status,'PASS');
+  assert.equal(tie('V22.L')?.difference,'1');
+  assert.equal(tie('V22.L','comparison')?.status,'NOT_VERIFIABLE');
+  assert.ok(issues.some(i=>i.id==='FORMULA'&&i.code==='V20.T'&&i.status==='PASS'));
+});

@@ -824,3 +824,19 @@ test('XLSX printed code identifies an external sheet while links retain its true
   await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
   await expect(issue.getByText('bao-cao-nam.xlsx · Ket qua năm!D6')).toBeVisible();
 });
+
+test('TT99 B09 V.22 points to the correct B01 deferred revenue maturity and source',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const rows=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t319\tHiện tại\t101\tNgắn hạn B01',
+    'B01-DN\t337\tHiện tại\t700\tDài hạn B01','B09-DN\tV22.S\tHiện tại\t100\tNgắn hạn B09'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'cho-phan-bo.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(rows)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B09 V22.S = B01.319.*Lệch -1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/cho-phan-bo.tsv.*Ngắn hạn B01/)).toBeVisible();
+  await expect(page.getByText(/NOT_VERIFIABLE.*B09 V22.L = B01.337/)).toBeVisible();
+});
