@@ -116,6 +116,7 @@ export async function readFinancialReportXlsx(name:string,bytes:ArrayBuffer,form
       for(const [j,[,out]] of periods.entries()){
         const col=layout.amounts[j],raw=row[col],evidence={sourceId:name,location:cell(col)};
         if(raw==null||raw===''){out[code]={status:'missing'};continue;}
+        if(definition.currentOnly&&j===1) throw new Error(cell(col)+': mã '+code+' chỉ nhận phát sinh ở cột kỳ hiện tại.');
         if(typeof raw!=='string'&&typeof raw!=='number') throw new Error(cell(col)+': cần số, không nhận ngày giờ hoặc dữ liệu logic.');
         const value=String(raw).trim();
         if(value==='KPH'||value==='KAD') out[code]={status:value==='KPH'?'no-activity':'not-applicable',evidence};

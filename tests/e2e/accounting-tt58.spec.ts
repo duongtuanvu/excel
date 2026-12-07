@@ -1051,3 +1051,19 @@ test('TT58 internal-only draft preserves tax ID and signers in both Excel and pr
   await panel.getByLabel('Người lập biểu',{exact:true}).fill('Nguyễn An đổi');
   await expect(panel.getByRole('button',{name:'Xuất Excel bản nháp'})).toHaveCount(0);
 });
+
+test('TT133 B09 V.5 finds an opening-to-closing asset movement mismatch without deriving missing loans',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B02+B09');
+  const tsv=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B09-DNN\tV5.A.G\tHiện tại\t111\tNguyên giá cuối năm',
+    'B09-DNN\tV5.A.G\tSo sánh\t100\tNguyên giá đầu năm','B09-DNN\tV5.A.G.I\tHiện tại\t15\tTăng năm nay',
+    'B09-DNN\tV5.A.G.O\tHiện tại\t5\tGiảm năm nay','B09-DNN\tV11.1.I\tHiện tại\t20\tVay tăng'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'biendong.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('checkbox',{name:/Hai báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B09 V5.A.G cuối năm = đầu năm \+ tăng − giảm.*Lệch 1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/biendong.tsv.*Tăng năm nay/)).toBeVisible();
+  await expect(page.getByText(/NOT_VERIFIABLE.*B09 V11.1 cuối năm = đầu năm \+ tăng − giảm/)).toBeVisible();
+});

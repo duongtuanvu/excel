@@ -339,3 +339,26 @@ test('TT133 B09 keeps transferred accumulated depreciation separate and reconcil
     assert.equal(pick('TT133_B09_OTHER_PAYABLE','V9.C','comparison')?.status,'NOT_VERIFIABLE');
   }
 });
+
+test('TT133 V.5 and V.11 check only the current year rollforward, with exact difference and cited inputs',async()=>{
+  const {validateTT133NotesAgainstIncome}=await import('../src/accounting/report.ts');
+  const {readTT58Tsv,tt58Template}=await import('../src/accounting/tt58-tsv.ts');
+  const {TT133_B09}=await import('../src/accounting/tt133-b09.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  const {issues}=validateTT133NotesAgainstIncome({'B09-DNN':{
+    current:obs('B09 năm nay',{'V5.A.G':'9007199254740993.01','V5.A.G.I':'2','V5.A.G.O':'1','V11.1':'45','V11.1.I':'5','V11.1.O':'0',
+      'V11.2':'30','V11.2.I':'2'}),
+    comparison:obs('B09 đầu năm',{'V5.A.G':'9007199254740992','V5.A.G.I':'99','V11.1':'40','V11.2':'28'}),
+  }});
+  const ok=(code:string)=>issues.find(i=>i.id==='TT133_B09_ROLLFORWARD'&&i.code===code);
+  assert.equal(ok('V5.A.G')?.difference,'0.01');
+  assert.deepEqual(ok('V5.A.G')?.evidence.map(e=>e.location),['V5.A.G','V5.A.G','V5.A.G.I','V5.A.G.O']);
+  assert.equal(ok('V11.1')?.status,'PASS');
+  assert.equal(ok('V11.2')?.status,'NOT_VERIFIABLE');
+  assert.equal(ok('V11.3'),undefined);
+  assert.ok(issues.some(i=>i.id==='INVALID_PERIOD_INPUT'&&i.code==='V5.A.G.I'&&i.period==='comparison'));
+  assert.match(tt58Template('validate',[TT133_B09]),/V5.A.G.I\tHiện tại/);
+  assert.doesNotMatch(tt58Template('validate',[TT133_B09]),/V5.A.G.I\tSo sánh/);
+  assert.throws(()=>readTT58Tsv('b09.tsv','Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB09-DNN\tV5.A.G.I\tSo sánh\t2\tNguồn','validate',[TT133_B09]),/chỉ nhận phát sinh/);
+});

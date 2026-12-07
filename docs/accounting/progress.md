@@ -294,3 +294,7 @@
 - Đóng đường lập nháp TT58 không có căn cứ ở lớp snapshot, kể cả gọi trực tiếp bỏ qua UI; yêu cầu đúng kỳ và trường hợp Điều 10. Bản nháp quản trị TT58 ghi chỉ dùng nội bộ trong Excel/PDF. Thêm mã số thuế và ba vai trò người ký tùy chọn vào cùng snapshot hai định dạng; không thực hiện ký số.
 - Sửa lỗi đầu cột sticky che một phần dòng đầu khi in. Đã in PDF A4 3 trang từ Chromium, trích văn bản và mở ảnh render trang B01/B02 để kiểm dấu tiếng Việt, số 100, người ký và dòng đầu không bị che. Giữ nhãn BẢN NHÁP, không tuyên bố đạt mẫu nộp chính thức.
 - PASS: 180 unit/integration, typecheck/build local, 4 E2E Chromium liên quan. Batch trước `04a1ed9`: 82/82 Chromium, build chuẩn và Wrangler dry-run PASS. Không merge/deploy.
+
+### 2026-12-07 · TT133: kiểm số dư đầu/cuối và hai cột tăng/giảm B09
+- Ruleset v23: đối chiếu V.5 nguyên giá/hao mòn của ba nhóm TSCĐ và V.11 khoản vay/nợ gốc thuê. Chỉ kiểm khi nhập biến động, từ chối nhập năm so sánh cho cột tăng/giảm, hiện NOT_VERIFIABLE khi thiếu số; giữ căn cứ bốn ô. Không cộng dòng Trong đó hoặc tự điền 0.
+- Files: accounting/{core,regimes,report,report-xlsx,tt58-tsv,tt133-b09,tt133-b09-movements}, docs và tests. Căn cứ Công báo 1105+1106 tr.12–13, 15. PASS 181 unit/integration, typecheck/build local, 3 E2E Chromium liên quan; chưa merge/deploy. WebKit theo CI.

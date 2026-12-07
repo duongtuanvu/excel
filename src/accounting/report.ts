@@ -1,3 +1,4 @@
+import { TT133_B09_MOVEMENT_GROUPS } from './tt133-b09-movements.ts';
 import { TT99_B09_INVESTMENT_TIES } from './tt99-b09-investments.ts';
 import { TT133_B09_PROPERTY_TIES, TT133_B09_OTHER_PAYABLE } from './tt133-b09-property.ts';
 import { TT99_B09_PROPERTY_REF, TT99_B09_PROPERTY_TIES, TT99_B09_OTHER_PAYABLE_TIES } from './tt99-b09-property.ts';
@@ -67,9 +68,19 @@ function inspect({forms, reference, balance}: FormSet, data: ReportData, mode: '
       evidence: [], message: 'Mã chỉ tiêu không có trong mẫu này.',
     });
     for (const definition of form.indicators) {
+      if(definition.currentOnly&&period==='comparison') {
+        const datum=entries?.[definition.code];
+        const value:Amount={status:'not-applicable',evidence:[]};
+        rows.push({form:form.id,code:definition.code,period,value});
+        if(datum&&datum.status!=='missing') issues.push({
+          status:'ERROR',id:'INVALID_PERIOD_INPUT',form:form.id,code:definition.code,period,reference:definition.reference,
+          evidence:[datum.evidence],message:'Chỉ nhận số phát sinh của năm nay tại kỳ hiện tại.',
+        });
+        continue;
+      }
       const value = read(definition.code);
       rows.push({ form: form.id, code: definition.code, period, value });
-      if (!hasValue(value)) issues.push({
+      if (!hasValue(value)&&!(definition.optional&&value.status==='missing')) issues.push({
         status: value.status === 'missing' ? 'NOT_VERIFIABLE' : 'REVIEW_REQUIRED',
         id: 'INDICATOR_UNAVAILABLE', form: form.id, code: definition.code, period, reference: definition.reference, evidence: value.evidence,
         message: value.status === 'missing' ? 'Chưa có số liệu hoặc thiếu căn cứ để tính.' : 'Cần xác minh căn cứ không áp dụng; không quy về 0.',
@@ -190,6 +201,24 @@ function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issu
   const coverage:Issue = {id:'B09_PARTIAL_SCOPE',form:'B09-DNN',code:'',period:'current',status:'NOT_VERIFIABLE',
     reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ tiền, công nợ, tồn kho, xây dựng dở dang, tài sản cố định, bất động sản đầu tư, số dư vay, dự phòng, thuế phải nộp, vốn chủ sở hữu, cùng các bảng số liệu đã liệt kê ở mục VI; không kiểm tra được toàn bộ bản thuyết minh.'};
   const checks=[coverage];
+  for(const {code,reference} of TT133_B09_MOVEMENT_GROUPS) {
+    const current=read('B09-DNN',code,'current'), opening=read('B09-DNN',code,'comparison');
+    const increase=read('B09-DNN',code+'.I','current'), decrease=read('B09-DNN',code+'.O','current');
+    if(increase.status==='missing'&&decrease.status==='missing') continue;
+    const rule={id:'TT133_B09_ROLLFORWARD',form:'B09-DNN',code,period:'current' as const,reference,
+      formula:'B09 '+code+' cuối năm = đầu năm + tăng − giảm'};
+    const evidence=[...opening.evidence,...increase.evidence,...decrease.evidence];
+    const source={opening,increase,decrease};
+    try {
+      const expected=Object.values(source).some(value=>hasValue(value)&&value.units<0n)?{status:'missing' as const,evidence}:
+        exactTotal([{code:'opening',sign:1},{code:'increase',sign:1},{code:'decrease',sign:-1}],
+          key=>source[key as keyof typeof source]);
+      checks.push(compare(rule,current,expected));
+    } catch {
+      checks.push({...rule,status:'ERROR',message:'Số biến động vượt giới hạn số.',
+        evidence:[...current.evidence,...evidence]});
+    }
+  }
   for(const period of PERIODS) {
     for(const [noteCode,formCode] of [['VI1.T','01'],['VI2.T','02'],['VI3.T','11'],['VI4.T','21']] as const)
       checks.push(compare({id:'B09_INCOME_RECONCILIATION',form:'B09-DNN',code:noteCode,period,

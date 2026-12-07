@@ -23,6 +23,7 @@ export function readTT58Tsv(sourceId: string, text: string, mode: 'compile' | 'v
     const period = periods.find(([l]) => l === label)?.[1];
     const definition = known.get(form)?.get(code);
     if (!definition || !period) throw new Error(location + ': Sai mẫu, mã chỉ tiêu hoặc kỳ.');
+    if(definition.currentOnly&&period==='comparison') throw new Error(location+': Mã '+code+' chỉ nhận phát sinh tại kỳ Hiện tại.');
     if (mode === 'compile' && definition.terms) throw new Error(location + ': Không nhập giá trị cho chỉ tiêu tổng hợp ' + code + '.');
     const key = [form,code,period].join('/');
     if (seen.has(key)) throw new Error(location + ': Trùng chỉ tiêu ' + key + '.');
@@ -45,7 +46,8 @@ export function tt58Template(mode: 'compile' | 'validate', forms: readonly Form[
   const lines = [headers.join('\t')];
   for (const form of forms) for (const def of form.indicators) {
     if (mode === 'compile' && def.terms) continue;
-    for (const [label] of periods) lines.push([form.id,def.code,label,'',''].join('\t'));
+    for (const [label,period] of periods) if(!def.currentOnly||period==='current')
+      lines.push([form.id,def.code,label,'',''].join('\t'));
   }
   return lines.join('\r\n') + '\r\n';
 }
