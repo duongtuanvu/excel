@@ -1,3 +1,6 @@
+import { TT99_B09_MOVEMENTS } from './tt99-b09-movements.ts';
+import { TT99_B09_SUPPLEMENT } from './tt99-b09-supplement.ts';
+import { TT99_B09_EQUITY } from './tt99-b09-equity.ts';
 import { TT99_B09_BIOLOGY } from './tt99-b09-biology.ts';
 import { TT99_B09_INVESTMENT_NOTES } from './tt99-b09-investments.ts';
 import { TT99_B09_MATURE_LIVESTOCK, TT99_B09_PROPERTY } from './tt99-b09-property.ts';
@@ -114,6 +117,9 @@ export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích ti�
   ...TT99_B09_TAX_DIVIDENDS,
   ...TT99_B09_LEASE_SCHEDULE,
   ...TT99_B09_LEASE_OVERDUE,
+  ...TT99_B09_EQUITY,
+  ...TT99_B09_MOVEMENTS,
+  ...TT99_B09_SUPPLEMENT,
   item('VII11.P','VII.11 · Lợi nhuận kế toán trước thuế',pretax),
   item('VII11.C','VII.11 · Chi phí thuế TNDN hiện hành',t),
   item('VII11.D','VII.11 · Chi phí thuế TNDN hoãn lại',t),

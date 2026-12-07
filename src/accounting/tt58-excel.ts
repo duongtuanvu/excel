@@ -1,3 +1,4 @@
+import { b09NarrativeDefinitions } from './b09-narrative.ts';
 import { F01_COLUMNS } from './tt133-f01.ts';
 import * as XLSX from 'xlsx';
 import { losslessNumericCell } from '../import-number.ts';
@@ -30,9 +31,19 @@ export function exportAccountingDraft(snapshot: TT58Snapshot): ArrayBuffer {
       const values = snapshot.calculation.rows.filter(row => row.form === form.id && row.code === def.code);
       rows.push([def.code,def.label,...values.map(row => hasValue(row.value) ? losslessNumericCell(moneyText(row.value.units)) : null)]);
     }
+    if (form.id.startsWith('B09')&&snapshot.payload.regime!=='TT58') {
+      rows.push([],['Mục','Nội dung thuyết minh','Trạng thái khai báo','Diễn giải / lý do','Nguồn đối chiếu','Mẫu Công báo']);
+      for(const def of b09NarrativeDefinitions(snapshot.payload.regime)){
+        const entry=snapshot.payload.b09Narratives?.[def.id];
+        rows.push([def.id,def.label,
+          entry?.state==='not-applicable'?'Khai báo không áp dụng · cần rà soát':entry?'Đã khai báo · cần rà soát':'Chưa khai báo',
+          entry?.text??null,entry?.source??null,def.reference.url]);
+      }
+    }
     rows.push([],signerLabels,signerValues);
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!cols'] = [{wch:14},{wch:53},{wch:27},{wch:27}];
+    if(form.id.startsWith('B09')) ws['!cols'].push({wch:42},{wch:42});
     XLSX.utils.book_append_sheet(book,ws,form.id);
   }
   const f01=snapshot.f01;

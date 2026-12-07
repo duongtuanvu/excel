@@ -522,3 +522,132 @@ test('TT99 V.12.1 compares biological asset gross amounts; VII.7–VII.8 sum onl
   assert.equal(issues.find(i=>i.id==='FORMULA'&&i.code==='VII8.T'&&i.period==='current')?.status,'PASS');
   assert.ok(!issues.some(i=>i.id==='TT99_B09_INCOME'&&/^VII[78]/.test(i.code)));
 });
+
+test('TT133 B09 V.2/V.3/V.8: compare gross investments, contra accounts and other assets under both B01 layouts',async()=>{
+  const {validateTT133NotesAgainstIncome}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  for(const layout of ['B01a-DNN','B01b-DNN'] as const) {
+    const simple=layout==='B01a-DNN';
+    const {issues}=validateTT133NotesAgainstIncome({
+      [layout]:{current:obs(layout,simple?{'121':'20','122':'103','124':'-8','134':'40','135':'30','181':'500','182':'54'}:
+        {'121':'20','123':'100','253':'3','122':'-2','252':'-6','133':'25','214':'15','134':'30','151':'500','152':'20','260':'34'}),
+        comparison:obs(layout,simple?{'182':'4'}:{'152':'3','260':'1'})},
+      'B09-DNN':{current:obs('B09',{'V2.A':'20','V2.B':'103','V2.C':'8','V2.C1':'2','V2.C2':'6','V3.C':'40',
+        'V3.D':'31','V3.E':'50','V8.P':'40','V8.R':'14'}),comparison:obs('B09 trước',{'V8.P':'4'})},
+    },layout);
+    const get=(code:string,period='current')=>issues.find(i=>i.id==='TT133_B09_OTHER_ASSETS'&&i.code===code&&i.period===period);
+    for(const code of ['V2.A','V2.B','V2.C','V3.C','V8']) assert.equal(get(code)?.status,'PASS');
+    assert.equal(get('V3.D')?.difference,'1');
+    assert.equal(get('V8','comparison')?.status,'NOT_VERIFIABLE');
+    assert.equal(get('V2.C1')?.status,simple?undefined:'PASS');
+    assert.equal(get('V3.E'),undefined);
+  }
+});
+
+test('TT99 B09 V.15/V.27/V.30: select leaf assets, preserve contra equity, and check year and rent independently',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  for(const option of ['set-notes','set-notes-stock'] as const){
+    const {issues}=validateTT99Statement({
+      'B01-DN':{current:obs('B01',{'165':'4','274':'6','160':'48','270':'70','411':'100','412':'5','415':'-11','418':'8','419':'2','420':'-31','400':'73'}),
+        comparison:obs('B01 trước',{'411':'70'})},
+      'B09-DN':{current:obs('B09',{'V15.S':'4','V15.L':'5','V15.T':'9','V27A.C7':'-21','V27A.C8':'-11','V27A.T':'73',
+        'V27B.T':'100','V27C.B':'70','V27C.I':'50','V27C.O':'20','V27C.E':'100','V27C.D':'3',
+        'V30A.1':'40','V30A.2':'2','V30A.3':'10','V30A.T':'51'}),comparison:obs('B09 năm trước',{'V27C.E':'60'})}
+    },option);
+    const get=(id:string,code:string,period='current')=>issues.find(i=>i.id===id&&i.code===code&&i.period===period);
+    for(const code of ['V15.S','V27A.C7','V27A.C8','V27A.T','V27B.T']) assert.equal(get('TT99_B09_EQUITY_OTHER',code)?.status,'PASS');
+    assert.equal(get('TT99_B09_EQUITY_OTHER','V15.L')?.difference,'-1');
+    assert.equal(get('TT99_B09_CAPITAL','V27C.B')?.status,'PASS');
+    assert.equal(get('TT99_B09_CAPITAL','V27C.E')?.status,'PASS');
+    assert.equal(get('TT99_B09_CAPITAL','V27C.E','comparison'),undefined);
+    assert.equal(get('FORMULA','V30A.T')?.difference,'-1');
+    assert.equal(get('FORMULA','V27C.E')?.status,'PASS');
+  }
+});
+
+test('TT99 B09 ties cash borrowing and net operating costs to distinct reports and does not treat noncash debt as cash',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  for(const choice of ['set-direct-notes','set-indirect-notes'] as const){
+    const {issues}=validateTT99Statement({
+      'B02-DN':{current:obs('B02',{'25':'45','26':'71'})},
+      'B03-DN':{current:obs('B03',{'33':'200','34':'-40','35':'-60'})},
+      'B09-DN':{current:obs('B09',{'VIII3.T':'200','VIII4.T':'41','VIII2.3':'100','VII9.A.T':'80','VII9.B.T':'50',
+        'VII9.C.1':'10','VII9.C.2':'3','VII9.C.3':'1'}),comparison:obs('B09 trước',{'VII9.A.T':'50'})}
+    },choice);
+    const get=(id:string,code:string,period='current')=>issues.find(i=>i.id===id&&i.code===code&&i.period===period);
+    assert.equal(get('TT99_B09_BORROWING_CASH','VIII3.T')?.status,'PASS');
+    assert.equal(get('TT99_B09_BORROWING_CASH','VIII4.T')?.difference,'1');
+    assert.equal(get('TT99_B09_SELLING_ADMIN','VII9.A.T')?.status,'PASS');
+    assert.equal(get('TT99_B09_SELLING_ADMIN','VII9.A.T','comparison')?.status,'NOT_VERIFIABLE');
+    assert.ok(!issues.some(i=>i.id==='TT99_B09_BORROWING_CASH' && /\.35/.test(i.formula??'')));
+  }
+});
+
+test('B09 narratives preserve literal text and source, cannot pass by presence, and invalidate the snapshot on edit',async()=>{
+  const {checkTT58Snapshot,snapshotMatches}=await import('../src/accounting/snapshot.ts');
+  const {reviewB09Narratives,b09NarrativeDefinitions}=await import('../src/accounting/b09-narrative.ts');
+  const {exportAccountingDraft}=await import('../src/accounting/tt58-excel.ts');
+  const XLSX=await import('xlsx');
+  for(const regime of ['TT99','TT133'] as const) {
+    const definitions=b09NarrativeDefinitions(regime);
+    assert.equal(new Set(definitions.map(def=>def.id)).size,definitions.length);
+    assert.ok(definitions.some(def=>def.id===(regime==='TT99'?'IX.6':'VIII.4')));
+    const rows=reviewB09Narratives(regime,{'I.1':{state:'not-applicable',text:'Có lý do',source:'Hồ sơ'},
+      'I.4':{state:'disclosed',text:'12 tháng',source:''}});
+    assert.equal(rows.find(i=>i.code==='I.1')?.status,'ERROR');
+    assert.equal(rows.find(i=>i.code==='I.4')?.status,'NOT_VERIFIABLE');
+    assert.throws(()=>reviewB09Narratives(regime,{'SAI':{state:'disclosed',text:'x',source:'y'}}),/không thuộc mẫu/);
+  }
+  const input={
+    mode:'compile' as const,metadata:{company:'Công ty mẫu',address:'Địa chỉ mẫu',unit:'VND' as const,start:'2026-01-01',end:'2026-12-31'},
+    tt99Draft:{companyType:'ordinary' as const,cashMethod:'direct' as const,eligibleAndGoingConcern:true as const,includeNotes:true as const},
+    data:{},b09Narratives:{'I.1':{state:'disclosed' as const,text:'=2+3\nDữ liệu kiểm thử',source:'Điều lệ · tr. 3'}},
+  };
+  const snapshot=await checkTT58Snapshot(input);
+  const issue=snapshot.calculation.issues.find(i=>i.id==='B09_NARRATIVE_REVIEW'&&i.code==='I.1');
+  assert.equal(issue?.status,'REVIEW_REQUIRED');
+  assert.equal(issue?.evidence[0]?.location,'Điều lệ · tr. 3');
+  assert.equal(await snapshotMatches(snapshot,input),true);
+  assert.equal(await snapshotMatches(snapshot,{...input,b09Narratives:{}}),false);
+  assert.equal(snapshot.release,'DRAFT_ONLY');
+  const sheet=XLSX.read(exportAccountingDraft(snapshot)).Sheets['B09-DN'];
+  assert.ok(Object.values(sheet).some(cell=>cell?.t==='s' && cell.v==='=2+3\nDữ liệu kiểm thử' && !cell.f));
+  await assert.rejects(()=>checkTT58Snapshot({...input,tt99Draft:{...input.tt99Draft,includeNotes:undefined}}),/có B09/);
+});
+
+test('TT99 B09 validates asset rollforwards with exact arithmetic and never treats missing decrease as zero',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId:'B09',location:code}} as const]));
+  const {issues}=validateTT99Statement({'B09-DN':{
+    current:obs({'V9.G':'101.11','V9.G.I':'2.11','V9.G.O':'1','V10.D.I':'2','V11.G.I':'8','V11.G.O':'-3',
+      'V13.H.L':'7','V13.H.L.I':'5','V13.H.L.O':'1'}),
+    comparison:obs({'V9.G':'100','V10.D':'4','V11.G':'10','V11.G.I':'5','V13.H.L':'2'}),
+  }},'set-notes');
+  const check=(code:string)=>issues.find(i=>i.id==='TT99_B09_ROLLFORWARD'&&i.code===code);
+  assert.equal(check('V9.G')?.status,'PASS');
+  assert.equal(check('V10.D')?.status,'NOT_VERIFIABLE');
+  assert.equal(check('V11.G')?.status,'NOT_VERIFIABLE');
+  assert.equal(check('V13.H.L')?.difference,'1');
+  assert.ok(issues.some(i=>i.id==='INVALID_SIGN'&&i.code==='V11.G.O'));
+  assert.ok(issues.some(i=>i.id==='INVALID_PERIOD_INPUT'&&i.code==='V11.G.I'));
+});
+
+test('TT133 B09 reconciles debt only after recording the preference share correction; tax requires its payment field',async()=>{
+  const {validateTT133NotesAgainstIncome}=await import('../src/accounting/report.ts');
+  const obs=(entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId:'Sổ mẫu',location:code}} as const]));
+  const {issues}=validateTT133NotesAgainstIncome({
+    'B01b-DNN':{current:obs({'416':'60','425':'40'}),comparison:obs({'416':'30','425':'50'})},
+    'B09-DNN':{current:obs({'V11.T':'96','V11.PREF':'4','V10.T':'20','V10.T.I':'3'}),
+      comparison:obs({'V11.T':'80','V10.T':'17'})},
+  },'B01b-DNN');
+  assert.equal(issues.find(i=>i.id==='TT133_B09_LOAN_SCOPE'&&i.period==='current')?.status,'PASS');
+  assert.equal(issues.find(i=>i.id==='TT133_B09_LOAN_SCOPE'&&i.period==='comparison')?.status,'NOT_VERIFIABLE');
+  assert.equal(issues.find(i=>i.id==='TT133_B09_ROLLFORWARD'&&i.code==='V10.T')?.status,'NOT_VERIFIABLE');
+});

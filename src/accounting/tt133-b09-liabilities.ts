@@ -1,3 +1,4 @@
+import { b09Reference,noteRow } from './b09-extra.ts';
 import type {Indicator,LegalReference,Term} from './core.ts';
 
 const reference=(section:string):LegalReference=>({
@@ -15,6 +16,9 @@ const rows=(prefix:string,ref:LegalReference,labels:readonly string[],total:stri
 export const TT133_B09_LIABILITIES:readonly Indicator[]=[
   ...rows('V11',TT133_B09_DEBT_REF,['V.11 · Vay ngắn hạn','V.11 · Vay dài hạn','V.11 · Các khoản nợ gốc thuê tài chính'],
     'V.11 · Cộng vay và nợ gốc thuê tài chính'),
+  noteRow('V11.PREF','V.11 · Căn cứ đối chiếu ngoài bảng: cổ phiếu ưu đãi là nợ đã gộp tại B01',
+    b09Reference('133','V.11 · đối chiếu phạm vi với B01a.316 hoặc B01b.416, .425',15),
+    'Nhập số thuộc chỉ tiêu B01 từ sổ chi tiết; chỉ ghi 0/KPH nếu đã xác nhận. Không cộng vào bảng V.11.',{sign:'non-negative'}),
   ...rows('V12',TT133_B09_PROVISIONS_REF,['V.12 · Dự phòng bảo hành sản phẩm, hàng hóa',
     'V.12 · Dự phòng bảo hành công trình xây dựng','V.12 · Dự phòng phải trả khác'],'V.12 · Cộng dự phòng phải trả'),
 ];

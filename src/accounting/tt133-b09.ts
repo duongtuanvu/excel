@@ -1,3 +1,4 @@
+import { TT133_B09_OTHER_ASSETS } from './tt133-b09-other-assets.ts';
 import { TT133_B09_MOVEMENTS } from './tt133-b09-movements.ts';
 import { TT133_B09_PROPERTY } from './tt133-b09-property.ts';
 import { TT133_B09_TAX_EQUITY } from './tt133-b09-tax-equity.ts';
@@ -56,6 +57,7 @@ export const TT133_B09:Form = {
     ...TT133_OTHER_BALANCE_NOTES,
     ...TT133_B09_LIABILITIES,
     ...TT133_B09_TAX_EQUITY,
+    ...TT133_B09_OTHER_ASSETS,
     item('VI1.1','VI.1a · Doanh thu bán hàng hóa','Sổ chi tiết doanh thu hàng hóa',salesReference),
     item('VI1.2','VI.1a · Doanh thu bán thành phẩm','Sổ chi tiết doanh thu thành phẩm',salesReference),
     item('VI1.3','VI.1a · Doanh thu cung cấp dịch vụ','Sổ chi tiết doanh thu dịch vụ',salesReference),

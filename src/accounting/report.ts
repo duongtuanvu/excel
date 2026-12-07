@@ -1,3 +1,8 @@
+import { TT99_B09_MOVEMENT_GROUPS } from './tt99-b09-movements.ts';
+import { TT99_B09_LOAN_CASH_TIES, TT99_B09_SELLING_ADMIN_NET, TT99_B09_SELLING_ADMIN_REF } from './tt99-b09-supplement.ts';
+import { plus } from './b09-extra.ts';
+import { TT99_B09_EQUITY_TIES, TT99_B09_CAPITAL_REF } from './tt99-b09-equity.ts';
+import { TT133_B09_OTHER_ASSET_TIES, TT133_B09_OTHER_ASSET_TOTAL } from './tt133-b09-other-assets.ts';
 import { TT99_B09_BIOLOGY_TIES } from './tt99-b09-biology.ts';
 import { TT133_B09_MOVEMENT_GROUPS } from './tt133-b09-movements.ts';
 import { TT99_B09_INVESTMENT_TIES } from './tt99-b09-investments.ts';
@@ -81,7 +86,8 @@ function inspect({forms, reference, balance}: FormSet, data: ReportData, mode: '
       }
       const value = read(definition.code);
       rows.push({ form: form.id, code: definition.code, period, value });
-      if (!hasValue(value)&&!(definition.optional&&value.status==='missing')) issues.push({
+      const suppliedComponent=definition.optional&&definition.terms?.some(t=>read(t.code).status!=='missing');
+      if (!hasValue(value)&&!(definition.optional&&value.status==='missing'&&!(mode==='compile'&&suppliedComponent))) issues.push({
         status: value.status === 'missing' ? 'NOT_VERIFIABLE' : 'REVIEW_REQUIRED',
         id: 'INDICATOR_UNAVAILABLE', form: form.id, code: definition.code, period, reference: definition.reference, evidence: value.evidence,
         message: value.status === 'missing' ? 'Chưa có số liệu hoặc thiếu căn cứ để tính.' : 'Cần xác minh căn cứ không áp dụng; không quy về 0.',
@@ -92,7 +98,8 @@ function inspect({forms, reference, balance}: FormSet, data: ReportData, mode: '
         evidence: value.evidence, actual: moneyText(value.units),
         message: sign==='non-positive'?'Chỉ tiêu phải được trình bày âm hoặc bằng 0.':'Chỉ tiêu cần trị số không âm.',
       });
-      if (mode === 'validate' && definition.terms) {
+      if (mode === 'validate' && definition.terms &&
+          !(definition.optional && value.status==='missing' && !suppliedComponent)) {
         const formula = definition.terms.map((t, i) => (t.sign < 0 ? ' − ' : i ? ' + ' : '') + t.code).join('');
         let expected: Amount;
         try { expected = exactTotal(definition.terms, read); }
@@ -128,6 +135,23 @@ function compare(rule: Pick<Issue, 'id' | 'form' | 'code' | 'period' | 'referenc
     message: diff === 0n ? 'Số liệu khớp phép kiểm tra.' : 'Số liệu lệch phép kiểm tra.',
     actual: moneyText(actual.units), expected: moneyText(expected.units), difference: moneyText(diff) };
 }
+
+/** Reconcile two independently reported sets of signed amounts, preserving both sources. */
+function reconcileNotes(
+  rule:Pick<Issue,'id'|'form'|'code'|'period'|'reference'|'formula'>,
+  left:readonly Term[], readLeft:(code:string)=>Amount,
+  right:readonly Term[], readRight:(code:string)=>Amount,
+):Issue|undefined {
+  const sources=[...left.map(t=>readLeft(t.code)),...right.map(t=>readRight(t.code))];
+  if(sources.every(value=>value.status==='missing')) return;
+  try { return compare(rule,exactTotal(left,readLeft),exactTotal(right,readRight)); }
+  catch {
+    return {...rule,status:'ERROR',message:'Phép đối chiếu thuyết minh vượt giới hạn số.',
+      evidence:sources.flatMap(value=>value.evidence)};
+  }
+}
+const termLabel=(terms:readonly Term[],prefix:string)=>terms.map(({code,sign},i)=>
+  (sign<0?(i?' − ':'− '):i?' + ':'')+prefix+'.'+code).join('');
 
 const tt58: FormSet = {forms:TT58_FORMS,reference:tt58Ref('Điều 10.2.1',106),balance:{form:'B01-DNSN',asset:'200',funding:'500',reference:tt58Ref('Điều 10.2.2.1.b3',110)}};
 const tt133Income: FormSet = {forms:[TT133_B02],reference:TT133_B02.indicators[0].reference};
@@ -291,12 +315,18 @@ function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issu
       } catch(e) {
         checks.push({...rule,status:'ERROR',message:e instanceof Error?e.message:'Tổng dự phòng vượt giới hạn số.',evidence:target.evidence});
       }
-      // B01 may also contain mandatorily redeemable preference shares. Without
-      // their own confirmed amount there is no unconditional equality with V.11.
+      // The B01 aggregates can include redeemable preference shares, which are not V.11 loan principal.
       const loan=read('B09-DNN','V11.T',period);
-      if(loan.status!=='missing') checks.push({id:'TT133_B09_LOAN_SCOPE',form:'B09-DNN',code:'V11.T',period,
-        status:'NOT_VERIFIABLE',reference:TT133_B09_DEBT_REF,evidence:loan.evidence,
-        message:'Chưa đối chiếu vay và thuê tài chính với B01: chỉ tiêu B01 có thể gồm cổ phiếu ưu đãi bắt buộc mua lại, cần nguồn tách riêng.'});
+      const preferred=read('B09-DNN','V11.PREF',period);
+      if(loan.status!=='missing'||preferred.status!=='missing') {
+        const codes=balanceId==='B01a-DNN'?['316']:['416','425'];
+        const result=reconcileNotes({id:'TT133_B09_LOAN_SCOPE',form:'B09-DNN',code:'V11.T',period,reference:TT133_B09_DEBT_REF,
+          formula:'B09.V11.T + phần cổ phiếu ưu đãi phân loại là nợ = '+termLabel(plus(codes),balanceId)},
+          plus(['V11.T','V11.PREF']),key=> key==='V11.PREF'&&hasValue(preferred)&&preferred.units<0n ?
+            {status:'missing',evidence:preferred.evidence}:read('B09-DNN',key,period),plus(codes),key=>read(balanceId,key,period));
+        if(result) checks.push(result.status==='NOT_VERIFIABLE'?{...result,
+          message:'Cần đủ số dư cùng kỳ và số cổ phiếu ưu đãi thực tế gộp trong chỉ tiêu B01; không tự coi phần đó bằng 0.'}:result);
+      }
     }
     if(balanceId) {
       for(const {simple,classified,terms,reference} of TT133_B09_PROPERTY_TIES) {
@@ -328,6 +358,23 @@ function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issu
           checks.push({...rule,status:'ERROR',message:'Tổng phải trả khác vượt giới hạn số.',evidence});
         }
       }
+    }
+    if(balanceId) {
+      const note=(code:string)=>read('B09-DNN',code,period);
+      const balance=(code:string)=>read(balanceId,code,period);
+      const isSimple=balanceId==='B01a-DNN';
+      for(const tie of TT133_B09_OTHER_ASSET_TIES) {
+        const terms=isSimple?('simple' in tie?tie.simple:undefined):tie.classified;
+        if(!terms) continue;
+        const result=reconcileNotes({id:'TT133_B09_OTHER_ASSETS',form:'B09-DNN',code:tie.note,period,
+          reference:tie.reference,formula:'B09.'+tie.note+' = '+termLabel(terms,balanceId)},plus([tie.note]),note,terms,balance);
+        if(result) checks.push(result);
+      }
+      const {simple,classified,reference,terms}=TT133_B09_OTHER_ASSET_TOTAL;
+      const targets=plus(isSimple?[simple]:classified);
+      const result=reconcileNotes({id:'TT133_B09_OTHER_ASSETS',form:'B09-DNN',code:'V8',period,reference,
+        formula:termLabel(terms,'B09')+' = '+termLabel(targets,balanceId)},terms,note,targets,balance);
+      if(result) checks.push(result);
     }
     if(balanceId) for(const {code,simple,classified,reference} of TT133_B09_TAX_EQUITY_TIES) {
       const codes:readonly string[]=balanceId==='B01a-DNN'?simple:classified;
@@ -437,6 +484,20 @@ function tt99NotesChecks(rows:readonly Row[]):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
   const issues:Issue[]=[{id:'TT99_B09_PARTIAL_SCOPE',form:'B09-DN',code:'',period:'current',status:'NOT_VERIFIABLE',
     reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền, đầu tư tài chính, công nợ, tài sản thiếu, xây dựng dở dang, chi phí chờ phân bổ, tồn kho, tài sản cố định, súc vật trưởng thành, bất động sản đầu tư, nợ thuê và quá hạn, chi phí phải trả, dự phòng, doanh thu và thuế; chưa kiểm toàn bộ B09-DN.'}];
+  for(const {code,reference} of TT99_B09_MOVEMENT_GROUPS) {
+    const balance=(key:string)=>read('B09-DN',code,key==='closing'?'current':'comparison');
+    const movement=(key:string)=>{
+      if(key==='opening') return balance(key);
+      const value=read('B09-DN',code+'.'+key,'current');
+      // A wrong-sign entry is already an INVALID_SIGN; do not also mark its total as verified.
+      return hasValue(value)&&value.units<0n?{status:'missing' as const,evidence:value.evidence}:value;
+    };
+    if(['I','O'].every(key=>read('B09-DN',code+'.'+key,'current').status==='missing')) continue;
+    const issue=reconcileNotes({id:'TT99_B09_ROLLFORWARD',form:'B09-DN',code,period:'current',reference,
+      formula:'B09 '+code+' cuối năm = đầu năm + tăng − giảm'},plus(['closing']),balance,
+      [...plus(['opening','I']),{code:'O',sign:-1}],movement);
+    if(issue) issues.push(issue);
+  }
   for(const period of PERIODS) {
     const periodLabel=period==='current'?'cuối năm':'đầu năm';
     const formulas = [
@@ -536,6 +597,33 @@ function tt99NotesChecks(rows:readonly Row[]):Issue[] {
       }catch{
         issues.push({...rule,status:'ERROR',message:'Phép tính thuế hoãn lại vượt giới hạn số.',evidence});
       }
+    }
+    const note=(code:string)=>read('B09-DN',code,period);
+    const balance=(code:string)=>read('B01-DN',code,period);
+    for(const {code,balance:terms,reference} of TT99_B09_EQUITY_TIES) {
+      const issue=reconcileNotes({id:'TT99_B09_EQUITY_OTHER',form:'B09-DN',code,period,reference,
+        formula:'B09.'+code+' = '+termLabel(terms,'B01-DN')},plus([code]),note,terms,balance);
+      if(issue) issues.push(issue);
+    }
+    if(period==='current') for(const [code,sourcePeriod] of [['V27C.E','current'],['V27C.B','comparison']] as const) {
+      const issue=reconcileNotes({id:'TT99_B09_CAPITAL',form:'B09-DN',code,period,reference:TT99_B09_CAPITAL_REF,
+        formula:'B09.'+code+' của năm nay = B01-DN.411 '+(sourcePeriod==='current'?'cuối năm':'đầu năm')},
+        plus([code]),note,plus(['411']),key=>read('B01-DN',key,sourcePeriod));
+      if(issue) issues.push(issue);
+    }
+    if(rows.some(row=>row.form==='B03-DN')) for(const {code,target,sign,reference} of TT99_B09_LOAN_CASH_TIES) {
+      if(note(code).status==='missing') continue;
+      const issue=reconcileNotes({id:'TT99_B09_BORROWING_CASH',form:'B09-DN',code,period,reference,
+        formula:'B09.'+code+' = '+(sign<0?'− ':'')+'B03-DN.'+target},plus([code]),note,
+        [{code:target,sign}],key=>read('B03-DN',key,period));
+      if(issue) issues.push(issue);
+    }
+    const admin=TT99_B09_SELLING_ADMIN_NET;
+    if(admin.some(t=>note(t.code).status!=='missing')) {
+      const issue=reconcileNotes({id:'TT99_B09_SELLING_ADMIN',form:'B09-DN',code:'VII9.A.T',period,
+        reference:TT99_B09_SELLING_ADMIN_REF,formula:termLabel(admin,'B09')+' = B02-DN.25 + B02-DN.26'},
+        admin,note,plus(['25','26']),key=>read('B02-DN',key,period));
+      if(issue) issues.push(issue);
     }
     const gross:Term[]=TT99_B09_INVENTORY_GROUPS.map((_,i)=>({code:'V7.G'+(i+1),sign:1}));
     const reserve:Term[]=TT99_B09_INVENTORY_GROUPS.map((_,i)=>({code:'V7.D'+(i+1),sign:-1}));

@@ -1089,3 +1089,65 @@ test('TT99 B09 keeps biological gross balances apart from provisions and checks 
   await expect(issue.getByText(/sinh-hoc.tsv.*Thu nhượng bán/)).toBeVisible();
   await expect(page.getByText(/B09 VII7.T = B02.31/)).toHaveCount(0);
 });
+
+test('TT133 B09 V.2 and V.8 check against B01b without conflating VAT deductible',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01b+B02+B09');
+  const tsv=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ',
+    'B01b-DNN\t122\tHiện tại\t-5\tDự phòng ngắn hạn','B01b-DNN\t252\tHiện tại\t-7\tDự phòng dài hạn',
+    'B09-DNN\tV2.C\tHiện tại\t11\tDự phòng B09',
+    'B01b-DNN\t151\tHiện tại\t200\tThuế GTGT được khấu trừ','B01b-DNN\t152\tHiện tại\t30\tNgắn hạn',
+    'B01b-DNN\t260\tHiện tại\t20\tDài hạn','B09-DNN\tV8.P\tHiện tại\t40\tChi phí trả trước'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'b09-tt133.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B09\.V2\.C = − B01b-DNN\.122 − B01b-DNN\.252.*Lệch -1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/b09-tt133.tsv.*Dự phòng dài hạn/)).toBeVisible();
+  await expect(page.getByText(/NOT_VERIFIABLE.*B09\.V8\.P \+ B09\.V8\.R/)).toBeVisible();
+});
+
+test('TT99 B09 V.15 and V.27 reconcile maturity and signed equity against B01',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const tsv=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t165\tHiện tại\t90\tTài sản đúng mã B01',
+    'B01-DN\t160\tHiện tại\t100\tTổng nhóm lớn hơn','B09-DN\tV15.S\tHiện tại\t89\tTài sản ngắn hạn khác',
+    'B01-DN\t415\tHiện tại\t-8\tCổ phiếu mua lại','B09-DN\tV27A.C8\tHiện tại\t8\tSai dấu B09'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'b09-tt99.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/B09\.V15\.S = B01-DN\.165.*Lệch -1 VND/)).toBeVisible();
+  await expect(page.getByText(/B09\.V27A\.C8 = B01-DN\.415.*Lệch 16 VND/)).toBeVisible();
+});
+
+test('TT99 B09 narrative is reviewed locally, prints from the draft snapshot and invalidates it on edit',async({page,browserName})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Lập BCTC',exact:true}).click();
+  await page.getByLabel('Thông tư lập bản nháp').selectOption('TT99');
+  await page.getByLabel('Tên doanh nghiệp').fill('Công ty thử thuyết minh');
+  await page.getByLabel('Địa chỉ doanh nghiệp').fill('Địa chỉ mẫu');
+  await page.getByLabel('Bắt đầu kỳ').fill('2026-01-01');
+  await page.getByLabel('Kết thúc kỳ').fill('2026-12-31');
+  await page.getByRole('checkbox',{name:/Thêm trích B09-DN V.1/}).check();
+  await page.getByLabel('Tệp chỉ tiêu nguồn TSV').setInputFiles({name:'tt99-thuyet-minh.tsv',
+    mimeType:'text/tab-separated-values',buffer:Buffer.from('Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB09-DN\tV15.S\tHiện tại\t100\tSổ mẫu')});
+  await page.getByRole('checkbox',{name:/Doanh nghiệp thuộc phạm vi TT99/}).check();
+  await page.getByText(/Nội dung thuyết minh B09 ·/).click();
+  await page.getByRole('combobox',{name:'Mục B09',exact:true}).selectOption('I.1');
+  await page.getByLabel('Nội dung diễn giải').fill('Công ty trách nhiệm hữu hạn hai thành viên.');
+  await page.getByLabel('Căn cứ thuyết minh').fill('Điều lệ công ty, trang 3.');
+  await page.getByRole('button',{name:'Lập và kiểm tra bản nháp'}).click();
+  await expect(page.getByRole('region',{name:'Kết quả kiểm tra'}).getByText(/I.1 · Hiện tại · REVIEW_REQUIRED.*Hình thức sở hữu vốn/)).toBeVisible();
+  await expect(page.getByRole('region',{name:'Kết quả kiểm tra'}).getByText(/III.2 · Hiện tại · NOT_VERIFIABLE.*Tuyên bố tuân thủ/)).toBeVisible();
+  if(browserName==='chromium'&&process.env.KYSHEET_B09_PDF)
+    await page.pdf({path:process.env.KYSHEET_B09_PDF,preferCSSPageSize:true});
+  await page.emulateMedia({media:'print'});
+  await expect(page.locator('.finance-paper').getByText('Công ty trách nhiệm hữu hạn hai thành viên.',{exact:true})).toBeVisible();
+  await page.emulateMedia({media:'screen'});
+  await expect(page.getByRole('button',{name:'Xuất Excel bản nháp'})).toBeVisible();
+  await page.getByLabel('Nội dung diễn giải').fill('Thay đổi nội dung.');
+  await expect(page.getByRole('button',{name:'Xuất Excel bản nháp'})).toHaveCount(0);
+});

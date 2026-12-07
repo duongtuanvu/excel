@@ -1,3 +1,5 @@
+import B09NarrativePanel from './accounting/B09NarrativePanel';
+import type { B09Narratives } from './accounting/b09-narrative';
 import { TT99_TRADE_BOOK_TEMPLATE,TT99_TRADE_BOOK_LIMIT } from './accounting/tt99-trade-books';
 import { useEffect,useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
@@ -97,6 +99,8 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const regime = tt99Validate || tt99Compile ? 'TT99' : tt133Compile || tt133Validate || f01Validate ? 'TT133' : 'TT58';
   const forms = tt99Compile ? tt99DraftForms(tt99Draft) : tt133Compile ? tt133DraftForms(draftBalance,includeCash,cashMethod,includeNotes)
     : tt133Validate ? tt133Forms[validationRegime] : tt99Validate ? tt99CheckForms(cashCheck99) : TT58_FORMS;
+  const [narratives,setNarratives]=useState<{TT99:B09Narratives;TT133:B09Narratives}>({TT99:{},TT133:{}});
+  const noteRegime=regime!=='TT58' && forms.some(form=>form.id==='B09-DN'||form.id==='B09-DNN')?regime:null;
   const analyzeTrend=mode==='validate'&&!f01Validate&&forms.some(form=>form.id.startsWith('B02'));
   const thresholdValid=/^[0-9]{1,4}$/.test(trendThreshold) && +trendThreshold>=1 && +trendThreshold<=1000;
   const priorForm=mode==='validate'&&!f01Validate?forms.find(form=>form.id.startsWith('B01')):undefined;
@@ -136,10 +140,12 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const eligibility = regime === 'TT58' && meta.start ? tt58Obligation(context) : null;
   function reset() { now.current++; setSnapshot(null); setError(''); setF01Limit(50); setIssueTarget(null); }
   function changeMeta(event: ChangeEvent<HTMLInputElement>, field: Exclude<keyof TT58ReportMetadata,'unit'>) {
-    reset(); setBookScope(false); setF01Scope(false); setMeta(p => ({...p,[field]:event.target.value}));
+    reset(); setBookScope(false); setF01Scope(false);
+    if(field==='company'||field==='taxId'||field==='start'||field==='end') setNarratives({TT99:{},TT133:{}});
+    setMeta(p => ({...p,[field]:event.target.value}));
   }
   function changeFile(event: ChangeEvent<HTMLInputElement>) {
-    reset(); setComparable(false); setBookScope(false); setPriorAgree(false); setTrendComparable(false); const incoming = event.target.files?.[0] ?? null;
+    reset(); setNarratives({TT99:{},TT133:{}}); setComparable(false); setBookScope(false); setPriorAgree(false); setTrendComparable(false); const incoming = event.target.files?.[0] ?? null;
     const isXlsx = mode==='validate' && !!incoming && /\.xlsx$/i.test(incoming.name);
     if (incoming && (isXlsx ? incoming.size>REPORT_XLSX_MAX : !/\.tsv$/i.test(incoming.name) || incoming.size>TT58_TSV_BYTES)) {
       setFile(null); event.target.value = ''; setError(mode==='validate'?'Nhận TSV tối đa 128 KiB hoặc XLSX tối đa 4 MiB có sheet khớp mã biểu mẫu.':'Chỉ nhận tệp .tsv tối đa 128 KiB theo mẫu KySheet.');
@@ -185,7 +191,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         ...priorDates,comparable:true,adjustment:priorAdjustment,
         data:readTT58Tsv('Năm trước: '+priorFile.name,new TextDecoder('utf-8',{fatal:true}).decode(await priorFile.arrayBuffer()),'validate',[priorForm]),
       } : undefined;
-      const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' && regime==='TT58' ? context : undefined,mode,data,tt133F01,priorBalance,
+      const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' && regime==='TT58' ? context : undefined,mode,data,tt133F01,priorBalance,b09Narratives:noteRegime?narratives[noteRegime]:undefined,
         tradeBooks:canCheckTrade && bookFile && bookScope ? {sourceId:bookFile.name,
           tsv:new TextDecoder('utf-8',{fatal:true}).decode(await bookFile.arrayBuffer()),scopeConfirmed:true} : undefined,
         analytics:analyzeTrend && trendOn && trendComparable ? {thresholdPct:Number(trendThreshold),comparableYears:true} : undefined,
@@ -314,6 +320,14 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       {(paired || pairedNotes || grouped99) && <label className="tt-check finance-wide"><input type="checkbox" checked={comparable} onChange={e=>{reset();setComparable(e.target.checked);}}/>
         {allReports ? 'Bốn báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : grouped99 || grouped133Notes ? 'Ba báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : 'Hai báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày'}</label>}
       <label className="field finance-wide">{tt133Validate ? 'Tệp báo cáo TT133 TSV' : tt99Validate ? 'Tệp báo cáo TT99 TSV' : t.input}{mode==='validate' && ' / Excel'}<input key={mode === 'compile' ? draftRegime+'-'+draftBalance+'-'+includeCash+'-'+cashMethod+'-'+includeNotes+'-'+tt99Type : validationRegime+'-'+cashCheck99} accept={mode==='validate'?'.tsv,.xlsx':'.tsv,text/tab-separated-values'} type="file" onChange={changeFile}/></label>
+      {noteRegime && <B09NarrativePanel key={noteRegime} regime={noteRegime} entries={narratives[noteRegime]} onChange={(id,entry)=>{
+        reset();
+        setNarratives(previous=>{
+          const next={...previous[noteRegime]};
+          if(entry) next[id]=entry; else delete next[id];
+          return {...previous,[noteRegime]:next};
+        });
+      }}/>}
       <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
       {analyzeTrend && <details className="finance-wide">
         <summary>Cảnh báo biến động doanh thu và chi phí (tùy chọn)</summary>

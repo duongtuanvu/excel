@@ -8,3 +8,9 @@
 
 ## Cảnh báo phân tích biến động kỳ
 Không dùng dung sai cho kiểm số học. Phân tích biến động B02 là tùy chọn: khi số hai năm có thể so sánh, số trước dương và số hiện tại không âm, cảnh báo nếu |hiện tại − trước| × 100 ≥ trước × ngưỡng do người dùng chọn. So ngưỡng bằng BigInt, chỉ phần hiển thị tỷ lệ rút đến 1 chữ số thập phân. Không tạo tỷ lệ cho số kỳ trước bằng 0, âm hoặc bị thiếu. Cảnh báo chỉ yêu cầu giải trình, không suy gian lận, không tự sửa dữ liệu hoặc đánh dấu vi phạm pháp luật.
+
+### B09 định lượng và diễn giải (TT99/TT133)
+- Fixture tổng hợp độc lập: sai lệch 1 đồng, trị số phân số, tách số dư theo kỳ hạn, dự phòng mang dấu ngược, thuế GTGT được khấu trừ không nằm trong tài sản khác, không cộng gốc thuê tài chính vào gốc vay, cổ phiếu ưu đãi là nợ không mặc định bằng 0. Mục biến động không được dùng số phát sinh của kỳ so sánh.
+- B09 local: mục bắt buộc bị thiếu/ghi không áp dụng, có nội dung nhưng thiếu căn cứ, có đủ nội dung và nguồn chỉ ở trạng thái cần rà soát. Dữ liệu bắt đầu bằng dấu bằng phải vẫn là chuỗi nguyên văn trong XLSX, không thành công thức. Sửa nội dung làm bất hiệu lực bản nháp đã kiểm.
+- Đối chiếu bản in: tiếng Việt dạng text, trắng đen rõ, dòng số liệu và nguồn cùng snapshot; kiểm prefix bản nháp và nội dung/căn cứ bằng trích text PDF. Bản in tóm tắt các chỉ tiêu thiếu theo biểu mẫu; bản Excel giữ danh sách chi tiết.
+- Chưa có golden dataset B09 được kế toán rà soát cũng như dữ liệu XLSX xuất trực tiếp từ MISA/FAST để nghiệm thu các bố cục riêng. Fixture tổng hợp không thay cho hai điều kiện đó.

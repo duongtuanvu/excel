@@ -35,3 +35,9 @@
   .finance-print-money { display: block; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
   .finance-paper p { overflow-wrap: anywhere; }
 }
+
+.finance-beta textarea { width: 100%; max-width: 100%; resize: vertical; font: inherit; padding: .55rem; box-sizing: border-box; }
+@media print {
+  .finance-paper .finance-narrative-print { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .finance-paper .finance-narrative-print h3 { break-after: avoid; }
+}

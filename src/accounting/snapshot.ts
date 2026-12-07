@@ -1,3 +1,5 @@
+import { reviewB09Narratives } from './b09-narrative.ts';
+import type { B09Narratives } from './b09-narrative.ts';
 import { compareTradeBooks } from './tt99-trade-books.ts';
 import { financialTrendWarnings } from './anomalies.ts';
 import { reconcilePriorBalance } from './prior-balance.ts';
@@ -37,6 +39,7 @@ export type TT58SnapshotInput = {
   validationForm?: 'B01a-DNN' | 'B01b-DNN' | 'B03-DNN' | 'B03-DNN-indirect' | 'B01a+B03' | 'B01b+B03' | 'B02+B09' | 'B01a+B02+B09' | 'B01b+B02+B09' | TT133FullCheck;
   comparableStatements?: true;
   data: ReportData;
+  b09Narratives?:B09Narratives;
   tt58BookDetails?: readonly TT58BookSelection[];
   tt58ScopeConfirmed?: true;
   tradeBooks?: {sourceId:string;tsv:string;scopeConfirmed:true};
@@ -137,7 +140,11 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
       throw new Error('Chỉ đối chiếu sổ 131/331/352 trong bộ kiểm TT99 hoặc TT133 có B01 tương ứng.');
     trade=compareTradeBooks(payload.tradeBooks,payload.data,tradeForm);
   }
-  const checked = f01 || prior || payload.analytics || trade.length ? {...calculation,issues:[...calculation.issues,...(f01?.issues ?? []),...priorIssues,...analytics,...trade]} : calculation;
+  const hasB09 = (regime==='TT99'||regime==='TT133') && calculation.rows.some(row=>row.form==='B09-DN'||row.form==='B09-DNN');
+  if(payload.b09Narratives && !hasB09) throw new Error('Chỉ nhập diễn giải khi bộ báo cáo có B09 tương ứng.');
+  const narrativeIssues=hasB09 ? reviewB09Narratives(regime,payload.b09Narratives) : [];
+  const checked = f01 || prior || payload.analytics || trade.length || narrativeIssues.length
+    ? {...calculation,issues:[...calculation.issues,...(f01?.issues ?? []),...priorIssues,...analytics,...trade,...narrativeIssues]} : calculation;
   return freeze({ payload, calculation:checked, f01, obligation, checkedAt: new Date().toISOString(),
     fingerprint: await sha256(payload), release: 'DRAFT_ONLY' as const, ledgerReconciliation: 'NOT_VERIFIABLE' as const });
 }
