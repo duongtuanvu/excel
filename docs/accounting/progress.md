@@ -135,3 +135,7 @@
 - Thêm lựa chọn bộ bốn báo cáo từ TSV hoặc XLSX mẫu KySheet, phân theo biến thể B01/loại hình và B03 trực tiếp hoặc gián tiếp. Yêu cầu xác nhận cùng doanh nghiệp, kỳ và đơn vị; không tự chọn mẫu.
 - Cùng một snapshot kiểm tiền đầu/cuối kỳ và lợi nhuận trước thuế khi B03 gián tiếp, tiền/thuế trong B09, giữ các phép số học riêng từng thông tư. Chưa kiểm toàn bộ B09, F01 TT133 vẫn có chế độ riêng; dữ liệu thiếu luôn giữ trạng thái chưa xác minh.
 - Files: AccountingPanel, accounting/{report,snapshot,regimes}, test nghiệp vụ và E2E. PASS 140 unit/integration, 24 Chromium BCTC, build/typecheck. Chưa merge/deploy.
+
+## Kiểm tra: xem số đối chiếu, căn cứ và mở đúng dòng
+- Chi tiết lỗi nêu số trên báo cáo, số kỳ vọng, công thức, hướng rà soát và các ô/tệp làm căn cứ. Bấm mã chuyển đúng tab và focus dòng; F01 bản nháp mở thêm dòng nếu ở sau trang hiện tại. Không trỏ liên kết giả khi vấn đề cấp bộ hoặc chưa có dòng nguồn.
+- Files: AccountingPanel, accounting/{F01DraftTable,ReviewIssue}, test E2E. PASS build/typecheck, 25 Chromium BCTC. Không thay công thức hoặc dữ liệu đầu vào; chưa release.

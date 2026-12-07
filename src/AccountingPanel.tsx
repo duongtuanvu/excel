@@ -1,6 +1,7 @@
 import { useEffect,useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { hasValue, moneyText } from './accounting/core';
+import { ReviewIssue } from './accounting/ReviewIssue';
 import { TT58_FORMS } from './accounting/tt58';
 import { TT133_B02, TT133_B01A } from './accounting/tt133';
 import { TT133_B09 } from './accounting/tt133-b09';
@@ -99,12 +100,28 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const [snapshot, setSnapshot] = useState<TT58Snapshot | null>(null);
   const [selectedForm, setSelectedForm] = useState(TT58_FORMS[0].id);
   const [checksOnly, setChecksOnly] = useState(true);
+  const [issueTarget,setIssueTarget] = useState<string|null>(null);
+  useEffect(()=>{
+    if(!issueTarget) return;
+    const target=document.getElementById(issueTarget);
+    if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'center',inline:'nearest'});}
+    setIssueTarget(null);
+  },[issueTarget,selectedForm,f01Limit]);
+  const selectIssue = (form:string,code:string) => {
+    if(form==='F01-DNN' && snapshot?.f01) {
+      const index=snapshot.f01.rows.findIndex(row=>row.code===code);
+      if(index<0) return;
+      setF01Limit(limit=>Math.max(limit,index+1));
+    } else if(!forms.find(f=>f.id===form)?.indicators.some(item=>item.code===code)) return;
+    setSelectedForm(form);
+    setIssueTarget('finance-indicator-'+form+'-'+code);
+  };
   const now = useRef(0);
   const xlsxRead=useRef<AbortController|null>(null);
   useEffect(()=>()=>{now.current++;xlsxRead.current?.abort();},[]);
   const context: TT58Context = {start:meta.start,microEnterprise:qualification,vat,corporateTax,managementElection:election,otherLegalRequirement:law};
   const eligibility = regime === 'TT58' && meta.start ? tt58Obligation(context) : null;
-  function reset() { now.current++; setSnapshot(null); setError(''); setF01Limit(50); }
+  function reset() { now.current++; setSnapshot(null); setError(''); setF01Limit(50); setIssueTarget(null); }
   function changeMeta(event: ChangeEvent<HTMLInputElement>, field: 'company'|'address'|'start'|'end') {
     reset(); setBookScope(false); setF01Scope(false); setMeta(p => ({...p,[field]:event.target.value}));
   }
@@ -318,10 +335,10 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         <h2>Kết quả kiểm tra</h2>
         <p role="status">{snapshot.calculation.issues.filter(i=>i.status==='PASS').length} đạt · {snapshot.calculation.issues.filter(i=>i.status==='ERROR').length} lỗi · {snapshot.calculation.issues.filter(i=>i.status==='NOT_VERIFIABLE'||i.status==='REVIEW_REQUIRED').length} mục chưa xác minh. {snapshot.payload.tt58BookDetails ? 'Đã xử lý các mã có nguồn chi tiết; chưa đối chiếu toàn bộ sổ.' : 'Đối chiếu sổ: chưa thực hiện.'}</p>
         <label className="tt-check"><input type="checkbox" checked={checksOnly} onChange={e=>setChecksOnly(e.target.checked)}/> Ẩn phép kiểm tra đạt</label>
-        <ul>{snapshot.calculation.issues.filter(i=>!checksOnly || i.status!=='PASS').map((i,index)=><li key={index}>
-          <a href={'#finance-indicator-'+i.form+'-'+i.code} onClick={()=>{if (i.form !== selectedForm) setSelectedForm(i.form);}}>{i.form} · {i.code || 'Bộ mẫu'}</a> · {i.period === 'current' ? 'Hiện tại' : 'So sánh'} · {i.status}: {i.message}
-          {i.formula && ' ('+i.formula+')'} {i.difference != null && 'Lệch '+i.difference+' VND.'} <a href={i.reference.url} target="_blank" rel="noreferrer">{i.reference.section}</a>
-        </li>)}</ul>
+        <ul>{snapshot.calculation.issues.filter(i=>!checksOnly || i.status!=='PASS').map((i,index)=><ReviewIssue key={index}
+          issue={i} onSelect={i.code && (i.form==='F01-DNN' ? snapshot.f01?.rows.some(row=>row.code===i.code)
+            : forms.some(form=>form.id===i.form&&form.indicators.some(item=>item.code===i.code)))
+            ? ()=>selectIssue(i.form,i.code) : undefined}/>)}</ul>
       </section>
       <nav className="tt-actions" aria-label="Biểu mẫu">{forms.map(f=><button key={f.id} className="button" type="button" aria-pressed={selectedForm===f.id} onClick={()=>setSelectedForm(f.id)}>{f.id}</button>)}
         {snapshot.f01 && <button className="button" type="button" aria-pressed={selectedForm==='F01-DNN'} onClick={()=>setSelectedForm('F01-DNN')}>F01-DNN</button>}
@@ -332,7 +349,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       </> : <div className="finance-table" tabIndex={0} role="region" aria-label={'Bảng '+selectedForm}>
         <table><caption>{forms.find(f=>f.id===selectedForm)?.title} · BẢN NHÁP</caption>
           <thead><tr><th scope="col">Mã</th><th scope="col">Chỉ tiêu</th><th scope="col">{selectedForm.startsWith('B09')?'Cuối năm / Năm nay':selectedForm.toLowerCase().startsWith('b01')?'Số cuối năm':'Năm nay'}</th><th scope="col">{selectedForm.startsWith('B09')?'Đầu năm / Năm trước':selectedForm.toLowerCase().startsWith('b01')?'Số đầu năm':'Năm trước'}</th></tr></thead>
-          <tbody>{forms.find(f=>f.id===selectedForm)?.indicators.map(f=><tr key={f.code} id={'finance-indicator-'+selectedForm+'-'+f.code}>
+          <tbody>{forms.find(f=>f.id===selectedForm)?.indicators.map(f=><tr key={f.code} tabIndex={-1} id={'finance-indicator-'+selectedForm+'-'+f.code}>
             <th scope="row">{f.code}</th><td>{f.label}</td>{snapshot.calculation.rows.filter(r=>r.form===selectedForm&&r.code===f.code).map(r=><td key={r.period}>
               {hasValue(r.value) ? moneyText(r.value.units) : r.value.status === 'not-applicable' ? 'Không áp dụng' : 'Chưa có dữ liệu'}
               {r.value.evidence.length > 0 && <details><summary>Nguồn</summary>{r.value.evidence.map((x,i)=><p key={i}>{x.sourceId} · {x.location}</p>)}</details>}

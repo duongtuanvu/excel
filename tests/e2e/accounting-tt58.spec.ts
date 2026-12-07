@@ -460,3 +460,19 @@ test('TT133 checks B01 B02 B03 and a B09 excerpt side by side with one supplied 
   await expect(page.getByText(/B09 V.1.*B01b-DNN.110.*Lệch -1 VND/)).toBeVisible();
   await expect(page.getByRole('navigation',{name:'Biểu mẫu'}).getByRole('button')).toHaveCount(4);
 });
+
+test('validation issues disclose actual, expected and evidence and navigate to the right report row',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  const tsv=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B02-DNSN\t01\tHiện tại\t100\tDoanh thu đã chép',
+    'B02-DNSN\t02\tHiện tại\t50\tChi phí đã chép','B02-DNSN\t03\tHiện tại\t49\tLợi nhuận đã chép'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT58 TSV').setInputFiles({name:'doi-chieu.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const error=page.getByRole('listitem').filter({hasText:/Lệch -1 VND/});
+  await error.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(error.getByText('Số trên báo cáo: 49 VND')).toBeVisible();
+  await expect(error.getByText('Số đối chiếu: 50 VND')).toBeVisible();
+  await expect(error.getByText(/doi-chieu.tsv · dòng 2/)).toBeVisible();
+  await error.getByRole('link',{name:'B02-DNSN · 03'}).click();
+  await expect(page.getByRole('row',{name:/Lợi nhuận kế toán trước thuế TNDN/})).toBeFocused();
+});

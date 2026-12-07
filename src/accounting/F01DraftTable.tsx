@@ -11,7 +11,7 @@ export default function F01DraftTable({draft,limit}:{draft:F01Draft; limit?:numb
   return <table><caption>F01-DNN · Bảng cân đối tài khoản · BẢN NHÁP</caption>
     <thead><tr><th scope="col">Mã tài khoản</th><th scope="col">Tên tài khoản</th>
       {F01_COLUMNS.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead>
-    <tbody>{draft.rows.slice(0,limit).map(r=><tr key={r.code} id={limit ? 'finance-indicator-F01-DNN-'+r.code : undefined}>
+    <tbody>{draft.rows.slice(0,limit).map(r=><tr key={r.code} tabIndex={limit ? -1 : undefined} id={limit ? 'finance-indicator-F01-DNN-'+r.code : undefined}>
       <th scope="row">{r.code}</th>
       <td>{r.name}{limit && <details><summary>Nguồn</summary><p>{r.source.sourceId} · {r.source.location}</p>
         {!r.included && <p>Dòng chi tiết trình bày; không cộng vào tổng.</p>}</details>}</td>{render(r.entries)}
