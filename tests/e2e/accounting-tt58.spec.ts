@@ -234,3 +234,22 @@ test('TT133 F01 preserves blanks and gates grand totals on account scope',async(
   await expect(page.getByRole('table',{name:'Đối chiếu dòng tổng F01-DNN'})).toBeVisible();
   await expect(page.getByText(/Nợ cuối kỳ = Có cuối kỳ.*Lệch -1 VND/)).toBeVisible();
 });
+
+test('TT58 compares a reported balance to supporting cash and asset rows without substituting it',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  const type='text/tab-separated-values';
+  await page.getByLabel('Tệp báo cáo TT58 TSV').setInputFiles({name:'bao-cao.tsv',mimeType:type,buffer:Buffer.from(
+    'Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01-DNSN\t110\tHiện tại\t49\t\nB01-DNSN\t140\tHiện tại\t80\t')});
+  await page.getByText('Sổ tiền và TSCĐ TT58 (tùy chọn)',{exact:true}).click();
+  const s='Kỳ\tNhóm\tMã dòng sổ\tSố dư tiền hoặc nguyên giá\tHao mòn lũy kế\tCăn cứ\n'+
+    'Cuối năm\tTiền mặt\tQ1\t20\t\tSổ quỹ\nCuối năm\tTiền gửi không kỳ hạn\tNH1\t30\t\tSổ tiền\n'+
+    'Cuối năm\tTSCĐ\tC1\t100\t20\tSổ TSCĐ';
+  await page.getByLabel('Tệp chi tiết sổ TT58').setInputFiles({name:'chi-tiet.tsv',mimeType:type,buffer:Buffer.from(s)});
+  const run=page.getByRole('button',{name:'Kiểm tra số học'});
+  await expect(run).toBeDisabled();
+  await page.getByRole('checkbox',{name:/Đã đối chiếu cùng doanh nghiệp/}).check();
+  await run.click();
+  await expect(page.getByText(/Tiền = tiền mặt \+ tiền gửi không kỳ hạn.*Lệch -1 VND/)).toBeVisible();
+  await expect(page.getByRole('table',{name:/tình hình tài chính/i}).getByRole('cell',{name:/^49/})).toBeVisible();
+});

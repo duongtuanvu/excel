@@ -1,3 +1,5 @@
+import { mergeTT58BookDetails } from './tt58-ledger-bridge.ts';
+import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
 import type { ReportData } from './core.ts';
 import { tt133DraftForms, buildTT133Draft, validateTT99BaseIncome, validateTT99Statement, buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance, validateTT133DirectCashFlow, validateTT133IndirectCashFlow, validateTT133CashFlowAgainstBalance } from './report.ts';
 import { REGIMES, periodStartAllowed, tt58Obligation } from './regimes.ts';
@@ -22,6 +24,8 @@ export type TT58SnapshotInput = {
   validationForm?: 'B01a-DNN' | 'B01b-DNN' | 'B03-DNN' | 'B03-DNN-indirect' | 'B01a+B03' | 'B01b+B03';
   comparableStatements?: true;
   data: ReportData;
+  tt58BookDetails?: readonly TT58BookSelection[];
+  tt58ScopeConfirmed?: true;
 };
 
 function canonical(value: unknown): string {
@@ -57,12 +61,14 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
   if (paired && input.comparableStatements !== true)
     throw new Error('Chỉ đối chiếu hai báo cáo của cùng doanh nghiệp, kỳ và đơn vị trình bày.');
   const regime = regimeFor(input);
+  if(input.tt58BookDetails && (regime!=='TT58'||input.tt58ScopeConfirmed!==true))
+    throw new Error('Cần xác nhận cùng đơn vị, kỳ và đủ phạm vi sổ chi tiết TT58.');
   if (input.tt133Draft && (!input.metadata.company.trim() || !input.metadata.address.trim() ||
       !isFullAnnualPeriod('TT133',input.metadata.start,input.metadata.end)))
     throw new Error('TT133: cần đủ tên, địa chỉ và kỳ hợp lệ dài 12 tháng.');
   const payload = { ...structuredClone(input), regime, ruleset: REGIMES[regime].ruleset };
   const calculation = payload.mode === 'compile'
-    ? (payload.tt133Draft ? buildTT133Draft(payload.data,payload.tt133Draft.balance,payload.tt133Draft.includeCash,payload.tt133Draft.cashMethod) : buildTT58(payload.data))
+    ? (payload.tt133Draft ? buildTT133Draft(payload.data,payload.tt133Draft.balance,payload.tt133Draft.includeCash,payload.tt133Draft.cashMethod) : buildTT58(payload.tt58BookDetails ? mergeTT58BookDetails(payload.data,payload.tt58BookDetails) : payload.data))
     : regime === 'TT99' ? (payload.tt99Check && payload.tt99Check !== 'income'
       ? validateTT99Statement(payload.data,payload.tt99Check) : validateTT99BaseIncome(payload.data))
     : regime === 'TT133'
@@ -72,7 +78,7 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
         : payload.validationForm === 'B03-DNN-indirect' ? validateTT133IndirectCashFlow(payload.data)
         : payload.validationForm === 'B03-DNN' ? validateTT133DirectCashFlow(payload.data)
         : validateTT133BaseIncome(payload.data))
-      : validateTT58(payload.data);
+      : validateTT58(payload.data,payload.tt58BookDetails);
   const obligation = payload.context ? tt58Obligation(payload.context) : null;
   return freeze({ payload, calculation, obligation, checkedAt: new Date().toISOString(),
     fingerprint: await sha256(payload), release: 'DRAFT_ONLY' as const, ledgerReconciliation: 'NOT_VERIFIABLE' as const });

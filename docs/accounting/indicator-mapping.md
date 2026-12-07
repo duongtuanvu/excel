@@ -55,3 +55,8 @@ Mục 2.4.4.4, Công báo 1103+1104 tr.56: B03 mã 60 hiện tại đối chiế
 ### TT133 B03-DNN gián tiếp và F01-DNN
 - [Mẫu B03-DNN gián tiếp, Công báo 1105+1106 tr.8](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=7). Theo công thức ghi rõ trong mục 2.4.4.1.2 (Công báo 1103+1104 tr.45–51), 02 = tổng 03–08, 09 = tổng 10–18, 20 = 01+02+09. Không tự đổi công thức do tên hàng 09 dễ gây nhầm; chưa đối chiếu khác biệt giao diện HTKK. Mã 01 lấy B02 mã 50 cùng kỳ. Các luồng còn lại theo mẫu chung B03-DNN.
 - [Phụ lục 2 III, F01-DNN, Công báo 1105+1106 tr.32](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=31). Sáu cột là đầu kỳ/phát sinh/cuối kỳ theo Nợ/Có. Đối chiếu số thuần mỗi tài khoản; không ép một tài khoản không thể có đồng thời số dư hai bên trong dữ liệu chi tiết. So tổng Nợ/Có trên tập tài khoản kép đầy đủ và không trùng. Cờ cộng chỉ là metadata TSV KySheet, không phải cột mẫu pháp lý.
+
+### TT58: đối chiếu chi tiết sổ tiền và TSCĐ
+- Công báo 323 tr.108, Điều 10.2.2.1.b1: 110 chỉ cộng tiền mặt và tiền gửi không kỳ hạn; không đưa tiền gửi có kỳ hạn vào 110 (xem 150). 140 cộng nguyên giá trừ hao mòn lũy kế theo từng tài sản.
+- Mẫu chuẩn hóa KySheet là chứng cứ do người dùng chép/phân loại, không phải mẫu pháp lý hoặc parser của phần mềm kế toán. Khóa theo kỳ, nhóm và mã dòng; cần xác nhận cùng doanh nghiệp, kỳ, đơn vị và đủ phạm vi. Ô chưa có số không được quy 0; nhóm không có số dư cần khai 0 có căn cứ nếu đưa mã 110 vào.
+- Khi lập: chỉ dùng chi tiết cho mã/kỳ chưa nhập tổng; có cả hai thì báo trùng, không tự ghép. Khi kiểm: so số chi tiết với số đã lập, không ghi đè. Mỗi tổng giữ căn cứ của từng dòng. Chưa đối chiếu các sổ còn lại hoặc tuyên bố đủ điều kiện nộp.

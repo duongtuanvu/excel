@@ -5,7 +5,7 @@ export type Period = 'current' | 'comparison';
 export const PERIODS = ['current', 'comparison'] as const;
 export type EvidenceRef = { sourceId: string; location: string };
 export type Observation =
-  | { status: 'value'; text: string; evidence: EvidenceRef }
+  | { status: 'value'; text: string; evidence: EvidenceRef; supporting?: readonly EvidenceRef[] }
   | { status: 'no-activity'; evidence: EvidenceRef }
   | { status: 'not-applicable'; evidence: EvidenceRef }
   | { status: 'missing' };
@@ -31,7 +31,8 @@ export function amount(observation?: Observation): Amount {
   if (!observation || observation.status === 'missing') return missing;
   const e = observation.evidence;
   if (!e.sourceId.trim() || !e.location.trim()) throw new Error('Thiếu nguồn hoặc vị trí đối chiếu.');
-  const evidence = [e];
+  const evidence = [e, ...(observation.status === 'value' ? observation.supporting ?? [] : [])];
+  if (evidence.some(ref=>!ref.sourceId.trim() || !ref.location.trim())) throw new Error('Thiếu nguồn hoặc vị trí đối chiếu.');
   if (observation.status === 'not-applicable') return { status: 'not-applicable', evidence };
   return observation.status === 'no-activity'
     ? { status: 'no-activity', units: 0n, evidence }

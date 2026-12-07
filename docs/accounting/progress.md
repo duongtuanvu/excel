@@ -78,3 +78,9 @@
 - F01-DNN: nhập mẫu TSV cục bộ, kiểm số dư đầu + biến động = số dư cuối theo giá trị Nợ trừ Có từng dòng; kiểm 6 tổng và 3 quan hệ Nợ/Có khi phạm vi đủ và không cộng trùng. Ô trống/thiếu nguồn không thành 0. Bảo toàn số lớn và lỗi có tên tệp/dòng gốc. Chưa tự lập/nộp F01 từ sổ.
 - Nguồn: TT133 Công báo 1103+1104 mục 2.4.4.1.2 tr.45–51; 1105+1106 Phụ lục 2, mẫu B03 gián tiếp và F01. Căn cứ chi tiết xem indicator-mapping.md.
 - Files: src/accounting/{tt133-b03,tt133-f01,F01Panel,report,regimes,snapshot}, src/AccountingPanel.tsx, tests/accounting-f01.test.ts, tests/accounting-regimes-workflow.test.ts, tests/e2e/accounting-tt58.spec.ts. 122 unit/integration PASS; CI chưa xác nhận. Chưa nghiệm thu B09 và đối chiếu sổ; không merge hoặc deploy.
+
+## TT58: thêm nguồn chi tiết và đối chiếu hai chỉ tiêu B01
+- Nhập tùy chọn TSV cho tiền và TSCĐ: cộng tiền mặt/tiền gửi không kỳ hạn, tính giá trị còn lại theo từng TSCĐ. Bao phủ cột cuối/đầu năm độc lập. Đọc cục bộ, dùng BigInt và giữ bằng chứng từng dòng. Bắt mã trùng, thiếu nhóm, hao mòn không hợp lệ và nhập trùng tổng với chi tiết; số báo cáo kiểm độc lập không bị ghi đè.
+- Căn cứ Điều 10.2.2.1.b1, Công báo 323 tr.108. Chỉ xử lý nguồn đã được người dùng phân loại và xác nhận; chưa nhập định dạng gốc của phần mềm kế toán, chưa hỗ trợ cả hệ sổ.
+- Files: src/accounting/{core,report,snapshot,regimes,tt58-ledger-bridge,TT58DraftPrint}, src/AccountingPanel.tsx, tests/accounting-tt58-books.test.ts và E2E. Local 124 unit/integration, 15 Chromium BCTC, typecheck và Vite đều PASS; kiểm WebKit qua CI.
+- Tiếp theo không chờ HTKK: TT133 B09 và lập F01 từ dữ liệu đã xác minh; mở rộng nguồn và đối chiếu TT58 theo từng sổ; TT99 đối chiếu B01/B02/B03 với nhau và kiểm B09. Chỉ bật XML khi từng bộ đã round-trip thật.

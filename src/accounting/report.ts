@@ -1,3 +1,4 @@
+import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
 import { TT99_B01, TT99_B01_STOCK } from './tt99-b01.ts';
 import { TT99_B03_DIRECT, TT99_B03_INDIRECT } from './tt99-b03.ts';
 import { TT99_B02 } from './tt99-b02.ts';
@@ -116,9 +117,13 @@ export const validateTT133BaseIncome = (report: ReportData) => ({
 } as const);
 
 /** Independent arithmetic pass. Does not attest agreement with any ledger or correctness of the selected regime. */
-export function validateTT58(report: ReportData) {
+export function validateTT58(report: ReportData,bookDetails:readonly TT58BookSelection[] = []) {
   const result = inspect(tt58, report, 'validate');
-  return { ...result, ledgerReconciliation: 'NOT_VERIFIABLE' } as const;
+  const checks = bookDetails.map(({code,period,observation})=>compare({
+    id:'TT58_BOOK_RECONCILIATION',form:'B01-DNSN',code,period,
+    reference:tt58Ref('Điều 10.2.2.1.b1',108),formula:code==='110'?'Tiền = tiền mặt + tiền gửi không kỳ hạn':'TSCĐ = nguyên giá − hao mòn lũy kế',
+  },result.rows.find(r=>r.form==='B01-DNSN'&&r.code===code&&r.period===period)?.value ?? missing,amount(observation)));
+  return { ...result,issues:[...result.issues,...checks],ledgerReconciliation: 'NOT_VERIFIABLE' } as const;
 }
 
 const tt133ClassifiedBalance: FormSet = {forms:[TT133_B01B],reference:TT133_B01B.indicators[0].reference,

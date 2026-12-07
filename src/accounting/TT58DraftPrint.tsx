@@ -25,7 +25,7 @@ export default function TT58DraftPrint({snapshot}: {snapshot: TT58Snapshot}) {
     </section>)}
     <section>
       <h2>Kiểm tra bản nháp</h2>
-      <p>Chưa đối chiếu sổ. Snapshot SHA-256: {snapshot.fingerprint}</p>
+      <p>Chưa đối chiếu đầy đủ sổ. Snapshot SHA-256: {snapshot.fingerprint}</p>
       {snapshot.calculation.issues.filter(i=>i.status!=='PASS').map((i,index)=><p key={index}>
         {i.form} {i.code} · {i.period === 'current' ? 'Hiện tại' : 'So sánh'} · {i.status}: {i.message} {i.difference != null && 'Lệch '+i.difference+' VND.'}
       </p>)}
