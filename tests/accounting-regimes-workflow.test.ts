@@ -268,8 +268,11 @@ test('TT99 B09 adds only period construction revenue and keeps property-disposal
   const data={'B02-DN':{current:report({'01':'145','02':'5','21':'-5'})},
     'B09-DN':{current:report(values)}};
   const draft=buildTT99Draft(data,{companyType:'ordinary',cashMethod:'direct',eligibleAndGoingConcern:true,includeNotes:true});
-  assert.deepEqual(draft.issues.filter(i=>i.id==='TT99_B09_INCOME'&&i.period==='current').map(i=>[i.code,i.actual,i.status]),
+  const results=draft.issues.filter(i=>i.id==='TT99_B09_INCOME'&&i.period==='current');
+  assert.deepEqual(results.filter(i=>['VII1.T','VII2.T','VII4.T'].includes(i.code)).map(i=>[i.code,i.actual,i.status]),
     [['VII1.T','145','PASS'],['VII2.T','5','PASS'],['VII4.T','-5','PASS']]);
+  for(const omitted of ['VII3.T','VII5.T'])
+    assert.equal(results.find(i=>i.code===omitted)?.status,'NOT_VERIFIABLE');
   const wrong=validateTT99Statement({...data,'B09-DN':{current:report({...values,'VII1.T':'1045','VII4.T':'-4'})}},'set-notes');
   assert.ok(wrong.issues.some(i=>i.id==='FORMULA'&&i.code==='VII1.T'&&i.difference==='900'));
   assert.ok(wrong.issues.some(i=>i.id==='TT99_B09_INCOME'&&i.code==='VII4.T'&&i.difference==='1'));
@@ -317,4 +320,24 @@ test('TT99 B09 V.9–V.11 reconciles gross, signed depreciation and net independ
   assert.ok(calculation.issues.some(i=>i.id==='INVALID_SIGN'&&i.code==='V9.D'&&i.period==='comparison'));
   assert.ok(calculation.issues.some(i=>i.id==='FORMULA'&&i.code==='V10.N'&&i.difference==='1'));
   assert.equal(tie('229')?.evidence.length,2);
+});
+
+test('TT99 VII.3 and VII.5 match B02 independently of property disposals and separate financial income',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,items:Record<string,string>)=>Object.fromEntries(Object.entries(items).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  const result=validateTT99Statement({
+    'B02-DN':{current:obs('B02',{'11':'171','21':'900','22':'20'}),comparison:obs('B02 năm trước',{'11':'5','22':'1'})},
+    'B09-DN':{current:obs('B09',{'VII3.1':'150','VII3.2':'20','VII3.3':'5','VII3.4':'4','VII3.5':'1',
+      'VII3.6':'-1','VII3.7':'8','VII3.T':'171','VII4.T':'900',
+      'VII5.1':'11','VII5.2':'1','VII5.3':'0','VII5.4':'3','VII5.5':'4','VII5.6':'2','VII5.7':'0','VII5.T':'21'}),
+      comparison:obs('B09 năm trước',{'VII3.T':'6'})},
+  },'set-notes');
+  const link=(code:string,period='current')=>result.issues.find(i=>i.id==='TT99_B09_INCOME'&&i.code===code&&i.period===period);
+  assert.equal(link('VII3.T')?.status,'PASS');
+  assert.equal(link('VII3.T','comparison')?.difference,'1');
+  assert.equal(link('VII5.T')?.difference,'1');
+  assert.equal(link('VII5.T','comparison')?.status,'NOT_VERIFIABLE');
+  assert.ok(result.issues.some(i=>i.id==='FORMULA'&&i.code==='VII3.T'&&i.period==='current'&&i.status==='PASS'));
+  assert.deepEqual(link('VII5.T')?.evidence.map(e=>e.sourceId),['B09','B02']);
 });

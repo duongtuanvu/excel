@@ -28,6 +28,7 @@ const incomeRef=(section:string,page:number):LegalReference=>({
   url:'https://congbao.chinhphu.vn/tai-ve-van-ban-so-99-2025-tt-btc-46529-59652?format=pdf#page='+(page-1),
 });
 const goods=incomeRef('VII.1a',86), deduct=incomeRef('VII.2',87), re=incomeRef('VII.4',88);
+const cogs=incomeRef('VII.3',87), finance=incomeRef('VII.5',88);
 const pretax:LegalReference={...t,page:91,url:t.url.replace('#page=91','#page=90')};
 
 const receivable=incomeRef('V.3 · giá trị ghi sổ',59);
@@ -71,11 +72,28 @@ export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích ti�
   item('VII2.2','VII.2 · Giảm giá hàng bán',deduct),
   item('VII2.3','VII.2 · Hàng bán bị trả lại',deduct),
   total('VII2.T','VII.2 · Cộng các khoản giảm trừ doanh thu',deduct,['VII2.1','VII2.2','VII2.3']),
+  item('VII3.1','VII.3 · Giá vốn của sản phẩm, hàng hóa đã bán (không gồm bán, thanh lý BĐSĐT)',cogs),
+  item('VII3.2','VII.3 · Giá vốn dịch vụ đã cung cấp, gồm dịch vụ xây dựng',cogs),
+  item('VII3.3','VII.3 · Giá trị hàng tồn kho mất mát trong kỳ',cogs),
+  item('VII3.4','VII.3 · Hao hụt tồn kho ngoài định mức',cogs),
+  item('VII3.5','VII.3 · Chi phí sản xuất vượt mức bình thường tính trực tiếp vào giá vốn',cogs),
+  item('VII3.6','VII.3 · Dự phòng giảm giá tồn kho, tài sản sản sinh học trong giá vốn (giữ dấu số nguồn)',cogs),
+  item('VII3.7','VII.3 · Các khoản ghi giảm giá vốn (trị số dương)',cogs,'non-negative'),
+  {code:'VII3.T',label:'VII.3 · Cộng giá vốn hàng bán',reference:cogs,
+    terms:[...Array.from({length:6},(_,i)=>({code:'VII3.'+(i+1),sign:1 as const})),{code:'VII3.7',sign:-1}]},
   item('VII4.1','VII.4 · Doanh thu bán, thanh lý bất động sản đầu tư',re),
   item('VII4.2','VII.4 · Giá trị còn lại của bất động sản đầu tư (trị số dương)',re,'non-negative'),
   item('VII4.3','VII.4 · Chi phí nhượng bán, thanh lý bất động sản đầu tư (trị số dương)',re,'non-negative'),
   {code:'VII4.T',label:'VII.4 · Lãi/lỗ từ bán, thanh lý bất động sản đầu tư',reference:re,
     terms:[{code:'VII4.1',sign:1},{code:'VII4.2',sign:-1},{code:'VII4.3',sign:-1}]},
+  item('VII5.1','VII.5 · Lãi tiền gửi, tiền cho vay',finance),
+  item('VII5.2','VII.5 · Lãi do bán, thanh lý các khoản đầu tư tài chính',finance),
+  item('VII5.3','VII.5 · Cổ tức, lợi nhuận được chia bằng tiền hoặc tài sản phi tiền tệ',finance),
+  item('VII5.4','VII.5 · Lãi chênh lệch tỷ giá',finance),
+  item('VII5.5','VII.5 · Lãi bán hàng trả chậm, trả góp',finance),
+  item('VII5.6','VII.5 · Chiết khấu thanh toán được hưởng',finance),
+  item('VII5.7','VII.5 · Doanh thu hoạt động tài chính khác',finance),
+  total('VII5.T','VII.5 · Cộng doanh thu hoạt động tài chính',finance,['VII5.1','VII5.2','VII5.3','VII5.4','VII5.5','VII5.6','VII5.7']),
   item('VII11.P','VII.11 · Lợi nhuận kế toán trước thuế',pretax),
   item('VII11.C','VII.11 · Chi phí thuế TNDN hiện hành',t),
   item('VII11.D','VII.11 · Chi phí thuế TNDN hoãn lại',t),

@@ -207,3 +207,7 @@
 - Kiểm số đầu/cuối năm của bảy nhóm tồn kho trước dự phòng với mã 141 trên cả hai B01, không lấy mã 140 sau dự phòng. Kiểm ba nhóm xây dựng cơ bản dở dang với B01a.170 hoặc B01b.240; không gộp chi phí sản xuất dở dang.
 - Căn cứ Phụ lục 2 Công báo 1105+1106 tr.12/14 và hướng dẫn B01 Công báo 1103+1104. Files: accounting/{tt133-b09-inventory-cip,tt133-b09,report,regimes}, tài liệu và test.
 - PASS 159 unit/integration, 3 ca Chromium có thay đổi, typecheck/Vite và Wrangler dry-run. Kiểm với tệp mô phỏng, chưa xác minh mẫu MISA/FAST nguyên bản. Không merge/deploy.
+
+## TT99 B09 VII.3/VII.5: giá vốn và doanh thu tài chính
+- Kiểm tổng giá vốn sau khoản ghi giảm với B02.11 và bảy nhóm doanh thu tài chính với B02.22, riêng từng năm. Không gộp lãi/lỗ thanh lý BĐSĐT, không tự tính lại chênh lệch tỷ giá.
+- Căn cứ Công báo 1577+1578 tr.87–88 và 1579+1580 tr.91–92. PASS 160 unit/integration, ca Chromium mới và typecheck/Vite. CI [batch bố cục XLSX](https://github.com/duongtuanvu/excel/actions/runs/47755221587) đã PASS; các batch mới hơn có kiểm riêng.

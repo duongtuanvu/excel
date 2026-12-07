@@ -680,3 +680,19 @@ test('TT133 B09 V.4 reconciles gross and not net inventory on both the report an
   await expect(issue.getByText(/tk-tt133.tsv.*Tổng thuyết minh/)).toBeVisible();
   await expect(issue.getByText('Số đối chiếu: 90 VND')).toBeVisible();
 });
+
+test('TT99 B09 VII.3 compares cost of sales separately from disposal of investment property',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const report=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B02-DN\t11\tHiện tại\t171\tSổ giá vốn',
+    'B02-DN\t21\tHiện tại\t900\tLãi bán BĐSĐT','B09-DN\tVII3.T\tHiện tại\t170\tThuyết minh giá vốn',
+    'B09-DN\tVII4.T\tHiện tại\t900\tThuyết minh BĐSĐT'];
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'gia-von.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(report.join('\n'))});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B09 VII3.T = B02.11.*Lệch -1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/gia-von.tsv.*Thuyết minh giá vốn/)).toBeVisible();
+});
