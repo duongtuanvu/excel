@@ -1,3 +1,4 @@
+import { TT133_B09_PROPERTY_TIES, TT133_B09_OTHER_PAYABLE } from './tt133-b09-property.ts';
 import { TT99_B09_PROPERTY_REF, TT99_B09_PROPERTY_TIES, TT99_B09_OTHER_PAYABLE_TIES } from './tt99-b09-property.ts';
 import { TT99_B09_TAX_DIVIDEND_TIES } from './tt99-b09-tax-dividends.ts';
 import { TT133_B09_TAX_EQUITY_TIES } from './tt133-b09-tax-equity.ts';
@@ -186,7 +187,7 @@ const tt133Notes: FormSet = {forms:[TT133_B02,TT133_B09],reference:TT133_B09_REF
 function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(r=>r.form===form&&r.code===code&&r.period===period)?.value ?? missing;
   const coverage:Issue = {id:'B09_PARTIAL_SCOPE',form:'B09-DNN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ tiền, công nợ, tồn kho, xây dựng dở dang, tài sản cố định, số dư vay, dự phòng, thuế phải nộp, vốn chủ sở hữu, cùng các bảng số liệu đã liệt kê ở mục VI; không kiểm tra được toàn bộ bản thuyết minh.'};
+    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ tiền, công nợ, tồn kho, xây dựng dở dang, tài sản cố định, bất động sản đầu tư, số dư vay, dự phòng, thuế phải nộp, vốn chủ sở hữu, cùng các bảng số liệu đã liệt kê ở mục VI; không kiểm tra được toàn bộ bản thuyết minh.'};
   const checks=[coverage];
   for(const period of PERIODS) {
     for(const [noteCode,formCode] of [['VI1.T','01'],['VI2.T','02'],['VI3.T','11'],['VI4.T','21']] as const)
@@ -265,6 +266,37 @@ function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issu
       if(loan.status!=='missing') checks.push({id:'TT133_B09_LOAN_SCOPE',form:'B09-DNN',code:'V11.T',period,
         status:'NOT_VERIFIABLE',reference:TT133_B09_DEBT_REF,evidence:loan.evidence,
         message:'Chưa đối chiếu vay và thuê tài chính với B01: chỉ tiêu B01 có thể gồm cổ phiếu ưu đãi bắt buộc mua lại, cần nguồn tách riêng.'});
+    }
+    if(balanceId) {
+      for(const {simple,classified,terms,reference} of TT133_B09_PROPERTY_TIES) {
+        const code=balanceId==='B01a-DNN'?simple:classified;
+        const actual=read(balanceId,code,period);
+        const parts=terms.map(term=>read('B09-DNN',term.code,period));
+        if(actual.status==='missing'&&parts.every(part=>part.status==='missing')) continue;
+        const rule={id:'TT133_B09_INVESTMENT_PROPERTY',form:balanceId,code,period,reference,
+          formula:balanceId+'.'+code+' = '+terms.map(term=>(term.sign<0?'−':'')+'B09 '+term.code).join(' + ')};
+        const evidence=parts.flatMap(part=>part.evidence);
+        try {
+          const expected=parts.some(part=>hasValue(part)&&part.units<0n)?{status:'missing' as const,evidence}:
+            exactTotal(terms,key=>read('B09-DNN',key,period));
+          checks.push(compare(rule,actual,expected));
+        } catch {
+          checks.push({...rule,status:'ERROR',message:'Tổng bất động sản đầu tư vượt giới hạn số.',evidence});
+        }
+      }
+      const payable=read('B09-DNN','V9.C',period);
+      const {simple,classified,reference}=TT133_B09_OTHER_PAYABLE;
+      const codes=balanceId==='B01a-DNN'?simple:classified;
+      const evidence=[...payable.evidence,...codes.flatMap(code=>read(balanceId,code,period).evidence)];
+      if(payable.status!=='missing'||codes.some(code=>read(balanceId,code,period).status!=='missing')) {
+        const rule={id:'TT133_B09_OTHER_PAYABLE',form:'B09-DNN',code:'V9.C',period,reference,
+          formula:'B09 V9.C = '+codes.map(code=>balanceId+'.'+code).join(' + ')};
+        try {
+          checks.push(compare(rule,payable,exactTotal(codes.map(code=>({code,sign:1})),code=>read(balanceId,code,period))));
+        } catch {
+          checks.push({...rule,status:'ERROR',message:'Tổng phải trả khác vượt giới hạn số.',evidence});
+        }
+      }
     }
     if(balanceId) for(const {code,simple,classified,reference} of TT133_B09_TAX_EQUITY_TIES) {
       const codes:readonly string[]=balanceId==='B01a-DNN'?simple:classified;

@@ -316,3 +316,26 @@ test('TT133 B09 V.10 and V.13a check balance-sheet tax and equity, preserving si
     assert.ok(result.issues.some(i=>i.id==='FORMULA'&&i.code==='V13.T'&&i.status==='PASS'));
   }
 });
+
+test('TT133 B09 keeps transferred accumulated depreciation separate and reconciles other payables by B01 variant',async()=>{
+  const {validateTT133NotesAgainstIncome}=await import('../src/accounting/report.ts');
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId,location:code}} as const]));
+  for(const form of ['B01a-DNN','B01b-DNN'] as const){
+    const simple=form==='B01a-DNN';
+    const net=simple?'160':'230', depreciation=simple?'162':'232';
+    const {issues}=validateTT133NotesAgainstIncome({
+      [form]:{current:obs(form,{[net]:'124',[depreciation]:'-20',...(simple?{'315':'8'}:{'415':'3','424':'5'})}),
+        comparison:obs(form,simple?{}:{'415':'3'})},
+      'B09-DNN':{current:obs('B09',{'V6.R.G':'100','V6.R.D':'20','V6.R.N':'80','V6.H.G':'65','V6.H.D':'15',
+        'V6.H.L':'5','V6.H.N':'45','V9.C.1':'2','V9.C.2':'1','V9.C.3':'5','V9.C':'8'}),
+        comparison:obs('B09 đầu năm',{'V9.C':'3'})},
+    },form);
+    const pick=(id:string,code:string,period='current')=>issues.find(i=>i.id===id&&i.code===code&&i.period===period);
+    assert.equal(pick('FORMULA','V6.H.N')?.status,'PASS');
+    assert.equal(pick('TT133_B09_INVESTMENT_PROPERTY',net)?.difference,'-1');
+    assert.equal(pick('TT133_B09_INVESTMENT_PROPERTY',depreciation)?.status,'PASS');
+    assert.equal(pick('TT133_B09_OTHER_PAYABLE','V9.C')?.status,'PASS');
+    assert.equal(pick('TT133_B09_OTHER_PAYABLE','V9.C','comparison')?.status,'NOT_VERIFIABLE');
+  }
+});

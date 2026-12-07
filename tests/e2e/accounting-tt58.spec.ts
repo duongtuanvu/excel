@@ -924,3 +924,19 @@ test('TT99 B09 V.13 shows property impairment as a deduction from B01 gross and 
   await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
   await expect(issue.getByText(/bat-dong-san.tsv.*Tổn thất gốc B09/)).toBeVisible();
 });
+
+test('TT133 B09 V.9c checks all B01b maturities without assuming a blank amount is zero',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01b+B02+B09');
+  const rows=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01b-DNN\t415\tHiện tại\t30\tPhải trả ngắn hạn',
+    'B01b-DNN\t424\tHiện tại\t50\tPhải trả dài hạn','B09-DNN\tV9.C\tHiện tại\t81\tTổng B09',
+    'B01b-DNN\t415\tSo sánh\t12\tSố đầu năm','B09-DNN\tV9.C\tSo sánh\t12\tTổng đầu năm B09'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'phai-tra-khac.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(rows)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B09 V9.C = B01b-DNN.415 \+ B01b-DNN.424.*Lệch 1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/phai-tra-khac.tsv.*Phải trả dài hạn/)).toBeVisible();
+  await expect(page.getByText(/NOT_VERIFIABLE.*B09 V9.C = B01b-DNN.415 \+ B01b-DNN.424/)).toBeVisible();
+});

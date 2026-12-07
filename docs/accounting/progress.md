@@ -275,3 +275,8 @@
 - TT99 ruleset v22: đã bổ sung B09 V.12.2, V.13 và V.21. Kiểm B01.233–235, .240–242, .320/.338, giữ cột đầu/cuối năm và bằng chứng; tổn thất BĐSĐT chờ tăng giá không gộp vào hao mòn cho thuê. Chưa kiểm biến động, giải trình hay đầy đủ B09.
 - Files: AccountingPanel, accounting/{regimes,report,tt99-b09,tt99-b09-property}, tài liệu chỉ tiêu và test. Căn cứ Công báo 1577+1578 tr.69–71, 75–76; 1579+1580 tr.70–71, 79–82.
 - PASS: 175 unit/integration, 3 E2E Chromium liên quan, typecheck và build local. WebKit local không khởi chạy do thiếu thư viện hệ thống; kiểm qua CI, không báo PASS trước khi CI trả kết quả. Không merge/deploy; XML/HTKK để sau.
+
+### 2026-12-07 · TT133: BĐSĐT và phải trả khác từ thuyết minh
+- TT133 ruleset v22: V.6 kiểm giá trị còn lại gồm hao mòn chuyển nhóm/tổn thất của BĐSĐT chờ tăng giá, chỉ đối chiếu hao mòn đang cho thuê với B01; V.9c kiểm tổng phải trả khác với B01a và B01b, không đếm lại dòng con/nợ quá hạn. Chưa kiểm phát sinh hai bảng.
+- Files: accounting/{regimes,report,tt133-b09,tt133-b09-property}, tài liệu và test. Đã đọc mẫu chính thức và hướng dẫn Công báo 1103+1104, 1105+1106.
+- PASS: 176 unit/integration, typecheck/build local và 3 E2E Chromium liên quan. WebKit chờ CI. Tài liệu MISA công khai tìm được là hướng dẫn hoặc mẫu sổ, không phải tệp xuất BCTC gốc. Chưa merge/deploy.

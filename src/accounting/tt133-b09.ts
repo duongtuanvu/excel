@@ -1,3 +1,4 @@
+import { TT133_B09_PROPERTY } from './tt133-b09-property.ts';
 import { TT133_B09_TAX_EQUITY } from './tt133-b09-tax-equity.ts';
 import { TT133_B09_LIABILITIES } from './tt133-b09-liabilities.ts';
 import { TT133_OTHER_BALANCE_NOTES } from './tt133-b09-inventory-cip.ts';
@@ -49,6 +50,7 @@ export const TT133_B09:Form = {
     total('V1.T','V.1 · Cộng tiền và tương đương tiền',['V1.1','V1.2','V1.3'],TT133_B09_CASH_REFERENCE),
     ...TT133_B09_TRADE_TIES.map(({code,label,reference})=>item(code,label,'Số dư theo đối tượng, không cộng lại dòng trong đó',reference,'non-negative')),
     ...TT133_FIXED_NOTES,
+    ...TT133_B09_PROPERTY,
     ...TT133_OTHER_BALANCE_NOTES,
     ...TT133_B09_LIABILITIES,
     ...TT133_B09_TAX_EQUITY,
