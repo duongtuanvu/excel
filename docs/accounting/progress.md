@@ -84,3 +84,8 @@
 - Căn cứ Điều 10.2.2.1.b1, Công báo 323 tr.108. Chỉ xử lý nguồn đã được người dùng phân loại và xác nhận; chưa nhập định dạng gốc của phần mềm kế toán, chưa hỗ trợ cả hệ sổ.
 - Files: src/accounting/{core,report,snapshot,regimes,tt58-ledger-bridge,TT58DraftPrint}, src/AccountingPanel.tsx, tests/accounting-tt58-books.test.ts và E2E. Local 124 unit/integration, 15 Chromium BCTC, typecheck và Vite đều PASS; kiểm WebKit qua CI.
 - Tiếp theo không chờ HTKK: TT133 B09 và lập F01 từ dữ liệu đã xác minh; mở rộng nguồn và đối chiếu TT58 theo từng sổ; TT99 đối chiếu B01/B02/B03 với nhau và kiểm B09. Chỉ bật XML khi từng bộ đã round-trip thật.
+
+## TT99: kiểm tra chéo một bộ B01/B02/B03
+- Một TSV kiểm được số học từng mẫu và đối chiếu tiền đầu/cuối năm, cùng lợi nhuận trước thuế nếu B03 gián tiếp. Có 4 tổ hợp theo loại hình và phương pháp; không tự chọn, không dùng số năm trước làm số hiện tại và không thay số báo cáo.
+- Nguồn: Phụ lục IV, Công báo 1581+1582 mục 4.1 và 4.4; xem indicator-mapping.md. Giữ NOT_VERIFIABLE khi thiếu một vế, đúng mẫu không đồng nghĩa đã đối chiếu sổ.
+- Files: src/accounting/{report,snapshot,regimes}.ts, src/AccountingPanel.tsx, tests/accounting-regimes-workflow.test.ts, tests/e2e/accounting-tt58.spec.ts. 125 unit/integration, 16 Chromium BCTC, build và Wrangler dry-run PASS. Chưa có đối chiếu B09, nghiệm thu đủ bộ hoặc HTKK.

@@ -1,7 +1,7 @@
 import { mergeTT58BookDetails } from './tt58-ledger-bridge.ts';
 import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
 import type { ReportData } from './core.ts';
-import { tt133DraftForms, buildTT133Draft, validateTT99BaseIncome, validateTT99Statement, buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance, validateTT133DirectCashFlow, validateTT133IndirectCashFlow, validateTT133CashFlowAgainstBalance } from './report.ts';
+import { isTT99Check, isTT99Bundle, tt133DraftForms, buildTT133Draft, validateTT99BaseIncome, validateTT99Statement, buildTT58, validateTT58, validateTT133BaseIncome, validateTT133BaseBalance, validateTT133ClassifiedBalance, validateTT133DirectCashFlow, validateTT133IndirectCashFlow, validateTT133CashFlowAgainstBalance } from './report.ts';
 import { REGIMES, periodStartAllowed, tt58Obligation } from './regimes.ts';
 import type { Regime, TT58Context } from './regimes.ts';
 import type { TT133DraftBalance, CashMethod133, TT99Check } from './report.ts';
@@ -52,14 +52,14 @@ async function sha256(input: unknown) {
 
 export async function checkTT58Snapshot(input: TT58SnapshotInput) {
   if ((input.mode === 'compile' && input.validationRegime) || (input.validationForm && input.validationRegime !== 'TT133') ||
-      (input.tt99Check && (input.validationRegime !== 'TT99' || !['income','balance','balance-stock','cash-direct','cash-indirect'].includes(input.tt99Check))) ||
+      (input.tt99Check && (input.validationRegime !== 'TT99' || !isTT99Check(input.tt99Check))) ||
       (input.tt133Draft && (input.mode !== 'compile' || input.context || input.tt133Draft.eligibleAndGoingConcern !== true ||
         (!['B01a-DNN','B01b-DNN'].includes(input.tt133Draft.balance) || (input.tt133Draft.cashMethod != null &&
           (!input.tt133Draft.includeCash || !['direct','indirect'].includes(input.tt133Draft.cashMethod)))))))
     throw new Error('Không hỗ trợ lập hoặc kiểm bộ mẫu đã chọn.');
   const paired = input.validationForm === 'B01a+B03' || input.validationForm === 'B01b+B03';
-  if (paired && input.comparableStatements !== true)
-    throw new Error('Chỉ đối chiếu hai báo cáo của cùng doanh nghiệp, kỳ và đơn vị trình bày.');
+  if ((paired || isTT99Bundle(input.tt99Check)) && input.comparableStatements !== true)
+    throw new Error('Chỉ đối chiếu các báo cáo của cùng doanh nghiệp, kỳ và đơn vị trình bày.');
   const regime = regimeFor(input);
   if(input.tt58BookDetails && (regime!=='TT58'||input.tt58ScopeConfirmed!==true))
     throw new Error('Cần xác nhận cùng đơn vị, kỳ và đủ phạm vi sổ chi tiết TT58.');

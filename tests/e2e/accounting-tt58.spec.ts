@@ -253,3 +253,19 @@ test('TT58 compares a reported balance to supporting cash and asset rows without
   await expect(page.getByText(/Tiền = tiền mặt \+ tiền gửi không kỳ hạn.*Lệch -1 VND/)).toBeVisible();
   await expect(page.getByRole('table',{name:/tình hình tài chính/i}).getByRole('cell',{name:/^49/})).toBeVisible();
 });
+
+test('TT99 same-set checking waits for confirmation and compares pretax and opening or closing cash',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-indirect');
+  const tsv=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t110\tSo sánh\t50\t','B01-DN\t110\tHiện tại\t101\t',
+    'B02-DN\t50\tHiện tại\t73\t','B03-DN\t01\tHiện tại\t70\t','B03-DN\t60\tHiện tại\t50\t','B03-DN\t70\tHiện tại\t100\t'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'tt99-bo.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
+  const run=page.getByRole('button',{name:'Kiểm tra số học'});
+  await expect(run).toBeDisabled();
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await run.click();
+  await expect(page.getByText(/B03\.70 = B01\.110.*Lệch -1 VND/)).toBeVisible();
+  await expect(page.getByText(/B03\.01 = B02\.50.*Lệch -3 VND/)).toBeVisible();
+});

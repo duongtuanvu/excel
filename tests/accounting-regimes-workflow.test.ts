@@ -123,3 +123,24 @@ test('TT133 indirect B03 uses the printed 02 / 09 / 20 formulas, and compares pr
   assert.ok(draft.calculation.issues.some(i=>i.id==='CASH_PROFIT_RECONCILIATION'&&i.period==='current'&&i.difference==='-1'));
   assert.ok(XLSX.read(exportAccountingDraft(draft)).SheetNames.includes('B03-DNN'));
 });
+
+test('TT99 same-set checking reconciles cash and indirect pretax only on corresponding periods',async()=>{
+  const {tt99CheckForms} = await import('../src/accounting/report.ts');
+  const head='Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ';
+  const text=[head,'B01-DN\t110\tHiện tại\t9007199254740993.01\t','B01-DN\t110\tSo sánh\t100\t',
+    'B02-DN\t50\tHiện tại\t70\t','B02-DN\t50\tSo sánh\t30\t',
+    'B03-DN\t60\tHiện tại\t100\t','B03-DN\t70\tHiện tại\t9007199254740993.00\t',
+    'B03-DN\t60\tSo sánh\t999\t','B03-DN\t01\tHiện tại\t69\t','B03-DN\t01\tSo sánh\t30\t'].join('\n');
+  const variant='set-indirect' as const;
+  const opts={metadata,mode:'validate',validationRegime:'TT99',tt99Check:variant,
+    data:readTT58Tsv('same-set.tsv',text,'validate',tt99CheckForms(variant))} as const;
+  await assert.rejects(checkTT58Snapshot(opts),/cùng doanh nghiệp/);
+  const checked=await checkTT58Snapshot({...opts,comparableStatements:true});
+  const cash=checked.calculation.issues.filter(i=>i.id==='TT99_CASH_BALANCE');
+  const profit=checked.calculation.issues.filter(i=>i.id==='TT99_CASH_PROFIT');
+  assert.deepEqual(cash.map(i=>[i.status,i.difference,i.period]),[['PASS','0','current'],['ERROR','-0.01','current']]);
+  assert.deepEqual(profit.map(i=>[i.status,i.difference,i.period]),[['ERROR','-1','current'],['PASS','0','comparison']]);
+  assert.ok(checked.calculation.rows.filter(r=>r.form==='B02-DN').every(r=>!['70','71'].includes(r.code)));
+  const direct=await checkTT58Snapshot({...opts,tt99Check:'set-direct',comparableStatements:true});
+  assert.ok(!direct.calculation.issues.some(i=>i.id==='TT99_CASH_PROFIT'));
+});

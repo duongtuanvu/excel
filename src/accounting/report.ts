@@ -188,14 +188,40 @@ export const validateTT99BaseIncome = (data: ReportData) => ({
 } as const);
 
 
-export const tt99ValidatorForms = {income:TT99_B02,balance:TT99_B01,'balance-stock':TT99_B01_STOCK,'cash-direct':TT99_B03_DIRECT,'cash-indirect':TT99_B03_INDIRECT} as const;
-export type TT99Check = keyof typeof tt99ValidatorForms;
+const tt99SingleForms = {income:TT99_B02,balance:TT99_B01,'balance-stock':TT99_B01_STOCK,'cash-direct':TT99_B03_DIRECT,'cash-indirect':TT99_B03_INDIRECT} as const;
+const tt99OrdinaryIncome:Form={...TT99_B02,indicators:TT99_B02.indicators.filter(item=>!['70','71'].includes(item.code))};
+const tt99Bundles = {
+  'set-direct':[TT99_B01,tt99OrdinaryIncome,TT99_B03_DIRECT],
+  'set-indirect':[TT99_B01,tt99OrdinaryIncome,TT99_B03_INDIRECT],
+  'set-direct-stock':[TT99_B01_STOCK,TT99_B02,TT99_B03_DIRECT],
+  'set-indirect-stock':[TT99_B01_STOCK,TT99_B02,TT99_B03_INDIRECT],
+} as const;
+export type TT99Check = keyof typeof tt99SingleForms | keyof typeof tt99Bundles;
+export function isTT99Check(check:unknown):check is TT99Check {
+  return typeof check==='string' && (Object.hasOwn(tt99SingleForms,check)||Object.hasOwn(tt99Bundles,check));
+}
+export function isTT99Bundle(check:TT99Check|undefined):check is keyof typeof tt99Bundles {
+  return !!check && Object.hasOwn(tt99Bundles,check);
+}
+export const tt99CheckForms = (check:TT99Check):readonly Form[] => isTT99Bundle(check) ? tt99Bundles[check] : [tt99SingleForms[check]];
 export function validateTT99Statement(data:ReportData,check:Exclude<TT99Check,'income'>) {
-  const form = tt99ValidatorForms[check];
-  const reference = form.indicators[0].reference;
-  const balance = form.id === 'B01-DN'
+  const forms=tt99CheckForms(check);
+  const form=forms[0];
+  const reference=form.indicators[0].reference;
+  const balance=form.id === 'B01-DN'
     ? {form:form.id,asset:'280',funding:'440',reference:{...reference,section:'Phụ lục IV · B01-DN · 280 = 440',page:39}}
     : undefined;
-  return {...inspect({forms:[form],reference,balance},data,'validate'),
-    coverage:check,ledgerReconciliation:'NOT_VERIFIABLE'} as const;
+  const result=inspect({forms,reference,balance},data,'validate');
+  if (isTT99Bundle(check)) {
+    const ref=(section:string,page:number):LegalReference=>({...reference,section:'Công báo 1581+1582 · Phụ lục IV · '+section,page});
+    const read:Reader=(form,code,period)=>result.rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
+    for(const [code,period,page] of [['60','comparison',34],['70','current',35]] as const)
+      result.issues.push(compare({id:'TT99_CASH_BALANCE',form:'B03-DN',code,period:'current',
+        formula:'B03.'+code+' = B01.110 ('+(period==='current'?'cuối năm':'đầu năm')+')',reference:ref('mục 4.4',page)},
+      read('B03-DN',code,'current'),read('B01-DN','110',period)));
+    if (check.includes('indirect')) for (const period of PERIODS)
+      result.issues.push(compare({id:'TT99_CASH_PROFIT',form:'B03-DN',code:'01',period,formula:'B03.01 = B02.50',
+        reference:ref('mục 4.1, phương pháp gián tiếp',16)},read('B03-DN','01',period),read('B02-DN','50',period)));
+  }
+  return {...result,coverage:check,ledgerReconciliation:'NOT_VERIFIABLE'} as const;
 }

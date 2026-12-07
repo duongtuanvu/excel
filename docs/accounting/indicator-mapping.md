@@ -60,3 +60,10 @@ Mục 2.4.4.4, Công báo 1103+1104 tr.56: B03 mã 60 hiện tại đối chiế
 - Công báo 323 tr.108, Điều 10.2.2.1.b1: 110 chỉ cộng tiền mặt và tiền gửi không kỳ hạn; không đưa tiền gửi có kỳ hạn vào 110 (xem 150). 140 cộng nguyên giá trừ hao mòn lũy kế theo từng tài sản.
 - Mẫu chuẩn hóa KySheet là chứng cứ do người dùng chép/phân loại, không phải mẫu pháp lý hoặc parser của phần mềm kế toán. Khóa theo kỳ, nhóm và mã dòng; cần xác nhận cùng doanh nghiệp, kỳ, đơn vị và đủ phạm vi. Ô chưa có số không được quy 0; nhóm không có số dư cần khai 0 có căn cứ nếu đưa mã 110 vào.
 - Khi lập: chỉ dùng chi tiết cho mã/kỳ chưa nhập tổng; có cả hai thì báo trùng, không tự ghép. Khi kiểm: so số chi tiết với số đã lập, không ghi đè. Mỗi tổng giữ căn cứ của từng dòng. Chưa đối chiếu các sổ còn lại hoặc tuyên bố đủ điều kiện nộp.
+
+### TT99: đối chiếu đồng thời B01/B02/B03
+- Phụ lục IV, Công báo 1581+1582 tr.34–35: B03 mã 60 (năm nay) = B01 mã 110 cột đầu năm; B03 mã 70 (năm nay) = B01 mã 110 cột cuối năm. Không ghép B03 năm trước với số đầu năm hiện tại.
+- Mục 4.1, phương pháp gián tiếp, Công báo 1581+1582 tr.16: B03 mã 01 truy từ B02 mã 50 cùng kỳ. Không áp công thức này vào B03 trực tiếp.
+- Cần khai mẫu B01 đúng loại hình và B03 đúng phương pháp, xác nhận các báo cáo cùng doanh nghiệp/kỳ/đơn vị. Chưa đối chiếu sổ, B09, số liệu quá khứ hoặc tính lãi trên cổ phiếu của công ty cổ phần.
+
+Điểm tiếp tục TT133 B09: [Công báo 1105+1106 tr.26](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=25) trình bày thuyết minh thu nhập khác, chi phí khác, chi phí thuế hiện hành và nội dung tiền bị hạn chế. Cần đối chiếu tiếp các trang trước, phân biệt khoản mục không áp dụng với chưa xác minh và không dùng văn bản chung thay số liệu thuyết minh.
