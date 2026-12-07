@@ -142,7 +142,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
     reset(); setComparable(false); setBookScope(false); setPriorAgree(false); setTrendComparable(false); const incoming = event.target.files?.[0] ?? null;
     const isXlsx = mode==='validate' && !!incoming && /\.xlsx$/i.test(incoming.name);
     if (incoming && (isXlsx ? incoming.size>REPORT_XLSX_MAX : !/\.tsv$/i.test(incoming.name) || incoming.size>TT58_TSV_BYTES)) {
-      setFile(null); event.target.value = ''; setError(mode==='validate'?'Nhận TSV tối đa 128 KiB hoặc XLSX tối đa 4 MiB theo mẫu KySheet.':'Chỉ nhận tệp .tsv tối đa 128 KiB theo mẫu KySheet.');
+      setFile(null); event.target.value = ''; setError(mode==='validate'?'Nhận TSV tối đa 128 KiB hoặc XLSX tối đa 4 MiB có sheet khớp mã biểu mẫu.':'Chỉ nhận tệp .tsv tối đa 128 KiB theo mẫu KySheet.');
     } else setFile(incoming);
   }
   const canBuildFromBooks = mode==='compile' && regime==='TT58' && !!bookFile && bookScope;
@@ -210,7 +210,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         : f01Validate ? 'Kiểm tra Bảng cân đối tài khoản F01-DNN theo TT133, không thay dữ liệu nguồn.' : (tt99Validate ? (allReports ? 'Đối chiếu B01/B02/B03 và phần B09 đã hỗ trợ. Chưa kiểm toàn bộ thuyết minh.' : grouped99Notes ? 'Kiểm số học và đối chiếu một phần B09-DN với B01 và B02. Với V.1/V.3/V.7/V.17: Hiện tại là cuối năm, So sánh là đầu năm; dự phòng V.7 nhập trị số dương; với VII.11: năm nay và năm trước.' : grouped99 ? 'Kiểm số học từng mẫu và đối chiếu tiền, lợi nhuận trước thuế giữa các báo cáo khi áp dụng.' : cashCheck99==='income' ? 'Kiểm tra số học B02-DN theo TT99; chưa xác minh lãi trên cổ phiếu hoặc đối chiếu tài khoản.' : forms[0].id === 'B01-DN' ? 'Kiểm tra số học B01-DN mẫu doanh nghiệp hoạt động liên tục và đối chiếu tổng tài sản với tổng nguồn vốn.' : 'Kiểm tra số học B03-DN theo phương pháp đã chọn. Chưa đối chiếu B01/B02 hoặc sổ tiền.')
           : tt133Validate ? (allReports ? 'Đối chiếu B01, B02, B03 và phần B09 đã hỗ trợ. F01-DNN kiểm trong chế độ riêng.' : pairedNotes ? (grouped133Notes ? 'Kiểm trích B09-DNN và đối chiếu tiền, công nợ với B01, doanh thu, giá vốn và thuế với B02. Phần V dùng số cuối năm/đầu năm, phần VI dùng năm nay/năm trước.' : 'Kiểm trích B09-DNN và đối chiếu doanh thu, giá vốn và thuế với B02-DNN. Chưa bao phủ toàn bộ B09.') : paired ? 'Kiểm tra số học và đối chiếu tiền đầu/cuối kỳ giữa B01 và B03 trực tiếp. Chưa kiểm tra đủ bộ TT133.'
             : 'Chỉ kiểm tra số học '+forms[0].id+' mẫu mặc định. Chưa kiểm tra đủ bộ TT133.')
-          : 'Kiểm tra độc lập mã chỉ tiêu và số học B01-DNSN/B02-DNSN.') + ' Nhận TSV hoặc Excel theo mẫu KySheet; chưa đọc định dạng gốc của MISA, FAST hoặc XML.'}</p>
+          : 'Kiểm tra độc lập mã chỉ tiêu và số học B01-DNSN/B02-DNSN.') + ' Nhận TSV hoặc Excel theo mẫu KySheet, và bố cục Excel có cột Thuyết minh nếu tên sheet và các chỉ tiêu khớp biểu mẫu. Chưa xác minh định dạng riêng của MISA hoặc FAST.'}</p>
       <p>Không gửi dữ liệu ra ngoài. Chưa đối chiếu sổ. Không xuất XML HTKK hoặc báo cáo chính thức.</p>
     </div></header>
     {error && <p role="alert" className="tt-message tt-danger">{error}</p>}

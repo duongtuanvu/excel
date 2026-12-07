@@ -6,6 +6,24 @@ import { checkReportXlsx } from './xlsx-guard.ts';
 
 export const XLSX_REPORT_METADATA_SHEETS = ['Kiểm tra','Nguồn số liệu'] as const;
 const key=(v:unknown)=>typeof v==='string' ? v.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi') : '';
+const headerKey=(v:unknown)=>key(v).replace(/\s*\(\d{1,2}\)$/,'');
+const formColumns = [
+  {code:0,label:1,amounts:[2,3],note:-1,official:false},
+  {code:1,label:0,amounts:[3,4],note:2,official:true},
+] as const;
+
+function rowLayout(row:unknown[],wanted:string[],officialAllowed:boolean){
+  return formColumns.find(layout=>(!layout.official||officialAllowed)&&
+    ['mã','mã số'].includes(headerKey(row[layout.code])) &&
+    ['chỉ tiêu','tên chỉ tiêu','tài sản','nguồn vốn'].includes(headerKey(row[layout.label])) &&
+    (layout.note<0||headerKey(row[layout.note])==='thuyết minh') &&
+    wanted.every((h,i)=>headerKey(row[layout.amounts[i]])===h));
+}
+function statedUnit(row:unknown[]):string|undefined {
+  const title=key(row[0]);
+  if(title==='đơn vị tính') return key(row[1]);
+  return /^đơn vị tính\s*:\s*(.*)$/.exec(title)?.[1];
+}
 type WorksheetForm = Pick<Form,'id'|'indicators'>;
 const headers = (id:string) => id.startsWith('B09') ? ['cuối năm / năm nay','đầu năm / năm trước']
   : id.startsWith('B01') ? ['số cuối năm','số đầu năm'] : ['năm nay','năm trước'];
@@ -25,10 +43,11 @@ export async function readFinancialReportXlsx(name:string,bytes:ArrayBuffer,form
       throw new Error('Sheet '+id+': mẫu phải bắt đầu tại A1, tối đa 501 dòng và 9 cột.');
     const grid=readSheetRows(ws,id,range,true);
     const wanted=headers(id);
-    const header=grid.slice(0,30).findIndex(row=>['mã','mã số'].includes(key(row[0]))&&
-      ['chỉ tiêu','tên chỉ tiêu'].includes(key(row[1])) && wanted.every((h,i)=>key(row[i+2])===h));
-    if(header<0) throw new Error('Sheet '+id+': cần các cột Mã, Chỉ tiêu và đúng hai cột kỳ theo mẫu KySheet.');
-    if(!grid.slice(0,header).some(row=>key(row[0])==='đơn vị tính'&&key(row[1])==='vnd'))
+    const layouts=grid.slice(0,30).map(row=>rowLayout(row,wanted,!id.startsWith('B09')));
+    const header=layouts.findIndex(Boolean), layout=layouts[header];
+    if(!layout) throw new Error('Sheet '+id+': cần các cột Mã, Chỉ tiêu và đúng hai cột kỳ theo mẫu KySheet hoặc bố cục biểu mẫu có cột Thuyết minh.');
+    const units=grid.slice(0,header).map(statedUnit).filter(unit=>unit!==undefined);
+    if(!units.length||units.some(unit=>unit!=='vnd'))
       throw new Error('Sheet '+id+': phải ghi rõ Đơn vị tính | VND trước tiêu đề.');
     const seen=new Set<string>();
     const indicators=new Map(form.indicators.map(d=>[d.code,d]));
@@ -38,22 +57,26 @@ export async function readFinancialReportXlsx(name:string,bytes:ArrayBuffer,form
       const row=grid[i];
       if(row.every(c=>c==null||c==='')) continue;
       const cell=(c:number)=>id+'!'+utils.encode_cell({r:i,c});
-      const code=typeof row[0]==='string'?row[0].trim():'';
-      if(!indicators.has(code)||seen.has(code)) throw new Error(cell(0)+': mã chỉ tiêu không hợp lệ hoặc bị trùng, giữ số 0 ở đầu mã.');
-      if(key(row[1])!==key(indicators.get(code)!.label))
-        throw new Error(cell(1)+': tên chỉ tiêu không khớp mẫu KySheet.');
-      if(row.slice(4).some(c=>c!=null&&c!=='')) throw new Error(cell(4)+': không hỗ trợ cột dữ liệu ngoài mẫu.');
+      const rawCode=row[layout.code];
+      const displayed=layout.official&&typeof rawCode==='number'&&Number.isSafeInteger(rawCode)
+        ? ws['!data']?.[i]?.[layout.code]?.w : undefined;
+      const code=typeof rawCode==='string'?rawCode.trim() : typeof displayed==='string'&&/^\d+$/.test(displayed)&&Number(displayed)===rawCode?displayed:'';
+      if(!indicators.has(code)||seen.has(code)) throw new Error(cell(layout.code)+': mã chỉ tiêu không hợp lệ hoặc bị trùng, giữ số 0 ở đầu mã.');
+      if(key(row[layout.label])!==key(indicators.get(code)!.label))
+        throw new Error(cell(layout.label)+': tên chỉ tiêu không khớp mẫu KySheet.');
+      const limit=Math.max(...layout.amounts)+1;
+      if(row.slice(limit).some(c=>c!=null&&c!=='')) throw new Error(cell(limit)+': không hỗ trợ cột dữ liệu ngoài mẫu.');
       seen.add(code);
       for(const [j,[,out]] of periods.entries()){
-        const raw=row[j+2],evidence={sourceId:name,location:cell(j+2)};
+        const col=layout.amounts[j],raw=row[col],evidence={sourceId:name,location:cell(col)};
         if(raw==null||raw===''){out[code]={status:'missing'};continue;}
-        if(typeof raw!=='string'&&typeof raw!=='number') throw new Error(cell(j+2)+': cần số, không nhận ngày giờ hoặc dữ liệu logic.');
+        if(typeof raw!=='string'&&typeof raw!=='number') throw new Error(cell(col)+': cần số, không nhận ngày giờ hoặc dữ liệu logic.');
         const value=String(raw).trim();
         if(value==='KPH'||value==='KAD') out[code]={status:value==='KPH'?'no-activity':'not-applicable',evidence};
         else {
           const signed=/^\(([^()+-]+)\)$/.exec(value);
           const observation={status:'value',text:signed?'-'+signed[1]:value,evidence} as const;
-          try{amount(observation);}catch(e){throw new Error(cell(j+2)+': '+(e instanceof Error?e.message:'Số không hợp lệ.'));}
+          try{amount(observation);}catch(e){throw new Error(cell(col)+': '+(e instanceof Error?e.message:'Số không hợp lệ.'));}
           out[code]=observation;
         }
       }

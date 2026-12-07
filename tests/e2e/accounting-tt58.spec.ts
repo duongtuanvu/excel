@@ -609,3 +609,25 @@ test('TT133 B01a trade ledger checks opening and closing groups without silently
   await run.click();
   await expect(page.getByText(/B01a-DNN.311 = cộng số dư 331\/Có.*Lệch -1 VND/)).toBeVisible();
 });
+
+test('validator can read a named XLSX sheet in statutory column order without reordering amounts',async({page})=>{
+  const XLSX=await import('xlsx');
+  const book=XLSX.utils.book_new();
+  const sheet=XLSX.utils.aoa_to_sheet([
+    ['Báo cáo mẫu'],['Đơn vị tính: VND'],['Chỉ tiêu (1)','Mã số (2)','Thuyết minh (3)','Năm nay (4)','Năm trước (5)'],
+    ['Doanh thu và thu nhập thuần',1,'V.1',105,101],['Các khoản chi phí','02','V.2',70,10],
+    ['Lợi nhuận kế toán trước thuế TNDN','03','','34',91],
+  ]);
+  sheet.B4.z='00';
+  XLSX.utils.book_append_sheet(book,sheet,'B02-DNSN');
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Tệp báo cáo TT58 TSV').setInputFiles({name:'bctc-layout.xlsx',
+    mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx',compression:true}) as Buffer});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/Lệch -1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText('bctc-layout.xlsx · B02-DNSN!D4')).toBeVisible();
+  await expect(issue.getByText('Số đối chiếu: 35 VND')).toBeVisible();
+});

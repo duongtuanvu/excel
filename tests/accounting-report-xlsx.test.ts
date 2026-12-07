@@ -61,3 +61,24 @@ test('XLSX preflight rejects non-workbooks and invalid directory bounds before h
   view.setUint8(firstContent,view.getUint8(firstContent)^1);
   await assert.rejects(checkReportXlsx(damaged),/mã kiểm tra nội dung/);
 });
+
+test('official column order XLSX uses the actual amount cells, not the Thuyết minh column',async()=>{
+  const book=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([
+    ['Báo cáo mẫu'],['Đơn vị tính: VND'],
+    ['Chỉ tiêu (1)','Mã số (2)','Thuyết minh (3)','Năm nay (4)','Năm trước (5)'],
+    [b02.indicators[0].label,1,'VI.1','9007199254740993.01',null],
+    [b02.indicators[1].label,'02','VI.2','3.01','(1.5)'],
+  ]);
+  ws.B4.z='00';
+  XLSX.utils.book_append_sheet(book,ws,b02.id);
+  const data=await readFinancialReportXlsx('nam.xlsx',bytes(book),TT58_FORMS);
+  assert.deepEqual(data[b02.id]?.current?.['01'],{status:'value',text:'9007199254740993.01',
+    evidence:{sourceId:'nam.xlsx',location:'B02-DNSN!D4'}});
+  assert.deepEqual(data[b02.id]?.comparison?.['02'],{status:'value',text:'-1.5',evidence:{sourceId:'nam.xlsx',location:'B02-DNSN!E5'}});
+  ws.B4.z='General';
+  await assert.rejects(readFinancialReportXlsx('bad-code.xlsx',bytes(book),TT58_FORMS),/B4.*giữ số 0/);
+  ws.B4.z='00';
+  ws.A1.v='Đơn vị tính: Nghìn VND';
+  await assert.rejects(readFinancialReportXlsx('mixed-unit.xlsx',bytes(book),TT58_FORMS),/Đơn vị tính.*VND/);
+});

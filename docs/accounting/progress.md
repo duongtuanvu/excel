@@ -187,3 +187,8 @@
 - B01a tổng hợp hai nhóm kỳ hạn khi đã xác nhận đủ từng nhóm; B01b đối chiếu từng kỳ hạn theo mã riêng của mẫu. Thiếu kỳ hạn ở B01a trả NOT_VERIFIABLE, không coi là 0; giữ dấu vết từng dòng sổ.
 - Căn cứ phụ lục TT133, Công báo 1103+1104, mẫu B01a/B01b và hướng dẫn các chỉ tiêu phải thu, phải trả. Chỉ xác minh các nhóm sổ do người nhập xác nhận; chưa xác minh định dạng gốc MISA/FAST.
 - PASS 155 unit/integration, 30 Chromium BCTC và build/typecheck. Chưa merge/deploy.
+
+## Kiểm BCTC từ XLSX xếp cột theo biểu mẫu
+- Nhận thêm thứ tự Chỉ tiêu / Mã số / Thuyết minh / hai kỳ. Kiểm đúng tên sheet, chỉ tiêu, kỳ và đơn vị VND rõ ràng; giữ tọa độ Excel nguồn. Mã được định dạng giữ số 0 đầu dùng đúng ký tự hiển thị; không tự đoán mã từ ô số chung.
+- B09 nhiều cấu trúc cột vẫn dùng mẫu bóc tách của KySheet. Chưa có mẫu xuất gốc MISA/FAST đã xác minh, không công bố hỗ trợ trực tiếp. File kiểm là fixture mô phỏng, không có dữ liệu doanh nghiệp thật.
+- PASS 156 unit/integration và 31 Chromium BCTC, typecheck/build local. Hồi quy toàn bộ tiếp tục sau lần kiểm E2E mục này.
