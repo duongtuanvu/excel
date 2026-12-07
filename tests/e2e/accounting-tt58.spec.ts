@@ -399,3 +399,19 @@ test('TT99 assembles the indirect cash-flow draft and keeps its MISA workflow av
   await expect(run).toBeDisabled();
   await expect(page.getByRole('button',{name:'Xuất Excel bản nháp'})).toHaveCount(0);
 });
+
+test('TT133 B09 reconciles cash to the selected B01 variant for opening and closing dates',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01a+B02+B09');
+  const rows=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01a-DNN\t110\tSo sánh\t75\t','B09-DNN\tV1.T\tSo sánh\t74\t',
+    'B01a-DNN\t110\tHiện tại\t100\t','B09-DNN\tV1.T\tHiện tại\t100\t'];
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'kiem-tra-bo.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(rows.join('\n'))});
+  const run=page.getByRole('button',{name:'Kiểm tra số học'});
+  await expect(run).toBeDisabled();
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await run.click();
+  await expect(page.getByText(/B01a-DNN.110 \(đầu năm\).*Lệch -1 VND/)).toBeVisible();
+  await page.getByRole('button',{name:'B09-DNN',exact:true}).click();
+  await expect(page.getByRole('columnheader',{name:'Đầu năm / Năm trước'})).toBeVisible();
+});

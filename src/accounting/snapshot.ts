@@ -24,7 +24,7 @@ export type TT58SnapshotInput = {
   tt99Check?: TT99Check;
   tt99Draft?: TT99DraftChoice;
   tt133F01?: { sourceId:string; tsv:string; scopeConfirmed:true };
-  validationForm?: 'B01a-DNN' | 'B01b-DNN' | 'B03-DNN' | 'B03-DNN-indirect' | 'B01a+B03' | 'B01b+B03' | 'B02+B09';
+  validationForm?: 'B01a-DNN' | 'B01b-DNN' | 'B03-DNN' | 'B03-DNN-indirect' | 'B01a+B03' | 'B01b+B03' | 'B02+B09' | 'B01a+B02+B09' | 'B01b+B02+B09';
   comparableStatements?: true;
   data: ReportData;
   tt58BookDetails?: readonly TT58BookSelection[];
@@ -64,7 +64,9 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
           (!input.tt133Draft.includeCash || !['direct','indirect'].includes(input.tt133Draft.cashMethod)))))))
     throw new Error('Không hỗ trợ lập hoặc kiểm bộ mẫu đã chọn.');
   const paired = input.validationForm === 'B01a+B03' || input.validationForm === 'B01b+B03';
-  if ((paired || input.validationForm === 'B02+B09' || isTT99Bundle(input.tt99Check)) && input.comparableStatements !== true)
+  const notesBalance=input.validationForm==='B01a+B02+B09'?'B01a-DNN':input.validationForm==='B01b+B02+B09'?'B01b-DNN':undefined;
+  const notes=!!notesBalance || input.validationForm==='B02+B09';
+  if ((paired || notes || isTT99Bundle(input.tt99Check)) && input.comparableStatements !== true)
     throw new Error('Chỉ đối chiếu các báo cáo của cùng doanh nghiệp, kỳ và đơn vị trình bày.');
   if (input.tt133F01 && (!input.tt133Draft || input.tt133F01.scopeConfirmed!==true))
     throw new Error('F01 chỉ lập trong bản nháp TT133 khi đã xác nhận phạm vi sổ.');
@@ -84,7 +86,7 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
       ? validateTT99Statement(payload.data,payload.tt99Check) : validateTT99BaseIncome(payload.data))
     : regime === 'TT133'
       ? (paired ? validateTT133CashFlowAgainstBalance(payload.data,input.validationForm === 'B01a+B03' ? 'B01a-DNN' : 'B01b-DNN')
-        : payload.validationForm === 'B02+B09' ? validateTT133NotesAgainstIncome(payload.data)
+        : notes ? validateTT133NotesAgainstIncome(payload.data,notesBalance)
         : payload.validationForm === 'B01a-DNN' ? validateTT133BaseBalance(payload.data)
         : payload.validationForm === 'B01b-DNN' ? validateTT133ClassifiedBalance(payload.data)
         : payload.validationForm === 'B03-DNN-indirect' ? validateTT133IndirectCashFlow(payload.data)

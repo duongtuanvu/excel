@@ -11,8 +11,8 @@ export function exportAccountingDraft(snapshot: TT58Snapshot): ArrayBuffer {
   const book = XLSX.utils.book_new();
   const m = snapshot.payload.metadata;
   for (const form of forms) {
-    const end = form.id==='B09-DN' ? 'Cuối năm / Năm nay' : form.id.startsWith('B01') ? 'Số cuối năm' : 'Năm nay';
-    const prior = form.id==='B09-DN' ? 'Đầu năm / Năm trước' : form.id.startsWith('B01') ? 'Số đầu năm' : 'Năm trước';
+    const end = form.id.startsWith('B09') ? 'Cuối năm / Năm nay' : form.id.startsWith('B01') ? 'Số cuối năm' : 'Năm nay';
+    const prior = form.id.startsWith('B09') ? 'Đầu năm / Năm trước' : form.id.startsWith('B01') ? 'Số đầu năm' : 'Năm trước';
     const rows: (string | number | null)[][] = [
       ['BẢN NHÁP — CHƯA ĐỐI CHIẾU SỔ'], ['Đơn vị',m.company], ['Địa chỉ',m.address],
       [form.id + ' · ' + REGIMES[snapshot.payload.regime].document], [form.title], ['Kỳ',m.start,m.end], ['Đơn vị tính',m.unit],

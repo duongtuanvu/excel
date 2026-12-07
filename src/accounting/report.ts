@@ -1,6 +1,6 @@
 import { TT99_B09, TT99_B09_CASH_REF, TT99_B09_TAX_REF } from './tt99-b09.ts';
 import { tt58BookRule } from './tt58-ledger-bridge.ts';
-import { TT133_B09, TT133_B09_REFERENCE } from './tt133-b09.ts';
+import { TT133_B09, TT133_B09_REFERENCE, TT133_B09_CASH_REFERENCE } from './tt133-b09.ts';
 import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
 import { TT99_B01, TT99_B01_STOCK } from './tt99-b01.ts';
 import { TT99_B03_DIRECT, TT99_B03_INDIRECT } from './tt99-b03.ts';
@@ -171,20 +171,28 @@ function cashBalanceChecks(rows:readonly Row[], balanceId:TT133DraftBalance) {
 
 
 const tt133Notes: FormSet = {forms:[TT133_B02,TT133_B09],reference:TT133_B09_REFERENCE};
-function tt133NotesChecks(rows:readonly Row[]):Issue[] {
+function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(r=>r.form===form&&r.code===code&&r.period===period)?.value ?? missing;
   const coverage:Issue = {id:'B09_PARTIAL_SCOPE',form:'B09-DNN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ VI.7–VI.9; không kiểm tra được toàn bộ bản thuyết minh.'};
-  return [coverage,...PERIODS.map(period=>compare({
-    id:'B09_CURRENT_TAX_RECONCILIATION',form:'B09-DNN',code:'VI9.T',period,
-    reference:{...TT133_B09_REFERENCE,section:'B09 VI.9 và B02-DNN mã 51 (Công báo 1103+1104 tr.38)'},
-    formula:'B09 VI.9 Tổng chi phí thuế TNDN hiện hành = B02.51',
-  },read('B09-DNN','VI9.T',period),read('B02-DNN','51',period)))];
+    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ V.1 và VI.7–VI.9; không kiểm tra được toàn bộ bản thuyết minh.'};
+  const checks=[coverage];
+  for(const period of PERIODS) {
+    checks.push(compare({id:'B09_CURRENT_TAX_RECONCILIATION',form:'B09-DNN',code:'VI9.T',period,
+      reference:{...TT133_B09_REFERENCE,section:'B09 VI.9 và B02-DNN mã 51 (Công báo 1103+1104 tr.38)'},
+      formula:'B09 VI.9 Tổng chi phí thuế TNDN hiện hành = B02.51',
+    },read('B09-DNN','VI9.T',period),read('B02-DNN','51',period)));
+    if(balanceId) checks.push(compare({id:'B09_CASH_RECONCILIATION',form:'B09-DNN',code:'V1.T',period,
+      reference:TT133_B09_CASH_REFERENCE,
+      formula:'B09 V.1 Cộng = '+balanceId+'.110 ('+(period==='current'?'cuối năm':'đầu năm')+')',
+    },read('B09-DNN','V1.T',period),read(balanceId,'110',period)));
+  }
+  return checks;
 }
 
-export function validateTT133NotesAgainstIncome(data:ReportData) {
-  const result=inspect(tt133Notes,data,'validate');
-  return {...result,issues:[...result.issues,...tt133NotesChecks(result.rows)],coverage:'B09-VI.7-9-and-B02',ledgerReconciliation:'NOT_VERIFIABLE'} as const;
+export function validateTT133NotesAgainstIncome(data:ReportData,balanceId?:TT133DraftBalance) {
+  const b=balanceId==='B01a-DNN'?tt133Balance:balanceId==='B01b-DNN'?tt133ClassifiedBalance:undefined;
+  const result=inspect(b?{...b,forms:[...b.forms,...tt133Notes.forms]}:tt133Notes,data,'validate');
+  return {...result,issues:[...result.issues,...tt133NotesChecks(result.rows,balanceId)],coverage:'B09-numeric-excerpts',ledgerReconciliation:'NOT_VERIFIABLE'} as const;
 }
 
 export type TT133DraftBalance = 'B01a-DNN' | 'B01b-DNN';
@@ -194,7 +202,7 @@ export const tt133DraftForms = (choice: TT133DraftBalance, includeCash = false, 
 export function buildTT133Draft(data: ReportData, choice: TT133DraftBalance, includeCash = false, method: CashMethod133 = 'direct', includeNotes = false) {
   const selected = choice === 'B01a-DNN' ? tt133Balance : tt133ClassifiedBalance;
   const report = inspect({...selected,forms:tt133DraftForms(choice,includeCash,method,includeNotes)},data,'compile');
-  const issues = [...report.issues,...(includeCash ? cashBalanceChecks(report.rows,choice) : []),...(includeNotes ? tt133NotesChecks(report.rows) : [])];
+  const issues = [...report.issues,...(includeCash ? cashBalanceChecks(report.rows,choice) : []),...(includeNotes ? tt133NotesChecks(report.rows,choice) : [])];
   if (includeCash && method === 'indirect') for (const period of PERIODS) {
     const read = (form:string,code:string) => report.rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
     issues.push(compare({id:'CASH_PROFIT_RECONCILIATION',form:'B03-DNN',code:'01',period,

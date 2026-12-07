@@ -151,3 +151,26 @@ test('TT133 B09 validator never overwrites reported totals and distinguishes a b
   const row=calculation.rows.find(r=>r.form==='B09-DNN'&&r.period==='current'&&r.code==='VI9.T')!;
   assert.equal(hasValue(row.value)&&moneyText(row.value.units),'-19.999999');
 });
+
+test('TT133 B09 V.1 uses the going-concern template and ties opening and closing cash to the selected balance',async()=>{
+  const {checkTT58Snapshot}=await import('../src/accounting/snapshot.ts');
+  const {TT133_B09_REFERENCE,TT133_B09_CASH_REFERENCE}=await import('../src/accounting/tt133-b09.ts');
+  assert.equal(TT133_B09_REFERENCE.page,18);
+  assert.equal(TT133_B09_CASH_REFERENCE.page,11);
+  const metadata={company:'Mẫu',address:'Địa chỉ mẫu',start:'2026-01-01',end:'2026-12-31',unit:'VND'} as const;
+  const opts={metadata,mode:'validate',validationRegime:'TT133',validationForm:'B01b+B02+B09',data:{
+    'B01b-DNN':{current:input({'110':'9007199254740993.01'}),comparison:input({'110':'50'})},
+    'B09-DNN':{current:input({'V1.1':'20','V1.2':'9007199254740973.01','V1.3':'0','V1.T':'9007199254740993.00'}),
+      comparison:input({'V1.1':'10','V1.2':'40','V1.3':'0','V1.T':'50'})},
+  }} as const;
+  await assert.rejects(checkTT58Snapshot(opts),/cùng doanh nghiệp/);
+  const {calculation}=await checkTT58Snapshot({...opts,comparableStatements:true});
+  const cross=calculation.issues.filter(i=>i.id==='B09_CASH_RECONCILIATION');
+  assert.deepEqual(cross.map(i=>[i.period,i.difference,i.status]),[['current','-0.01','ERROR'],['comparison','0','PASS']]);
+  assert.ok(calculation.issues.some(i=>i.id==='FORMULA'&&i.code==='V1.T'&&i.difference==='-0.01'));
+  assert.ok(cross.every(i=>i.formula?.includes('B01b-DNN.110')));
+  const draft=await checkTT58Snapshot({metadata,mode:'compile',tt133Draft:{balance:'B01b-DNN',eligibleAndGoingConcern:true,includeNotes:true},
+    data:{'B01b-DNN':opts.data['B01b-DNN'],'B09-DNN':{current:input({'V1.1':'20','V1.2':'9007199254740973.01','V1.3':'0'})}}});
+  assert.ok(draft.calculation.issues.some(i=>i.id==='B09_CASH_RECONCILIATION'&&i.period==='current'&&i.status==='PASS'));
+  assert.ok(draft.calculation.issues.some(i=>i.id==='B09_CASH_RECONCILIATION'&&i.period==='comparison'&&i.status==='NOT_VERIFIABLE'));
+});

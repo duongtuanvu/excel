@@ -1,18 +1,26 @@
 import type { Form, Indicator, LegalReference } from './core.ts';
 
 export const TT133_B09_REFERENCE: LegalReference = {
-  document: '133/2016/TT-BTC', section: 'Phụ lục 2 · B09-DNN · VI.7–VI.9', page: 26,
-  url: 'https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=25',
+  document: '133/2016/TT-BTC', section: 'Phụ lục 2 · B09-DNN · VI.7–VI.9', page: 18,
+  url: 'https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=17',
 };
-const item = (code:string,label:string,input:string):Indicator => ({code,label,input,reference:TT133_B09_REFERENCE});
-const total = (code:string,label:string,codes:string[]):Indicator => ({
-  code,label,terms:codes.map(code=>({code,sign:1})),reference:TT133_B09_REFERENCE,
+export const TT133_B09_CASH_REFERENCE: LegalReference = {
+  document:'133/2016/TT-BTC',section:'Phụ lục 2 · B09-DNN hoạt động liên tục · V.1',page:11,
+  url:'https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=10',
+};
+const item = (code:string,label:string,input:string,reference=TT133_B09_REFERENCE):Indicator => ({code,label,input,reference});
+const total = (code:string,label:string,codes:string[],reference=TT133_B09_REFERENCE):Indicator => ({
+  code,label,terms:codes.map(code=>({code,sign:1})),reference,
 });
 
 // The published tables have no indicator codes. These are stable KySheet import/evidence IDs only.
 export const TT133_B09:Form = {
-  id:'B09-DNN',title:'Thuyết minh BCTC · Trích mục VI.7–VI.9 (chưa đầy đủ)',
+  id:'B09-DNN',title:'Thuyết minh BCTC · Trích mục VI.7–VI.9 và V.1 (chưa đầy đủ)',
   indicators:[
+    item('V1.1','V.1 · Tiền mặt','Sổ chi tiết tiền mặt',TT133_B09_CASH_REFERENCE),
+    item('V1.2','V.1 · Tiền gửi ngân hàng không kỳ hạn','Sổ chi tiết tiền gửi không kỳ hạn',TT133_B09_CASH_REFERENCE),
+    item('V1.3','V.1 · Tương đương tiền','Sổ chi tiết các khoản đủ điều kiện là tương đương tiền',TT133_B09_CASH_REFERENCE),
+    total('V1.T','V.1 · Cộng tiền và tương đương tiền',['V1.1','V1.2','V1.3'],TT133_B09_CASH_REFERENCE),
     item('VI7.1','VI.7 · Lãi thanh lý, nhượng bán TSCĐ','Sổ chi tiết thu nhập khác · lãi thuần thanh lý TSCĐ'),
     item('VI7.2','VI.7 · Lãi do đánh giá lại tài sản','Sổ chi tiết thu nhập khác · đánh giá lại tài sản'),
     item('VI7.3','VI.7 · Tiền phạt thu được','Sổ chi tiết thu nhập khác · tiền phạt thu được'),

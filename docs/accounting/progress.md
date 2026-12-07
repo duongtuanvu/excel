@@ -93,7 +93,7 @@
 ## TT133: lập và kiểm tra phần B09-DNN VI.7–VI.9
 - Tùy chọn thêm ba bảng số liệu thuyết minh vào bộ B01/B02, tính Cộng thu nhập khác, Cộng chi phí khác và tổng chi phí thuế TNDN hiện hành từ chi tiết có căn cứ. Bản nháp Excel/PDF dùng chung snapshot; giữ số âm và đánh dấu phạm vi chưa đầy đủ.
 - Kiểm độc lập ba tổng và đối chiếu VI.9 với B02.51 năm nay/năm trước, sau xác nhận cùng đơn vị, doanh nghiệp và kỳ. Không thay số báo cáo; thiếu số không xem là 0. Phần còn lại của B09 luôn chưa xác minh.
-- Nguồn: mẫu B09 Công báo 1105+1106 tr.26 và hướng dẫn B02 Công báo 1103+1104 tr.38; xem indicator-mapping.md. File: AccountingPanel, accounting/{tt133-b09,report,regimes,snapshot}, test TT133 và E2E.
+- Nguồn: mẫu B09 Công báo 1105+1106 tr.18 và hướng dẫn B02 Công báo 1103+1104 tr.38; xem indicator-mapping.md. File: AccountingPanel, accounting/{tt133-b09,report,regimes,snapshot}, test TT133 và E2E.
 - PASS 127 unit/integration; 16 ca Chromium BCTC hồi quy và 1 ca B09 chạy lại PASS sau sửa locator phân biệt hoa/thường. Typecheck, Vite và Wrangler dry-run PASS. CI/WebKit batch này chưa xác minh. Chưa merge/deploy; tiếp tục lập F01.
 
 ## TT133: lập bản nháp F01-DNN từ sáu cột nguồn
@@ -120,3 +120,8 @@
 - Thêm chế độ TT99 cho báo cáo năm riêng, hoạt động liên tục, hai loại hình doanh nghiệp, kiểm ngày hiệu lực tại Điều 31. B01/B02/B03 tạo từ chỉ tiêu nguồn có căn cứ; chọn trực tiếp hay gián tiếp và có thể thêm phần B09 đã kiểm. Chuyển phương pháp phải nạp nguồn mới. Giữ nguyên luồng BCTC TT99 đọc MISA trước đó.
 - Cross-check tiền đầu/cuối năm, lợi nhuận trước thuế khi gián tiếp và phần tiền/thuế B09, không điền số còn thiếu. Excel/PDF dùng chung snapshot, không có xuất chính thức; hiển thị thiếu B09 nếu không kèm. Chưa tự lập B03 gián tiếp từ nhật ký MISA.
 - Files: AccountingPanel, accounting/{report,snapshot,regimes,tt58-excel,TT58DraftPrint}, test nghiệp vụ và E2E. PASS 134 unit/integration, 21 Chromium BCTC, build chuẩn và local, Wrangler dry-run. Dữ liệu mẫu tính tay; WebKit/CI và HTKK chưa xác minh, chưa merge/deploy.
+
+## TT133: bổ sung V.1 và kiểm chéo B01/B02/B09
+- Đối chiếu tiền từ B09 V.1 với B01a hoặc B01b.110 cả đầu và cuối năm; giữ kiểm VI.9 với B02.51 theo năm tương ứng. Cùng doanh nghiệp/kỳ/đơn vị phải xác nhận. Hỗ trợ lập nháp V.1 và kiểm độc lập số báo cáo, không sửa số. B03/F01 vẫn là các luồng riêng; B09 chưa đủ mẫu.
+- Hiệu chỉnh tham chiếu VI.7–VI.9 từ tr.26 (biến thể không hoạt động liên tục) sang tr.18 mẫu hoạt động liên tục; đã đối chiếu ba bảng có cùng dòng và phép tổng, không đổi công thức. Mẫu V.1 ở tr.11. File: AccountingPanel, accounting/{tt133-b09,report,snapshot,regimes,TT58DraftPrint,tt58-excel}, docs và test BCTC.
+- PASS 135 unit/integration, 22 Chromium BCTC và Vite/typecheck. Chưa có kết quả HTKK, chưa merge/deploy.

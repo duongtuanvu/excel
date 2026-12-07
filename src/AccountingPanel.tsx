@@ -44,7 +44,7 @@ const obligationText = {
 
 const tt133Forms = {
   'B01a-DNN':[TT133_B01A], 'B01b-DNN':[TT133_B01B], 'B02-DNN':[TT133_B02], 'B03-DNN':[TT133_B03_DIRECT], 'B03-DNN-indirect':[TT133_B03_INDIRECT],
-  'B02+B09':[TT133_B02,TT133_B09], 'B01a+B03':[TT133_B01A,TT133_B03_DIRECT], 'B01b+B03':[TT133_B01B,TT133_B03_DIRECT],
+  'B02+B09':[TT133_B02,TT133_B09], 'B01a+B02+B09':[TT133_B01A,TT133_B02,TT133_B09], 'B01b+B02+B09':[TT133_B01B,TT133_B02,TT133_B09], 'B01a+B03':[TT133_B01A,TT133_B03_DIRECT], 'B01b+B03':[TT133_B01B,TT133_B03_DIRECT],
 } as const;
 type TT133FormChoice = keyof typeof tt133Forms;
 const tt133Choices = Object.keys(tt133Forms) as TT133FormChoice[];
@@ -84,7 +84,8 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const forms = tt99Compile ? tt99DraftForms(tt99Draft) : tt133Compile ? tt133DraftForms(draftBalance,includeCash,cashMethod,includeNotes)
     : tt133Validate ? tt133Forms[validationRegime] : tt99Validate ? tt99CheckForms(cashCheck99) : TT58_FORMS;
   const paired = tt133Validate && (validationRegime === 'B01a+B03' || validationRegime === 'B01b+B03');
-  const pairedNotes = tt133Validate && validationRegime === 'B02+B09';
+  const pairedNotes = tt133Validate && validationRegime.endsWith('+B09');
+  const grouped133Notes = pairedNotes && validationRegime!=='B02+B09';
   const grouped99 = tt99Validate && isTT99Bundle(cashCheck99);
   const grouped99Notes = grouped99 && isTT99NotesBundle(cashCheck99);
   const [comparable, setComparable] = useState(false);
@@ -153,10 +154,10 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
     <header className="tt-head"><div><p className="tt-kicker">Thử nghiệm · {REGIMES[regime].document}</p><h1>{t.title}</h1>
       <p>{mode === 'compile'
         ? tt99Compile ? 'Lập B01/B02/B03 trực tiếp hoặc gián tiếp và tùy chọn phần B09 từ chỉ tiêu có căn cứ. Luồng nhập MISA có sẵn vẫn nằm trong BCTC TT99.'
-          : tt133Compile ? 'Lập một mẫu B01, B02-DNN và tùy chọn B03 theo phương pháp đã chọn từ chỉ tiêu có căn cứ. Có thể thêm F01-DNN và trích mục VI.7–VI.9 của B09-DNN. Bộ báo cáo năm cần B09-DNN đầy đủ; khi gửi cơ quan thuế cần thêm F01-DNN. Chưa nhập sổ tự động.'
+          : tt133Compile ? 'Lập một mẫu B01, B02-DNN và tùy chọn B03 theo phương pháp đã chọn từ chỉ tiêu có căn cứ. Có thể thêm F01-DNN và trích mục V.1 và VI.7–VI.9 của B09-DNN. Bộ báo cáo năm cần B09-DNN đầy đủ; khi gửi cơ quan thuế cần thêm F01-DNN. Chưa nhập sổ tự động.'
           : 'Lập B01-DNSN và B02-DNSN từ chỉ tiêu đã tổng hợp có căn cứ, chưa nhập sổ tự động.'
         : f01Validate ? 'Kiểm tra Bảng cân đối tài khoản F01-DNN theo TT133, không thay dữ liệu nguồn.' : (tt99Validate ? (grouped99Notes ? 'Kiểm số học và đối chiếu một phần B09-DN với B01 và B02. Với V.1: Hiện tại là cuối năm, So sánh là đầu năm; với VII.11: năm nay và năm trước.' : grouped99 ? 'Kiểm số học từng mẫu và đối chiếu tiền, lợi nhuận trước thuế giữa các báo cáo khi áp dụng.' : cashCheck99==='income' ? 'Kiểm tra số học B02-DN theo TT99; chưa xác minh lãi trên cổ phiếu hoặc đối chiếu tài khoản.' : forms[0].id === 'B01-DN' ? 'Kiểm tra số học B01-DN mẫu doanh nghiệp hoạt động liên tục và đối chiếu tổng tài sản với tổng nguồn vốn.' : 'Kiểm tra số học B03-DN theo phương pháp đã chọn. Chưa đối chiếu B01/B02 hoặc sổ tiền.')
-          : tt133Validate ? (pairedNotes ? 'Kiểm ba bảng B09-DNN VI.7–VI.9 và đối chiếu tổng thuế TNDN với B02-DNN. Chưa bao phủ toàn bộ B09.' : paired ? 'Kiểm tra số học và đối chiếu tiền đầu/cuối kỳ giữa B01 và B03 trực tiếp. Chưa kiểm tra đủ bộ TT133.'
+          : tt133Validate ? (pairedNotes ? (grouped133Notes ? 'Kiểm trích B09-DNN và đối chiếu tiền với B01, chi phí thuế với B02. V.1 dùng số cuối năm/đầu năm, VI.7–VI.9 dùng năm nay/năm trước.' : 'Kiểm trích B09-DNN và đối chiếu tổng thuế TNDN với B02-DNN. Chưa bao phủ toàn bộ B09.') : paired ? 'Kiểm tra số học và đối chiếu tiền đầu/cuối kỳ giữa B01 và B03 trực tiếp. Chưa kiểm tra đủ bộ TT133.'
             : 'Chỉ kiểm tra số học '+forms[0].id+' mẫu mặc định. Chưa kiểm tra đủ bộ TT133.')
           : 'Kiểm tra độc lập mã chỉ tiêu và số học B01-DNSN/B02-DNSN.') + ' Chép số từ báo cáo đã lập vào mẫu TSV; chưa đọc trực tiếp tệp MISA, FAST, Excel hoặc XML.'}</p>
       <p>Không gửi dữ liệu ra ngoài. Chưa đối chiếu sổ. Không xuất XML HTKK hoặc báo cáo chính thức.</p>
@@ -196,7 +197,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
           }}/> {cashMethod==='direct' ? 'Thêm B03-DNN theo phương pháp trực tiếp' : 'Thêm B03-DNN theo phương pháp gián tiếp'}</label>
           <label className="tt-check finance-wide"><input type="checkbox" checked={includeNotes} onChange={e=>{
             reset(); setFile(null); setIncludeNotes(e.target.checked); setSelectedForm(draftBalance);
-          }}/> Thêm trích mục VI.7–VI.9 B09-DNN (chưa đầy đủ)</label>
+          }}/> Thêm trích mục V.1 và VI.7–VI.9 B09-DNN (chưa đầy đủ)</label>
           {includeCash && <label className="field">Phương pháp lập B03-DNN<select value={cashMethod} onChange={e=>{
             reset(); setFile(null); setCashMethod(e.target.value==='indirect'?'indirect':'direct'); setSelectedForm(draftBalance);
           }}><option value="direct">Trực tiếp</option><option value="indirect">Gián tiếp</option></select></label>}
@@ -242,7 +243,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         </optgroup></select></label>}
       {!f01Validate && <>
       {(paired || pairedNotes || grouped99) && <label className="tt-check finance-wide"><input type="checkbox" checked={comparable} onChange={e=>{reset();setComparable(e.target.checked);}}/>
-        {grouped99 ? 'Ba báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : 'Hai báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày'}</label>}
+        {grouped99 || grouped133Notes ? 'Ba báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : 'Hai báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày'}</label>}
       <label className="field finance-wide">{tt133Validate ? 'Tệp báo cáo TT133 TSV' : tt99Validate ? 'Tệp báo cáo TT99 TSV' : t.input}<input key={mode === 'compile' ? draftRegime+'-'+draftBalance+'-'+includeCash+'-'+cashMethod+'-'+includeNotes+'-'+tt99Type : validationRegime+'-'+cashCheck99} accept=".tsv,text/tab-separated-values" type="file" onChange={changeFile}/></label>
       <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
       {tt133Compile && <details className="finance-wide">
@@ -304,7 +305,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         {snapshot.f01.rows.length>f01Limit && <button className="button" type="button" onClick={()=>setF01Limit(x=>x+50)}>Xem thêm tài khoản</button>}
       </> : <div className="finance-table" tabIndex={0} role="region" aria-label={'Bảng '+selectedForm}>
         <table><caption>{forms.find(f=>f.id===selectedForm)?.title} · BẢN NHÁP</caption>
-          <thead><tr><th scope="col">Mã</th><th scope="col">Chỉ tiêu</th><th scope="col">{selectedForm==='B09-DN'?'Cuối năm / Năm nay':selectedForm.toLowerCase().startsWith('b01')?'Số cuối năm':'Năm nay'}</th><th scope="col">{selectedForm==='B09-DN'?'Đầu năm / Năm trước':selectedForm.toLowerCase().startsWith('b01')?'Số đầu năm':'Năm trước'}</th></tr></thead>
+          <thead><tr><th scope="col">Mã</th><th scope="col">Chỉ tiêu</th><th scope="col">{selectedForm.startsWith('B09')?'Cuối năm / Năm nay':selectedForm.toLowerCase().startsWith('b01')?'Số cuối năm':'Năm nay'}</th><th scope="col">{selectedForm.startsWith('B09')?'Đầu năm / Năm trước':selectedForm.toLowerCase().startsWith('b01')?'Số đầu năm':'Năm trước'}</th></tr></thead>
           <tbody>{forms.find(f=>f.id===selectedForm)?.indicators.map(f=><tr key={f.code} id={'finance-indicator-'+selectedForm+'-'+f.code}>
             <th scope="row">{f.code}</th><td>{f.label}</td>{snapshot.calculation.rows.filter(r=>r.form===selectedForm&&r.code===f.code).map(r=><td key={r.period}>
               {hasValue(r.value) ? moneyText(r.value.units) : r.value.status === 'not-applicable' ? 'Không áp dụng' : 'Chưa có dữ liệu'}
