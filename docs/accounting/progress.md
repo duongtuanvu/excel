@@ -246,3 +246,7 @@
 - Thêm TK 352 bên Có vào mẫu TSV chi tiết, theo mã nghĩa vụ, kỳ hạn và thời điểm. Dùng B01-DN.322/.343, B01a-DNN.318 hoặc B01b-DNN.417/.426. B01a chỉ kết luận khi cả hai kỳ hạn có bằng chứng; với hai mẫu còn lại, dòng nhóm bị thiếu thì dẫn về ô báo cáo và ghi chưa xác minh.
 - Tham chiếu Công báo TT99 1579+1580 tr.78–79/83, TT133 1103+1104 tr.20/30/32. Chỉ đọc TSV bóc tách, không tự phân loại kỳ hạn hoặc coi là đọc được tệp MISA/FAST gốc.
 - PASS 168 unit/integration và 3 Chromium kiểm hồi quy 131/331 và TK 352, typecheck/Vite.
+
+## Excel: nhận mã mẫu được in trong bảng, không bắt đổi tên sheet
+- Chấp nhận sheet có tên khác nếu phần tiêu đề khai báo một mã Mẫu số thuộc đúng bộ đang kiểm. Vẫn dẫn về tên sheet và tọa độ gốc. Từ chối mã mâu thuẫn, hai sheet cùng một mẫu, hoặc đơn vị không phải đồng Việt Nam. Chấp nhận nhãn đơn vị ở bên phải như bố cục in.
+- PASS 169 unit/integration, 3 ca Chromium XLSX, typecheck/Vite. Bộ kiểm dùng tệp mô phỏng cấu trúc; chưa xác minh theo tệp xuất trực tiếp MISA/FAST.

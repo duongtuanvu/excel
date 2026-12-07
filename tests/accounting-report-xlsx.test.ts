@@ -102,3 +102,30 @@ test('printed TT99 rows allow a verified formula and reject a visibly wrong form
   sheet.D3.v=45;
   await assert.rejects(readFinancialReportXlsx('legend-sai.xlsx',bytes(input),[form]),/B3.*mã chỉ tiêu/);
 });
+
+test('printed form marker can identify a nonstandard sheet name, preserving the original Excel coordinate',async()=>{
+  const f=tt99CheckForms('income')[0];
+  const cells=[
+    ['Đơn vị báo cáo','Doanh nghiệp mô phỏng',null,'Mẫu số B 02 – DN'],
+    ['Báo cáo kết quả hoạt động kinh doanh',null,null,'Đơn vị tính:', 'Đồng Việt Nam'],
+    ['Chỉ tiêu','Mã số','Thuyết minh','Năm nay','Năm trước'],
+    ['1. Doanh thu bán hàng và cung cấp dịch vụ','01',null,101,100],
+  ];
+  const book=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet(cells);
+  XLSX.utils.book_append_sheet(book,ws,'Bao cao năm');
+  const read=()=>readFinancialReportXlsx('h15.xlsx',bytes(book),[f]);
+  const result=await read();
+  assert.deepEqual(result['B02-DN']?.current?.['01']?.evidence,{sourceId:'h15.xlsx',location:'Bao cao năm!D4'});
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(cells),'B02-DN');
+  await assert.rejects(read(),/trùng mẫu B02-DN/);
+  book.SheetNames.pop(); delete book.Sheets['B02-DN'];
+  ws.D1.v='Mẫu số B01a-DNN';
+  await assert.rejects(read(),/không thuộc bộ biểu mẫu/);
+  ws.D1.v='Mẫu số B02-DN';
+  ws.B1.v='Mẫu số B01a-DNN';
+  await assert.rejects(read(),/mâu thuẫn/);
+  ws.B1.v='Doanh nghiệp mô phỏng';
+  ws.E2.v='Nghìn VND';
+  await assert.rejects(read(),/Đơn vị tính.*VND/);
+});

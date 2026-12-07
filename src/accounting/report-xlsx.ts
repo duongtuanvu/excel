@@ -21,10 +21,19 @@ function rowLayout(row:unknown[],wanted:string[],officialAllowed:boolean){
     (layout.note<0||headerKey(row[layout.note])==='thuyết minh') &&
     wanted.every((h,i)=>headerKey(row[layout.amounts[i]])===h));
 }
-function statedUnit(row:unknown[]):string|undefined {
-  const title=key(row[0]);
-  if(title==='đơn vị tính') return key(row[1]);
-  return /^đơn vị tính\s*:\s*(.*)$/.exec(title)?.[1];
+function statedUnits(row:unknown[]):string[] {
+  return row.flatMap((raw,i)=>{
+    const title=key(raw);
+    if(title==='đơn vị tính') return [key(row[i+1])];
+    const found=/^đơn vị tính\s*:\s*(.*)$/.exec(title);
+    return found?[found[1]||key(row[i+1])]:[];
+  });
+}
+function printedForm(raw:unknown):string|undefined {
+  const match=/^mẫu số\s*:?\s*([bf]\s*\d{2}\s*[ab]?\s*[-‐‑–—]\s*[a-z]+)(?=\s*(?:$|[·(]))/.exec(key(raw));
+  if(!match) return;
+  return match[1].replace(/\s+/g,'').replace(/[‐‑–—]/g,'-')
+    .replace(/^([bf]\d{2}[ab]?)-([a-z]+)$/,(_,code:string,suffix:string)=>code[0].toUpperCase()+code.slice(1)+'-'+suffix.toUpperCase());
 }
 type WorksheetForm = Pick<Form,'id'|'indicators'>;
 const headers = (id:string) => id.startsWith('B09') ? ['cuối năm / năm nay','đầu năm / năm trước']
@@ -38,17 +47,23 @@ export async function readFinancialReportXlsx(name:string,bytes:ArrayBuffer,form
   const report:Record<string,FormData>=Object.create(null);
   for(const id of book.SheetNames){
     if(XLSX_REPORT_METADATA_SHEETS.some(x=>x===id)) continue;
-    const form=known.get(id);
-    if(!form) throw new Error('Sheet '+id+': không thuộc bộ biểu mẫu đã chọn.');
     const ws=book.Sheets[id],range=utils.decode_range(ws['!fullref']||ws['!ref']||'A1');
     if(range.s.r!==0||range.s.c!==0||range.e.r>500||range.e.c>8)
       throw new Error('Sheet '+id+': mẫu phải bắt đầu tại A1, tối đa 501 dòng và 9 cột.');
     const grid=readSheetRows(ws,id,range,true);
-    const wanted=headers(id);
-    const layouts=grid.slice(0,30).map(row=>rowLayout(row,wanted,!id.startsWith('B09')));
+    const preview=grid.slice(0,30);
+    const firstTable=preview.findIndex(row=>forms.some(f=>rowLayout(row,headers(f.id),!f.id.startsWith('B09'))));
+    const declared=[...new Set(preview.slice(0,firstTable<0?preview.length:firstTable).flatMap(row=>row.map(printedForm).filter(Boolean)))];
+    if(declared.length>1 || (known.has(id)&&declared.length===1&&declared[0]!==id))
+      throw new Error('Sheet '+id+': mã mẫu số in trên sheet mâu thuẫn với nhau hoặc với tên sheet.');
+    const form=known.get(id)??(declared.length===1&&declared[0]?known.get(declared[0]):undefined);
+    if(!form) throw new Error('Sheet '+id+': không thuộc bộ biểu mẫu đã chọn.');
+    if(Object.hasOwn(report,form.id)) throw new Error('Sheet '+id+': trùng mẫu '+form.id+' với sheet đã nhập.');
+    const wanted=headers(form.id);
+    const layouts=preview.map(row=>rowLayout(row,wanted,!form.id.startsWith('B09')));
     const header=layouts.findIndex(Boolean), layout=layouts[header];
     if(!layout) throw new Error('Sheet '+id+': cần các cột Mã, Chỉ tiêu và đúng hai cột kỳ theo mẫu KySheet hoặc bố cục biểu mẫu có cột Thuyết minh.');
-    const units=grid.slice(0,header).map(statedUnit).filter(unit=>unit!==undefined);
+    const units=grid.slice(0,header).flatMap(statedUnits);
     if(!units.length||units.some(unit=>!currencies.has(unit)))
       throw new Error('Sheet '+id+': phải ghi rõ Đơn vị tính | VND trước tiêu đề.');
     const seen=new Set<string>();
@@ -87,7 +102,7 @@ export async function readFinancialReportXlsx(name:string,bytes:ArrayBuffer,form
         }
       }
     }
-    report[id]={current,comparison};
+    report[form.id]={current,comparison};
   }
   if(!Object.keys(report).length) throw new Error('Không tìm thấy sheet BCTC khớp bộ mẫu đã chọn.');
   return report;

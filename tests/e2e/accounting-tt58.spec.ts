@@ -801,3 +801,26 @@ test('TT133 independently checks provision amounts against credit rows from ledg
   await expect(issue.getByText(/so352.tsv.*Số dư sổ 352/)).toBeVisible();
   await expect(issue.getByText('Số đối chiếu: 100 VND')).toBeVisible();
 });
+
+test('XLSX printed code identifies an external sheet while links retain its true name',async({page})=>{
+  const XLSX=await import('xlsx');
+  const book=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([
+    ['Đơn vị báo cáo','Công ty kiểm thử',null,'Mẫu số B 02 – DN'],
+    ['BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH',null,null,'Đơn vị tính:', 'Đồng Việt Nam'],
+    ['Chỉ tiêu','Mã số','Thuyết minh','Năm nay','Năm trước'],
+    ['1. Doanh thu bán hàng và cung cấp dịch vụ','01',null,100,0],
+    ['2. Các khoản giảm trừ doanh thu','02',null,10,0],
+    ['3. Doanh thu thuần về bán hàng và cung cấp dịch vụ (10 = 01 − 02)','10',null,89,0],
+  ]),'Ket qua năm');
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'bao-cao-nam.xlsx',
+    mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx',compression:true}) as Buffer});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B02-DN.*01 − 02.*Lệch -1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText('bao-cao-nam.xlsx · Ket qua năm!D6')).toBeVisible();
+});
