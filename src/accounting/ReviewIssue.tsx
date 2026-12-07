@@ -5,6 +5,7 @@ function action(issue:Issue) {
   if(issue.status==='NOT_VERIFIABLE') return 'Đối chiếu từng ô còn thiếu với báo cáo hoặc sổ cùng kỳ. Chỉ ghi 0 khi đã xác nhận không có số.';
   if(issue.id==='INVALID_SIGN') return 'Kiểm tra quy ước dấu và trình bày số âm tại căn cứ bên dưới; giữ nguyên số nguồn cho đến khi xác minh.';
   if(issue.difference!=null && issue.status==='ERROR') return 'Mở các ô nguồn dưới đây, xác nhận kỳ và đơn vị trình bày rồi kiểm tra từng vế của công thức.';
+  if(issue.status==='WARNING') return 'Đọc sổ và thuyết minh hai kỳ để hiểu nguyên nhân; biến động lớn không tự nó là lỗi.';
   if(issue.status==='REVIEW_REQUIRED') return 'Mở căn cứ và tài liệu đã dùng để xác nhận trước khi lập lại.';
   if(issue.status==='ERROR') return 'Kiểm tra lại cấu trúc mẫu hoặc dòng nguồn nêu trong lỗi, sửa ở dữ liệu đầu vào rồi chạy kiểm tra lại.';
   return null;

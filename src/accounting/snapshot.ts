@@ -1,3 +1,4 @@
+import { financialTrendWarnings } from './anomalies.ts';
 import { reconcilePriorBalance } from './prior-balance.ts';
 import type { PriorBalance } from './prior-balance.ts';
 import { buildTT133F01 } from './tt133-f01.ts';
@@ -26,6 +27,7 @@ export type TT58SnapshotInput = {
   tt99Check?: TT99Check;
   tt99Draft?: TT99DraftChoice;
   priorBalance?: PriorBalance;
+  analytics?: { thresholdPct:number; comparableYears:true };
   tt133F01?: { sourceId:string; tsv:string; scopeConfirmed:true };
   validationForm?: 'B01a-DNN' | 'B01b-DNN' | 'B03-DNN' | 'B03-DNN-indirect' | 'B01a+B03' | 'B01b+B03' | 'B02+B09' | 'B01a+B02+B09' | 'B01b+B02+B09' | TT133FullCheck;
   comparableStatements?: true;
@@ -110,7 +112,10 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
     priorIssues=reconcilePriorBalance(regime,balance,payload.data,prior);
   }
   const f01 = payload.tt133F01 ? buildTT133F01(payload.tt133F01.sourceId,payload.tt133F01.tsv) : undefined;
-  const checked = f01 || prior ? {...calculation,issues:[...calculation.issues,...(f01?.issues ?? []),...priorIssues]} : calculation;
+  if (payload.analytics && payload.analytics.comparableYears!==true)
+    throw new Error('Cần xác nhận số so sánh và số năm nay có thể so sánh trước khi phân tích.');
+  const analytics=payload.analytics ? financialTrendWarnings(regime,calculation.rows,payload.analytics.thresholdPct) : [];
+  const checked = f01 || prior || payload.analytics ? {...calculation,issues:[...calculation.issues,...(f01?.issues ?? []),...priorIssues,...analytics]} : calculation;
   const obligation = payload.context ? tt58Obligation(payload.context) : null;
   return freeze({ payload, calculation:checked, f01, obligation, checkedAt: new Date().toISOString(),
     fingerprint: await sha256(payload), release: 'DRAFT_ONLY' as const, ledgerReconciliation: 'NOT_VERIFIABLE' as const });

@@ -5,3 +5,6 @@
 - Thuộc tính: cùng dữ liệu cho cùng kết quả; đổi thứ tự dòng nguồn không đổi tổng; dữ liệu thiếu không thành 0; số lớn vượt Number tính chính xác; thay dữ liệu/rule làm mất xác nhận.
 - Kiểm tra Excel nhập/xuất, PDF text + visual (dữ liệu qua trang, in tiếng Việt), HTKK round-trip thật theo ma trận. So cả ba từ cùng snapshot, không so ba engine tính khác nhau.
 - Bảo mật/memory: giới hạn trước và trong xử lý ZIP, XXE/entity, formula injection, retry/cancel, timeout, chuyển worker, chặn rò rỉ qua request/log, chỉ test payload tổng hợp.
+
+## Cảnh báo phân tích biến động kỳ
+Không dùng dung sai cho kiểm số học. Phân tích biến động B02 là tùy chọn: khi số hai năm có thể so sánh, số trước dương và số hiện tại không âm, cảnh báo nếu |hiện tại − trước| × 100 ≥ trước × ngưỡng do người dùng chọn. So ngưỡng bằng BigInt, chỉ phần hiển thị tỷ lệ rút đến 1 chữ số thập phân. Không tạo tỷ lệ cho số kỳ trước bằng 0, âm hoặc bị thiếu. Cảnh báo chỉ yêu cầu giải trình, không suy gian lận, không tự sửa dữ liệu hoặc đánh dấu vi phạm pháp luật.

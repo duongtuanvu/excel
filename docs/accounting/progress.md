@@ -149,3 +149,7 @@
 - Bổ sung các phần số liệu VI.1a–VI.4 theo Công báo 1105+1106 tr.16–17. Giữ các khoản ghi giảm giá vốn dạng âm; đối chiếu tổng với B02.01/.02/.11/.21 và phân biệt doanh thu khác thuộc bán hàng với thu nhập khác VI.7.
 - Mở rộng test bằng bộ giá trị sinh theo seed cố định và số kiểm kỳ vọng tính BigInt độc lập: bất biến tài sản/nguồn vốn TT58, lợi nhuận và thuế TT99/TT133, đột biến 1 VND, số lớn. Không phải dữ liệu doanh nghiệp thật, chưa bao phủ mọi chỉ tiêu.
 - Files: AccountingPanel, accounting/{tt133-b09,report,regimes}, docs và test nghiệp vụ/invariants/E2E. PASS 145 unit/integration, 26 Chromium BCTC, Vite/typecheck. Hồi quy toàn bộ Chromium đang chạy. Chưa nghiệm thu B09 đầy đủ, đối chiếu mọi sổ, HTKK hoặc phát hành.
+
+## Cảnh báo phân tích B02: biến động doanh thu và chi phí
+- Tùy chọn cho cả ba thông tư khi có B02, mặc định tắt. Ngưỡng cấu hình 1–1.000%, xác nhận số hai năm có thể so sánh; so chính xác bằng BigInt, không có chia cho 0. Tách WARNING khỏi ERROR; không kết luận sai phạm hoặc tự chỉnh nguồn.
+- Phạm vi chỉ doanh thu và giá vốn/chi phí, không khẳng định phát hiện toàn bộ bất thường. Files: AccountingPanel, accounting/{anomalies,snapshot,ReviewIssue}, test và test-strategy.md. PASS 146 unit/integration, 27 Chromium BCTC và build/typecheck. Hồi quy toàn bộ 56/56 Chromium trên commit trước (42c7495) PASS; không merge/deploy.

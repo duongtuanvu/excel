@@ -66,6 +66,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const [election, setElection] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [bookFile,setBookFile] = useState<File|null>(null);
+  const [trendOn,setTrendOn] = useState(false);
+  const [trendThreshold,setTrendThreshold] = useState('50');
+  const [trendComparable,setTrendComparable] = useState(false);
   const [priorFile,setPriorFile] = useState<File|null>(null);
   const [priorAgree,setPriorAgree] = useState(false);
   const [priorDates,setPriorDates] = useState({currentStart:'',currentEnd:'',priorStart:'',priorEnd:''});
@@ -93,6 +96,8 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const regime = tt99Validate || tt99Compile ? 'TT99' : tt133Compile || tt133Validate || f01Validate ? 'TT133' : 'TT58';
   const forms = tt99Compile ? tt99DraftForms(tt99Draft) : tt133Compile ? tt133DraftForms(draftBalance,includeCash,cashMethod,includeNotes)
     : tt133Validate ? tt133Forms[validationRegime] : tt99Validate ? tt99CheckForms(cashCheck99) : TT58_FORMS;
+  const analyzeTrend=mode==='validate'&&!f01Validate&&forms.some(form=>form.id.startsWith('B02'));
+  const thresholdValid=/^[0-9]{1,4}$/.test(trendThreshold) && +trendThreshold>=1 && +trendThreshold<=1000;
   const priorForm=mode==='validate'&&!f01Validate?forms.find(form=>form.id.startsWith('B01')):undefined;
   const paired = tt133Validate && (validationRegime === 'B01a+B03' || validationRegime === 'B01b+B03');
   const pairedNotes = tt133Validate && validationRegime.endsWith('+B09');
@@ -132,7 +137,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
     reset(); setBookScope(false); setF01Scope(false); setMeta(p => ({...p,[field]:event.target.value}));
   }
   function changeFile(event: ChangeEvent<HTMLInputElement>) {
-    reset(); setComparable(false); setBookScope(false); setPriorAgree(false); const incoming = event.target.files?.[0] ?? null;
+    reset(); setComparable(false); setBookScope(false); setPriorAgree(false); setTrendComparable(false); const incoming = event.target.files?.[0] ?? null;
     const isXlsx = mode==='validate' && !!incoming && /\.xlsx$/i.test(incoming.name);
     if (incoming && (isXlsx ? incoming.size>REPORT_XLSX_MAX : !/\.tsv$/i.test(incoming.name) || incoming.size>TT58_TSV_BYTES)) {
       setFile(null); event.target.value = ''; setError(mode==='validate'?'Nhận TSV tối đa 128 KiB hoặc XLSX tối đa 4 MiB theo mẫu KySheet.':'Chỉ nhận tệp .tsv tối đa 128 KiB theo mẫu KySheet.');
@@ -175,6 +180,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         data:readTT58Tsv('Năm trước: '+priorFile.name,new TextDecoder('utf-8',{fatal:true}).decode(await priorFile.arrayBuffer()),'validate',[priorForm]),
       } : undefined;
       const completed = await checkTT58Snapshot({metadata:meta,context:mode === 'compile' && regime==='TT58' ? context : undefined,mode,data,tt133F01,priorBalance,
+        analytics:analyzeTrend && trendOn && trendComparable ? {thresholdPct:Number(trendThreshold),comparableYears:true} : undefined,
         tt99Draft:tt99Compile && tt99Eligible ? tt99Draft : undefined,
         tt58BookDetails:bookDetails,tt58ScopeConfirmed:bookDetails&&bookScope ? true:undefined,
         tt133Draft:tt133Compile && eligible133 ? {balance:draftBalance,eligibleAndGoingConcern:true,includeCash:includeCash ? true : undefined,cashMethod:includeCash ? cashMethod : undefined,includeNotes:includeNotes ? true : undefined} : undefined,
@@ -266,12 +272,12 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       </>}
       {mode === 'validate' && <label className="field">Chọn chế độ kiểm tra<select value={validationRegime} onChange={e=>{
         const next = tt133Choices.find(choice=>choice===e.target.value) ?? (e.target.value === 'TT99' ? 'TT99' : e.target.value === 'F01' ? 'F01' : 'TT58');
-        reset(); setValidationRegime(next);setFile(null);setPriorFile(null);setPriorAgree(false);setBookFile(null);setBookScope(false);setComparable(false);setCashCheck99('income');
+        reset(); setValidationRegime(next);setFile(null);setTrendComparable(false);setTrendOn(false);setPriorFile(null);setPriorAgree(false);setBookFile(null);setBookScope(false);setComparable(false);setCashCheck99('income');
         setSelectedForm(next === 'F01' ? 'F01-DNN' : next === 'TT58' ? TT58_FORMS[0].id : next === 'TT99' ? tt99CheckForms('income')[0].id : tt133Forms[next][0].id);
       }}><option value="TT58">TT58 · B01/B02-DNSN</option><option value="TT99">TT99 · B01/B02/B03/B09-DN</option><option value="F01">TT133 · F01-DNN</option>{tt133Choices.map(id=><option key={id} value={id}>TT133 · {choiceLabel(id)}</option>)}</select></label>}
       {tt99Validate && <label className="field">Mẫu TT99 kiểm tra<select value={cashCheck99} onChange={e=>{
         const check = isTT99Check(e.target.value) ? e.target.value : 'income';
-        reset(); setFile(null); setPriorFile(null);setPriorAgree(false);setCashCheck99(check); setComparable(false); setSelectedForm(tt99CheckForms(check)[0].id);
+        reset(); setFile(null); setPriorFile(null);setPriorAgree(false);setTrendComparable(false);setTrendOn(false);setCashCheck99(check); setComparable(false); setSelectedForm(tt99CheckForms(check)[0].id);
       }}><option value="income">B02-DN</option><option value="balance">B01-DN · Không phải công ty cổ phần</option>
         <option value="balance-stock">B01-DN · Công ty cổ phần</option><option value="cash-direct">B03-DN · Trực tiếp</option>
         <option value="cash-indirect">B03-DN · Gián tiếp</option>
@@ -293,6 +299,15 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         {allReports ? 'Bốn báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : grouped99 || grouped133Notes ? 'Ba báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : 'Hai báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày'}</label>}
       <label className="field finance-wide">{tt133Validate ? 'Tệp báo cáo TT133 TSV' : tt99Validate ? 'Tệp báo cáo TT99 TSV' : t.input}{mode==='validate' && ' / Excel'}<input key={mode === 'compile' ? draftRegime+'-'+draftBalance+'-'+includeCash+'-'+cashMethod+'-'+includeNotes+'-'+tt99Type : validationRegime+'-'+cashCheck99} accept={mode==='validate'?'.tsv,.xlsx':'.tsv,text/tab-separated-values'} type="file" onChange={changeFile}/></label>
       <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
+      {analyzeTrend && <details className="finance-wide">
+        <summary>Cảnh báo biến động doanh thu và chi phí (tùy chọn)</summary>
+        <p>Đây là cảnh báo phân tích, không phải lỗi tuân thủ. Không tính phần trăm khi số năm trước bằng 0 hoặc không đủ dữ liệu.</p>
+        <label className="tt-check"><input type="checkbox" checked={trendOn} onChange={e=>{reset();setTrendOn(e.target.checked);}}/> Bật cảnh báo biến động</label>
+        {trendOn && <>
+          <label className="field">Ngưỡng biến động (%)<input type="number" min={1} max={1000} step={1} value={trendThreshold} onChange={e=>{reset();setTrendThreshold(e.target.value);}}/></label>
+          <label className="tt-check"><input type="checkbox" checked={trendComparable} onChange={e=>{reset();setTrendComparable(e.target.checked);}}/> Hai năm cùng đơn vị trình bày và số liệu có thể so sánh</label>
+        </>}
+      </details>}
       {priorForm && <details className="finance-wide" key={validationRegime+'-'+cashCheck99}>
         <summary>Đối chiếu B01 với báo cáo năm trước (tùy chọn)</summary>
         <p>So số đầu năm trong tệp chính với số cuối năm trong B01 năm trước, đúng cùng mẫu và hai kỳ liền nhau. Chênh lệch cần giải trình, không tự sửa số.</p>
@@ -350,7 +365,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
           try { download(new Blob([reportCheckWorkbook(forms)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'KySheet-'+regime+'-kiem-tra.xlsx'); }
           catch { setError('Không tạo được tệp mẫu XLSX.'); }
         }}>Tải mẫu Excel kiểm tra</button>}
-        <button className="button primary" type="button" disabled={(!file && !canBuildFromBooks) || (!!priorFile && (!priorAgree || Object.values(priorDates).some(date=>!date))) || (regime==='TT58'&&!!bookFile&&!bookScope) || ((paired || pairedNotes || grouped99) && !comparable) || (tt133Compile && (!eligible133 || (!!f01File && !f01Scope))) || (tt99Compile && !tt99Eligible)} onClick={()=>void run()}>{t.action}</button>
+        <button className="button primary" type="button" disabled={(!file && !canBuildFromBooks) || (analyzeTrend && trendOn && (!trendComparable || !thresholdValid)) || (!!priorFile && (!priorAgree || Object.values(priorDates).some(date=>!date))) || (regime==='TT58'&&!!bookFile&&!bookScope) || ((paired || pairedNotes || grouped99) && !comparable) || (tt133Compile && (!eligible133 || (!!f01File && !f01Scope))) || (tt99Compile && !tt99Eligible)} onClick={()=>void run()}>{t.action}</button>
         {snapshot && mode === 'compile' && <>
           <button className="button" type="button" onClick={excel}>Xuất Excel bản nháp</button>
           <button className="button" type="button" onClick={()=>window.print()}>In / lưu PDF bản nháp</button>
@@ -367,7 +382,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
     {snapshot && <>
       <section aria-label="Kết quả kiểm tra" className="finance-results">
         <h2>Kết quả kiểm tra</h2>
-        <p role="status">{snapshot.calculation.issues.filter(i=>i.status==='PASS').length} đạt · {snapshot.calculation.issues.filter(i=>i.status==='ERROR').length} lỗi · {snapshot.calculation.issues.filter(i=>i.status==='NOT_VERIFIABLE'||i.status==='REVIEW_REQUIRED').length} mục chưa xác minh. {snapshot.payload.tt58BookDetails ? 'Đã xử lý các mã có nguồn chi tiết; chưa đối chiếu toàn bộ sổ.' : 'Đối chiếu sổ: chưa thực hiện.'}</p>
+        <p role="status">{snapshot.calculation.issues.filter(i=>i.status==='PASS').length} đạt · {snapshot.calculation.issues.filter(i=>i.status==='ERROR').length} lỗi · {snapshot.calculation.issues.filter(i=>i.status==='WARNING').length} cảnh báo · {snapshot.calculation.issues.filter(i=>i.status==='NOT_VERIFIABLE'||i.status==='REVIEW_REQUIRED').length} mục chưa xác minh. {snapshot.payload.tt58BookDetails ? 'Đã xử lý các mã có nguồn chi tiết; chưa đối chiếu toàn bộ sổ.' : 'Đối chiếu sổ: chưa thực hiện.'}</p>
         <label className="tt-check"><input type="checkbox" checked={checksOnly} onChange={e=>setChecksOnly(e.target.checked)}/> Ẩn phép kiểm tra đạt</label>
         <ul>{snapshot.calculation.issues.filter(i=>!checksOnly || i.status!=='PASS').map((i,index)=><ReviewIssue key={index}
           issue={i} onSelect={i.code && (i.form==='F01-DNN' ? snapshot.f01?.rows.some(row=>row.code===i.code)

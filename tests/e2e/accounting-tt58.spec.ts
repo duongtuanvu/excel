@@ -501,3 +501,21 @@ test('TT133 shows a prior-period opening discrepancy as review-required without 
   await expect(issue.getByText(/Năm trước: 2026.tsv/)).toBeVisible();
   await expect(page.getByRole('row',{name:/Tiền và các khoản tương đương tiền/})).toContainText('80');
 });
+
+test('opt-in TT58 trend warning stays separate from arithmetic errors',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  const content=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B02-DNSN\t01\tHiện tại\t150\t','B02-DNSN\t01\tSo sánh\t100\t'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT58 TSV').setInputFiles({name:'doanh-thu.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(content)});
+  await page.getByText('Cảnh báo biến động doanh thu và chi phí (tùy chọn)',{exact:true}).click();
+  await page.getByRole('checkbox',{name:'Bật cảnh báo biến động'}).check();
+  const run=page.getByRole('button',{name:'Kiểm tra số học'});
+  await expect(run).toBeDisabled();
+  await page.getByRole('checkbox',{name:/Hai năm cùng đơn vị trình bày/}).check();
+  await run.click();
+  await expect(page.getByText(/WARNING.*tăng khoảng 50,0%/)).toBeVisible();
+  await expect(page.getByText(/0 lỗi · 1 cảnh báo/)).toBeVisible();
+  await page.getByLabel('Ngưỡng biến động (%)').fill('51');
+  await run.click();
+  await expect(page.getByText(/0 lỗi · 0 cảnh báo/)).toBeVisible();
+});
