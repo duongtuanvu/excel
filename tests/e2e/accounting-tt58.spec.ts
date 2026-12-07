@@ -415,3 +415,30 @@ test('TT133 B09 reconciles cash to the selected B01 variant for opening and clos
   await page.getByRole('button',{name:'B09-DNN',exact:true}).click();
   await expect(page.getByRole('columnheader',{name:'Đầu năm / Năm trước'})).toBeVisible();
 });
+
+test('independent validator reads a local KySheet XLSX and cites the original Excel cell',async({page})=>{
+  const XLSX=await import('xlsx');
+  const book=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([
+    ['Mẫu kiểm tra BCTC'],['Đơn vị tính','VND'],['Mã','Chỉ tiêu','Năm nay','Năm trước'],
+    ['01','Doanh thu và thu nhập thuần','9007199254740993.01'],['02','Các khoản chi phí',3.01],
+    ['03','Lợi nhuận kế toán trước thuế TNDN','9007199254740990.01'],
+  ]),'B02-DNSN');
+  const body=XLSX.write(book,{type:'buffer',bookType:'xlsx',compression:true}) as Buffer;
+  const outgoing:string[]=[];
+  page.on('request',r=>{if((r.postData()??'').includes('9007199254740993.01'))outgoing.push(r.url());});
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Tệp báo cáo TT58 TSV').setInputFiles({name:'kiem-tra.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:body});
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  await expect(page.getByText(/Lệch 0.01 VND/)).toBeVisible();
+  await page.getByRole('button',{name:'B02-DNSN',exact:true}).click();
+  const amount=page.getByRole('row',{name:/Doanh thu và thu nhập thuần/});
+  await expect(amount).toContainText('9007199254740993.01');
+  await amount.getByText('Nguồn',{exact:true}).click();
+  await expect(amount.getByText('kiem-tra.xlsx · B02-DNSN!C4')).toBeVisible();
+  expect(outgoing).toEqual([]);
+  const downloaded=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Tải mẫu Excel kiểm tra'}).click();
+  expect((await downloaded).suggestedFilename()).toBe('KySheet-TT58-kiem-tra.xlsx');
+});

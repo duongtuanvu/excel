@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect,useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { hasValue, moneyText } from './accounting/core';
 import { TT58_FORMS } from './accounting/tt58';
@@ -13,7 +13,9 @@ import type { TT58Context } from './accounting/regimes';
 import { checkTT58Snapshot, isFullAnnualPeriod } from './accounting/snapshot';
 import type { TT58Snapshot, TT58ReportMetadata } from './accounting/snapshot';
 import { readTT58Tsv, tt58Template, TT58_TSV_BYTES } from './accounting/tt58-tsv';
-import { exportAccountingDraft } from './accounting/tt58-excel';
+import { readReportXlsxInWorker } from './accounting/report-xlsx-client';
+import { REPORT_XLSX_MAX } from './accounting/xlsx-guard';
+import { exportAccountingDraft,reportCheckWorkbook } from './accounting/tt58-excel';
 import TT58DraftPrint from './accounting/TT58DraftPrint';
 import { readTT58BookDetails,TT58_LEDGER_LIMIT,TT58_LEDGER_TEMPLATE } from './accounting/tt58-ledger-bridge';
 import F01DraftTable from './accounting/F01DraftTable';
@@ -95,6 +97,8 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   const [selectedForm, setSelectedForm] = useState(TT58_FORMS[0].id);
   const [checksOnly, setChecksOnly] = useState(true);
   const now = useRef(0);
+  const xlsxRead=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{now.current++;xlsxRead.current?.abort();},[]);
   const context: TT58Context = {start:meta.start,microEnterprise:qualification,vat,corporateTax,managementElection:election,otherLegalRequirement:law};
   const eligibility = regime === 'TT58' && meta.start ? tt58Obligation(context) : null;
   function reset() { now.current++; setSnapshot(null); setError(''); setF01Limit(50); }
@@ -103,8 +107,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
   }
   function changeFile(event: ChangeEvent<HTMLInputElement>) {
     reset(); setComparable(false); setBookScope(false); const incoming = event.target.files?.[0] ?? null;
-    if (incoming && (!/\.tsv$/i.test(incoming.name) || incoming.size > TT58_TSV_BYTES)) {
-      setFile(null); event.target.value = ''; setError('Chỉ nhận tệp .tsv tối đa 128 KiB theo mẫu KySheet.');
+    const isXlsx = mode==='validate' && !!incoming && /\.xlsx$/i.test(incoming.name);
+    if (incoming && (isXlsx ? incoming.size>REPORT_XLSX_MAX : !/\.tsv$/i.test(incoming.name) || incoming.size>TT58_TSV_BYTES)) {
+      setFile(null); event.target.value = ''; setError(mode==='validate'?'Nhận TSV tối đa 128 KiB hoặc XLSX tối đa 4 MiB theo mẫu KySheet.':'Chỉ nhận tệp .tsv tối đa 128 KiB theo mẫu KySheet.');
     } else setFile(incoming);
   }
   const canBuildFromBooks = mode==='compile' && regime==='TT58' && !!bookFile && bookScope;
@@ -123,9 +128,14 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         if (!isFullAnnualPeriod(draftRegime,meta.start,meta.end))
           throw new Error('Bản thử nghiệm chỉ hỗ trợ kỳ kế toán năm đủ 12 tháng.');
       }
+      const xlsx=file && mode==='validate' && /\.xlsx$/i.test(file.name);
+      const controller=xlsx?new AbortController():null;
+      if(controller) xlsxRead.current=controller;
       const data = file
-        ? readTT58Tsv(file.name,new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()),mode,forms)
+        ? controller?await readReportXlsxInWorker(file,forms,controller.signal)
+          :readTT58Tsv(file.name,new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()),mode,forms)
         : {};
+      xlsxRead.current=null;
       const bookDetails = regime==='TT58' && bookFile
         ? readTT58BookDetails(bookFile.name,new TextDecoder('utf-8',{fatal:true}).decode(await bookFile.arrayBuffer()))
         : undefined;
@@ -142,7 +152,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         validationForm:tt133Validate && validationRegime !== 'B02-DNN' ? validationRegime : undefined,comparableStatements:(paired || pairedNotes || grouped99) && comparable ? true : undefined});
       if (sequence === now.current) setSnapshot(completed);
     } catch (e) { if (sequence === now.current) setError(e instanceof Error ? e.message : 'Không đọc được tệp.'); }
-    finally { setBusy(false); }
+    finally { xlsxRead.current=null; setBusy(false); }
   }
   function excel() {
     if (!snapshot || busy) return;
@@ -159,7 +169,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
         : f01Validate ? 'Kiểm tra Bảng cân đối tài khoản F01-DNN theo TT133, không thay dữ liệu nguồn.' : (tt99Validate ? (grouped99Notes ? 'Kiểm số học và đối chiếu một phần B09-DN với B01 và B02. Với V.1: Hiện tại là cuối năm, So sánh là đầu năm; với VII.11: năm nay và năm trước.' : grouped99 ? 'Kiểm số học từng mẫu và đối chiếu tiền, lợi nhuận trước thuế giữa các báo cáo khi áp dụng.' : cashCheck99==='income' ? 'Kiểm tra số học B02-DN theo TT99; chưa xác minh lãi trên cổ phiếu hoặc đối chiếu tài khoản.' : forms[0].id === 'B01-DN' ? 'Kiểm tra số học B01-DN mẫu doanh nghiệp hoạt động liên tục và đối chiếu tổng tài sản với tổng nguồn vốn.' : 'Kiểm tra số học B03-DN theo phương pháp đã chọn. Chưa đối chiếu B01/B02 hoặc sổ tiền.')
           : tt133Validate ? (pairedNotes ? (grouped133Notes ? 'Kiểm trích B09-DNN và đối chiếu tiền với B01, chi phí thuế với B02. V.1 dùng số cuối năm/đầu năm, VI.7–VI.9 dùng năm nay/năm trước.' : 'Kiểm trích B09-DNN và đối chiếu tổng thuế TNDN với B02-DNN. Chưa bao phủ toàn bộ B09.') : paired ? 'Kiểm tra số học và đối chiếu tiền đầu/cuối kỳ giữa B01 và B03 trực tiếp. Chưa kiểm tra đủ bộ TT133.'
             : 'Chỉ kiểm tra số học '+forms[0].id+' mẫu mặc định. Chưa kiểm tra đủ bộ TT133.')
-          : 'Kiểm tra độc lập mã chỉ tiêu và số học B01-DNSN/B02-DNSN.') + ' Chép số từ báo cáo đã lập vào mẫu TSV; chưa đọc trực tiếp tệp MISA, FAST, Excel hoặc XML.'}</p>
+          : 'Kiểm tra độc lập mã chỉ tiêu và số học B01-DNSN/B02-DNSN.') + ' Nhận TSV hoặc Excel theo mẫu KySheet; chưa đọc định dạng gốc của MISA, FAST hoặc XML.'}</p>
       <p>Không gửi dữ liệu ra ngoài. Chưa đối chiếu sổ. Không xuất XML HTKK hoặc báo cáo chính thức.</p>
     </div></header>
     {error && <p role="alert" className="tt-message tt-danger">{error}</p>}
@@ -244,7 +254,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       {!f01Validate && <>
       {(paired || pairedNotes || grouped99) && <label className="tt-check finance-wide"><input type="checkbox" checked={comparable} onChange={e=>{reset();setComparable(e.target.checked);}}/>
         {grouped99 || grouped133Notes ? 'Ba báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày' : 'Hai báo cáo cùng doanh nghiệp, cùng kỳ và cùng đơn vị trình bày'}</label>}
-      <label className="field finance-wide">{tt133Validate ? 'Tệp báo cáo TT133 TSV' : tt99Validate ? 'Tệp báo cáo TT99 TSV' : t.input}<input key={mode === 'compile' ? draftRegime+'-'+draftBalance+'-'+includeCash+'-'+cashMethod+'-'+includeNotes+'-'+tt99Type : validationRegime+'-'+cashCheck99} accept=".tsv,text/tab-separated-values" type="file" onChange={changeFile}/></label>
+      <label className="field finance-wide">{tt133Validate ? 'Tệp báo cáo TT133 TSV' : tt99Validate ? 'Tệp báo cáo TT99 TSV' : t.input}{mode==='validate' && ' / Excel'}<input key={mode === 'compile' ? draftRegime+'-'+draftBalance+'-'+includeCash+'-'+cashMethod+'-'+includeNotes+'-'+tt99Type : validationRegime+'-'+cashCheck99} accept={mode==='validate'?'.tsv,.xlsx':'.tsv,text/tab-separated-values'} type="file" onChange={changeFile}/></label>
       <p className="finance-wide">Dùng dấu chấm thập phân, không nhóm nghìn. Ô trống là thiếu dữ liệu; KPH là đã xác nhận không phát sinh; KAD là chưa tính do không áp dụng, cần kiểm tra căn cứ.</p>
       {tt133Compile && <details className="finance-wide">
         <summary>Thêm bảng cân đối tài khoản F01-DNN (tùy chọn)</summary>
@@ -276,6 +286,10 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
       </details>}
       <div className="tt-actions finance-wide">
         <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF'+tt58Template(mode,forms)],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-'+regime+'-'+mode+'.tsv')}>{t.template}</button>
+        {mode==='validate' && <button className="button" type="button" onClick={()=>{
+          try { download(new Blob([reportCheckWorkbook(forms)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'KySheet-'+regime+'-kiem-tra.xlsx'); }
+          catch { setError('Không tạo được tệp mẫu XLSX.'); }
+        }}>Tải mẫu Excel kiểm tra</button>}
         <button className="button primary" type="button" disabled={(!file && !canBuildFromBooks) || (regime==='TT58'&&!!bookFile&&!bookScope) || ((paired || pairedNotes || grouped99) && !comparable) || (tt133Compile && (!eligible133 || (!!f01File && !f01Scope))) || (tt99Compile && !tt99Eligible)} onClick={()=>void run()}>{t.action}</button>
         {snapshot && mode === 'compile' && <>
           <button className="button" type="button" onClick={excel}>Xuất Excel bản nháp</button>
@@ -287,6 +301,9 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
     {f01Validate && <F01Panel download={download}/>}
     {snapshot && mode === 'compile' && <TT58DraftPrint snapshot={snapshot}/>}
     {busy && <p role="status">Đang kiểm tra tệp…</p>}
+    {busy && file && /\.xlsx$/i.test(file.name) && <button className="button" type="button" onClick={()=>{
+      reset();xlsxRead.current?.abort();
+    }}>Dừng đọc XLSX</button>}
     {snapshot && <>
       <section aria-label="Kết quả kiểm tra" className="finance-results">
         <h2>Kết quả kiểm tra</h2>

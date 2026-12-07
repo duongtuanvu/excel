@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as XLSX from 'xlsx';
+import { readFinancialReportXlsx } from '../src/accounting/report-xlsx.ts';
+import { checkReportXlsx,REPORT_XLSX_MAX } from '../src/accounting/xlsx-guard.ts';
+import { reportCheckWorkbook } from '../src/accounting/tt58-excel.ts';
+import { TT58_FORMS } from '../src/accounting/tt58.ts';
+import { tt99CheckForms,tt133DraftForms } from '../src/accounting/report.ts';
+import { checkTT58Snapshot } from '../src/accounting/snapshot.ts';
+
+const bytes=(book:XLSX.WorkBook,compression=true)=>XLSX.write(book,{type:'array',bookType:'xlsx',compression}) as ArrayBuffer;
+const b02=TT58_FORMS[1];
+const compose=(unit='VND',code:string|number='01',label=b02.indicators[0].label)=>{
+  const book=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([
+    ['Mẫu kiểm thử'],['Đơn vị tính',unit],['Mã','Chỉ tiêu','Năm nay','Năm trước'],
+    [code,label,'9007199254740993.01',null],
+    ['02',b02.indicators[1].label,3.01,'(1.5)'],
+    ['03',b02.indicators[2].label,'9007199254740990.01',null],
+  ]),b02.id);
+  return book;
+};
+
+test('XLSX independent report import preserves exact decimal evidence and missing cells before arithmetic',async()=>{
+  const data=await readFinancialReportXlsx('bao-cao.xlsx',bytes(compose()),TT58_FORMS);
+  assert.deepEqual(data['B02-DNSN']?.current?.['01'],{status:'value',text:'9007199254740993.01',evidence:{sourceId:'bao-cao.xlsx',location:'B02-DNSN!C4'}});
+  assert.equal(data['B02-DNSN']?.comparison?.['01']?.status,'missing');
+  assert.equal(data['B02-DNSN']?.comparison?.['02']?.status,'value');
+  const x=await checkTT58Snapshot({metadata:{company:'',address:'',unit:'VND',start:'',end:''},mode:'validate',data});
+  const issue=x.calculation.issues.find(i=>i.form===b02.id&&i.period==='current'&&i.id==='FORMULA'&&i.code==='03');
+  assert.equal(issue?.difference,'0.01');
+  assert.equal(issue?.actual,'9007199254740990.01');
+  assert.ok(issue?.evidence.some(e=>e.location==='B02-DNSN!C4'));
+});
+
+test('Excel checking templates round-trip for each regime with empty cells intact',async()=>{
+  for(const forms of [TT58_FORMS,tt133DraftForms('B01b-DNN',true,'indirect',true),tt99CheckForms('set-notes-stock')]){
+    const data=await readFinancialReportXlsx('kiem-tra.xlsx',reportCheckWorkbook(forms),forms);
+    for(const f of forms) assert.ok(data[f.id]);
+  }
+});
+
+test('XLSX requires explicit unit, exact names and textual codes, and fails closed on formula errors',async()=>{
+  await assert.rejects(readFinancialReportXlsx('unit.xlsx',bytes(compose('Nghìn VND')),TT58_FORMS),/Đơn vị tính \| VND/);
+  await assert.rejects(readFinancialReportXlsx('code.xlsx',bytes(compose('VND',1)),TT58_FORMS),/A4.*giữ số 0/);
+  await assert.rejects(readFinancialReportXlsx('label.xlsx',bytes(compose('VND','01','Sai tên')),TT58_FORMS),/B4.*tên chỉ tiêu/);
+  const erroneous=compose();erroneous.Sheets[b02.id].C4={t:'e',v:7,f:'1/0'};
+  await assert.rejects(readFinancialReportXlsx('formula.xlsx',bytes(erroneous),TT58_FORMS),/B02-DNSN!C4/);
+  await assert.rejects(readFinancialReportXlsx('wrong.xlsx',bytes(compose()),tt99CheckForms('income')),/không thuộc bộ biểu mẫu/);
+});
+
+test('XLSX preflight rejects non-workbooks and invalid directory bounds before handing to parser',async()=>{
+  await assert.rejects(checkReportXlsx(new ArrayBuffer(REPORT_XLSX_MAX+1)),/4 MiB/);
+  await assert.rejects(checkReportXlsx(new ArrayBuffer(50)),/ZIP/);
+  const original=bytes(compose(),false);
+  await checkReportXlsx(original);
+  await assert.rejects(checkReportXlsx(original.slice(0,-1)),/ZIP/);
+  const damaged=original.slice(0);
+  const view=new DataView(damaged);
+  const firstContent=30+view.getUint16(26,true)+view.getUint16(28,true);
+  view.setUint8(firstContent,view.getUint8(firstContent)^1);
+  await assert.rejects(checkReportXlsx(damaged),/mã kiểm tra nội dung/);
+});

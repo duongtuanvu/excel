@@ -2,6 +2,7 @@ import { F01_COLUMNS } from './tt133-f01.ts';
 import * as XLSX from 'xlsx';
 import { losslessNumericCell } from '../import-number.ts';
 import { hasValue, moneyText } from './core.ts';
+import type { Form } from './core.ts';
 import type { TT58Snapshot } from './snapshot.ts';
 import { draftSnapshotForms } from './snapshot.ts';
 import { REGIMES } from './regimes.ts';
@@ -66,4 +67,19 @@ export function exportAccountingDraft(snapshot: TT58Snapshot): ArrayBuffer {
 export function exportTT58Draft(snapshot:TT58Snapshot): ArrayBuffer {
   if (snapshot.payload.regime !== 'TT58') throw new Error('Không phải bản nháp theo TT58.');
   return exportAccountingDraft(snapshot);
+}
+
+export function reportCheckWorkbook(forms:readonly Form[]):ArrayBuffer {
+  const wb=XLSX.utils.book_new();
+  for(const form of forms) {
+    const periods=form.id.startsWith('B01')?['Số cuối năm','Số đầu năm']:form.id.startsWith('B09')
+      ? ['Cuối năm / Năm nay','Đầu năm / Năm trước']:['Năm nay','Năm trước'];
+    const sheet=XLSX.utils.aoa_to_sheet([
+      ['Mẫu kiểm tra BCTC KySheet — Dữ liệu nhập riêng, không phải biểu mẫu nộp'],
+      ['Đơn vị tính','VND'],['Mã','Chỉ tiêu',...periods],...form.indicators.map(d=>[d.code,d.label]),
+    ]);
+    sheet['!cols']=[{wch:14},{wch:62},{wch:22},{wch:22}];
+    XLSX.utils.book_append_sheet(wb,sheet,form.id);
+  }
+  return XLSX.write(wb,{type:'array',bookType:'xlsx',compression:true}) as ArrayBuffer;
 }

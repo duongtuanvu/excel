@@ -125,3 +125,8 @@
 - Đối chiếu tiền từ B09 V.1 với B01a hoặc B01b.110 cả đầu và cuối năm; giữ kiểm VI.9 với B02.51 theo năm tương ứng. Cùng doanh nghiệp/kỳ/đơn vị phải xác nhận. Hỗ trợ lập nháp V.1 và kiểm độc lập số báo cáo, không sửa số. B03/F01 vẫn là các luồng riêng; B09 chưa đủ mẫu.
 - Hiệu chỉnh tham chiếu VI.7–VI.9 từ tr.26 (biến thể không hoạt động liên tục) sang tr.18 mẫu hoạt động liên tục; đã đối chiếu ba bảng có cùng dòng và phép tổng, không đổi công thức. Mẫu V.1 ở tr.11. File: AccountingPanel, accounting/{tt133-b09,report,snapshot,regimes,TT58DraftPrint,tt58-excel}, docs và test BCTC.
 - PASS 135 unit/integration, 22 Chromium BCTC và Vite/typecheck. Chưa có kết quả HTKK, chưa merge/deploy.
+
+## Kiểm tra BCTC: thêm đọc XLSX cục bộ cho cả ba thông tư
+- Màn Kiểm tra có mẫu XLSX và đọc bộ sheet đúng schema KySheet, VND, mã/tên và hai kỳ. Giữ số chính xác, ô trống, số âm trong ngoặc, dẫn tới ô Excel; chặn sai mẫu, trùng, công thức lỗi/thiếu cache thay vì bỏ qua. Báo cáo đã lập giữ nguyên số nguồn.
+- Worker cục bộ có dừng/timeout; kiểm giới hạn ZIP và dung lượng giải nén thực, CRC, cấu trúc đường dẫn và từ chối DTD/liên kết ngoài trước SheetJS. Giới hạn 4 MiB nén, 16 MiB giải nén. Không mở mọi biến thể ZIP/XLSX; chưa hỗ trợ báo cáo MISA/FAST nguyên bản, .xls, PDF và XML HTKK ở bộ kiểm độc lập.
+- Files: AccountingPanel, accounting/{report-xlsx*,xlsx-guard,tt58-excel}, test XLSX và E2E. PASS 139 unit/integration, 23 Chromium BCTC; ca XLSX chạy lại trên build production PASS; Wrangler dry-run PASS. CI [TT58 ffeb4d5](https://github.com/duongtuanvu/excel/actions/runs/47744666459) xác nhận npm ci/build, Chromium và WebKit PASS, release skipped; kết quả này không thay cho CI batch mới.
