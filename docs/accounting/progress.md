@@ -178,3 +178,7 @@
 ## TT99: sổ 131/331 đối chiếu B01-DN
 - Nhận TSV số dư chốt sổ theo đối tượng, kỳ đầu/cuối năm, bên Nợ/Có, kỳ hạn đã phân loại. Đối chiếu tám mã B01.131/.132/.211/.212/.311/.312/.331/.332; không bù trừ số dư, không tự phân loại, giữ căn cứ từng dòng. Từ chối số âm, trùng đối tượng trong cùng nhóm và ô trống. Ô không phát sinh phải ghi rõ KPH hoặc 0.
 - Chỉ kiểm nhóm sổ người dùng xác nhận đủ dữ liệu, không tự coi mọi sổ đã đối chiếu. Không nhập trực tiếp MISA/FAST. Căn cứ Phụ lục IV Công báo 1579+1580 tr.60/66/76/80. PASS 153 unit/integration, 29 Chromium BCTC, typecheck/build.
+
+## TT133: B09 V.3/V.9 đối chiếu công nợ với B01a/B01b
+- Kiểm độc lập bốn dòng phải thu/phải trả và trả trước/nhận trước theo đầu/cuối năm. B01a dùng tổng, B01b cộng đúng ngắn hạn và dài hạn từ hai mã có căn cứ. Không cộng lần hai dòng “Trong đó”; thiếu một kỳ hạn không coi là 0.
+- Căn cứ V.3 tr.11 và V.9 tr.14, Công báo 1105+1106. PASS 154 unit/integration, 29 Chromium BCTC và typecheck/build. Chưa đầy đủ B09; hoãn XML.

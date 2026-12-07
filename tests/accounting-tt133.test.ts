@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildTT133BaseIncome, validateTT133BaseIncome } from '../src/accounting/report.ts';
+import { buildTT133BaseIncome, validateTT133BaseIncome, validateTT133NotesAgainstIncome } from '../src/accounting/report.ts';
 import { hasValue, moneyText } from '../src/accounting/core.ts';
 import type { Observation } from '../src/accounting/core.ts';
 
@@ -205,4 +205,26 @@ test('TT133 B09 financial and management expense checks retain reductions and is
   assert.ok(bad.some(i=>i.id==='INVALID_SIGN'&&i.code==='VI6.4'));
   assert.ok(bad.some(i=>i.id==='B09_NET_EXPENSE'&&i.code==='24'&&i.status==='NOT_VERIFIABLE'));
   assert.ok(bad.some(i=>i.id==='B09_NET_EXPENSE'&&i.code==='22'&&i.status==='PASS'));
+});
+
+test('TT133 B09 trade balances use unclassified B01a totals or non-netted B01b maturity sums',()=>{
+  const obs=(sourceId:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([key,text])=>
+    [key,{status:'value',text,evidence:{sourceId,location:key}} as const]));
+  const notes={current:obs('B09',{'V3.A':'110','V3.B':'12','V9.A':'80','V9.B':'16'}),
+    comparison:obs('B09 cũ',{'V3.A':'90','V9.A':'50'})};
+  const result=validateTT133NotesAgainstIncome({
+    'B01b-DNN':{current:obs('B01b',{'131':'100','211':'10','132':'7','212':'5','411':'60','421':'18','412':'10'}),
+      comparison:obs('B01b cũ',{'131':'80','211':'10','411':'25','421':'25'})},
+    'B09-DNN':notes,
+  },'B01b-DNN').issues;
+  const by=(code:string,period='current')=>result.find(i=>i.id==='B09_TRADE_BALANCE'&&i.code===code&&i.period===period);
+  assert.equal(by('V3.A')?.status,'PASS');
+  assert.equal(by('V3.B')?.status,'PASS');
+  assert.equal(by('V9.A')?.difference,'2');
+  assert.equal(by('V9.B')?.status,'NOT_VERIFIABLE');
+  assert.equal(by('V9.A','comparison')?.status,'PASS');
+  assert.deepEqual(by('V9.A')?.evidence.map(e=>e.location),['V9.A','411','421']);
+  const simple=validateTT133NotesAgainstIncome({'B01a-DNN':{current:obs('B01a',{'131':'110','132':'12','311':'80','312':'16'})},
+    'B09-DNN':notes},'B01a-DNN').issues;
+  assert.equal(simple.filter(i=>i.id==='B09_TRADE_BALANCE'&&i.period==='current'&&i.status==='PASS').length,4);
 });
