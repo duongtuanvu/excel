@@ -107,3 +107,47 @@ test('TT133 cash reconciliation uses opening and closing balance, not the compar
   assert.ok(missing.calculation.issues.filter(i=>i.id==='CASH_BALANCE_RECONCILIATION').every(i=>i.status==='NOT_VERIFIABLE'));
   assert.equal(result.release,'DRAFT_ONLY');
 });
+test('TT133 B09 VI.7–9 preserves exact totals, signed prior-year tax adjustments and evidence across formats',async()=>{
+  const {checkTT58Snapshot,draftSnapshotForms,snapshotMatches}=await import('../src/accounting/snapshot.ts');
+  const {exportAccountingDraft}=await import('../src/accounting/tt58-excel.ts');
+  const XLSX=await import('xlsx');
+  const metadata={company:'Mẫu',address:'Địa chỉ mẫu',start:'2026-01-01',end:'2026-12-31',unit:'VND'} as const;
+  const notes={'VI7.1':'4','VI7.2':'5','VI7.3':'0','VI7.4':'3','VI7.5':'1',
+    'VI8.1':'3','VI8.2':'2','VI8.3':'7','VI8.4':'11','VI9.1':'10','VI9.2':'-30'};
+  const opts={metadata,mode:'compile',tt133Draft:{balance:'B01a-DNN',eligibleAndGoingConcern:true,includeNotes:true},
+    data:{'B02-DNN':{current:input(leaves)},'B09-DNN':{current:input(notes)}}} as const;
+  const built=await checkTT58Snapshot(opts);
+  const report=built.calculation;
+  assert.ok(draftSnapshotForms(built).some(x=>x.id==='B09-DNN'));
+  const wanted={'VI7.T':'13','VI8.T':'23','VI9.T':'-20'};
+  for(const [code,value] of Object.entries(wanted)) {
+    const row=report.rows.find(r=>r.form==='B09-DNN'&&r.period==='current'&&r.code===code)!;
+    assert.equal(hasValue(row.value)&&moneyText(row.value.units),value);
+    assert.ok(row.value.evidence.length>0);
+  }
+  assert.ok(report.issues.some(x=>x.id==='B09_CURRENT_TAX_RECONCILIATION'&&x.status==='PASS'));
+  assert.ok(report.issues.some(x=>x.id==='B09_CURRENT_TAX_RECONCILIATION'&&x.period==='comparison'&&x.status==='NOT_VERIFIABLE'));
+  assert.ok(report.issues.some(x=>x.id==='B09_PARTIAL_SCOPE'&&x.status==='NOT_VERIFIABLE'));
+  assert.equal(await snapshotMatches(built,{...opts,tt133Draft:{balance:'B01a-DNN',eligibleAndGoingConcern:true}}),false);
+  const workbook=XLSX.read(exportAccountingDraft(built));
+  const cells=XLSX.utils.sheet_to_json(workbook.Sheets['B09-DNN'],{header:1}) as unknown[][];
+  assert.deepEqual(cells.find(row=>row[0]==='VI9.T')?.slice(2),[-20]);
+  assert.ok(String(cells[0][0]).includes('BẢN NHÁP'));
+});
+
+test('TT133 B09 validator never overwrites reported totals and distinguishes a blank from an explicit zero',async()=>{
+  const {checkTT58Snapshot}=await import('../src/accounting/snapshot.ts');
+  const base={metadata:{company:'',address:'',start:'',end:'',unit:'VND'},mode:'validate',validationRegime:'TT133',
+    validationForm:'B02+B09',data:{
+      'B02-DNN':{current:input({'51':'-20'}),comparison:input({'51':'0'})},
+      'B09-DNN':{current:input({'VI9.1':'10','VI9.2':'-30','VI9.T':'-19.999999'}),
+        comparison:input({'VI9.1':'0','VI9.T':'0'})},
+    }} as const;
+  await assert.rejects(checkTT58Snapshot(base),/cùng doanh nghiệp/);
+  const {calculation}=await checkTT58Snapshot({...base,comparableStatements:true});
+  assert.ok(calculation.issues.some(x=>x.id==='FORMULA'&&x.code==='VI9.T'&&x.difference==='0.000001'));
+  assert.ok(calculation.issues.some(x=>x.id==='B09_CURRENT_TAX_RECONCILIATION'&&x.difference==='0.000001'));
+  assert.ok(calculation.issues.some(x=>x.id==='FORMULA'&&x.code==='VI9.T'&&x.period==='comparison'&&x.status==='NOT_VERIFIABLE'));
+  const row=calculation.rows.find(r=>r.form==='B09-DNN'&&r.period==='current'&&r.code==='VI9.T')!;
+  assert.equal(hasValue(row.value)&&moneyText(row.value.units),'-19.999999');
+});

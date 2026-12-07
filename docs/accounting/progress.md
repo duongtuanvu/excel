@@ -89,3 +89,9 @@
 - Một TSV kiểm được số học từng mẫu và đối chiếu tiền đầu/cuối năm, cùng lợi nhuận trước thuế nếu B03 gián tiếp. Có 4 tổ hợp theo loại hình và phương pháp; không tự chọn, không dùng số năm trước làm số hiện tại và không thay số báo cáo.
 - Nguồn: Phụ lục IV, Công báo 1581+1582 mục 4.1 và 4.4; xem indicator-mapping.md. Giữ NOT_VERIFIABLE khi thiếu một vế, đúng mẫu không đồng nghĩa đã đối chiếu sổ.
 - Files: src/accounting/{report,snapshot,regimes}.ts, src/AccountingPanel.tsx, tests/accounting-regimes-workflow.test.ts, tests/e2e/accounting-tt58.spec.ts. 125 unit/integration, 16 Chromium BCTC, build và Wrangler dry-run PASS. Chưa có đối chiếu B09, nghiệm thu đủ bộ hoặc HTKK.
+
+## TT133: lập và kiểm tra phần B09-DNN VI.7–VI.9
+- Tùy chọn thêm ba bảng số liệu thuyết minh vào bộ B01/B02, tính Cộng thu nhập khác, Cộng chi phí khác và tổng chi phí thuế TNDN hiện hành từ chi tiết có căn cứ. Bản nháp Excel/PDF dùng chung snapshot; giữ số âm và đánh dấu phạm vi chưa đầy đủ.
+- Kiểm độc lập ba tổng và đối chiếu VI.9 với B02.51 năm nay/năm trước, sau xác nhận cùng đơn vị, doanh nghiệp và kỳ. Không thay số báo cáo; thiếu số không xem là 0. Phần còn lại của B09 luôn chưa xác minh.
+- Nguồn: mẫu B09 Công báo 1105+1106 tr.26 và hướng dẫn B02 Công báo 1103+1104 tr.38; xem indicator-mapping.md. File: AccountingPanel, accounting/{tt133-b09,report,regimes,snapshot}, test TT133 và E2E.
+- PASS 127 unit/integration; 16 ca Chromium BCTC hồi quy và 1 ca B09 chạy lại PASS sau sửa locator phân biệt hoa/thường. Typecheck, Vite và Wrangler dry-run PASS. CI/WebKit batch này chưa xác minh. Chưa merge/deploy; tiếp tục lập F01.

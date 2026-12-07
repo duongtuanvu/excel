@@ -67,3 +67,8 @@ Mục 2.4.4.4, Công báo 1103+1104 tr.56: B03 mã 60 hiện tại đối chiế
 - Cần khai mẫu B01 đúng loại hình và B03 đúng phương pháp, xác nhận các báo cáo cùng doanh nghiệp/kỳ/đơn vị. Chưa đối chiếu sổ, B09, số liệu quá khứ hoặc tính lãi trên cổ phiếu của công ty cổ phần.
 
 Điểm tiếp tục TT133 B09: [Công báo 1105+1106 tr.26](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=25) trình bày thuyết minh thu nhập khác, chi phí khác, chi phí thuế hiện hành và nội dung tiền bị hạn chế. Cần đối chiếu tiếp các trang trước, phân biệt khoản mục không áp dụng với chưa xác minh và không dùng văn bản chung thay số liệu thuyết minh.
+
+### TT133 B09-DNN (trích VI.7–VI.9)
+- [Phụ lục 2 B09-DNN, Công báo 1105+1106 tr.26](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=25): VI.7 cộng 5 dòng thu nhập khác; VI.8 cộng 4 dòng chi phí khác; VI.9 cộng chi phí thuế TNDN năm nay và điều chỉnh chi phí các năm trước vào năm hiện hành, giữ dấu điều chỉnh. Hai cột tính độc lập. Mã VI7.*, VI8.*, VI9.* chỉ là mã nhập nội bộ, không phải mã HTKK.
+- [Công báo 1103+1104 tr.38, B02-DNN 51](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=37): đối chiếu tổng VI.9 với B02.51, không triệt dấu và không dùng cột năm nay cho năm trước. Trong kiểm độc lập phải xác nhận cùng đơn vị, kỳ và doanh nghiệp. Không tự đồng nhất các mục thu nhập/chi phí khác với B02 nếu chưa kiểm tra trình bày thuần và phạm vi.
+- Chỉ hỗ trợ số liệu đã bóc tách có căn cứ, không tự tính thuế, không chuyển thiếu thành 0. Excel và PDF dùng cùng snapshot ghi rõ trích mục chưa đầy đủ. Chưa kiểm tra các mục B09 còn lại hoặc đối chiếu trực tiếp đến sổ gốc.
