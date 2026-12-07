@@ -57,3 +57,23 @@ test('a displayed B01 balance without any matching source group explicitly remai
     assert.equal(issues.find(i=>i.code==='131'&&i.period==='comparison')?.status,'NOT_VERIFIABLE');
   }
 });
+
+test('TK 352 reconciles only credit provisions in the selected period and balance form',async()=>{
+  const {compareTradeBooks}=await import('../src/accounting/tt99-trade-books.ts');
+  const obs=(text:string,location:string)=>({status:'value',text,evidence:{sourceId:'B01.xlsx',location}} as const);
+  const open=TT99_TRADE_BOOK_TEMPLATE+row('352','Có','Ngắn hạn','BH-01','9007199254740993.01');
+  const options={sourceId:'s352.tsv',scopeConfirmed:true,tsv:open+'\n'+row('352','Có','Dài hạn','NV-01','1')} as const;
+  for(const [form,sc,lc] of [['B01-DN','322','343'],['B01a-DNN','318','318'],['B01b-DNN','417','426']] as const) {
+    const summary=form==='B01a-DNN';
+    const current=summary?{[sc]:obs('9007199254740994.02','D5')}:
+      {[sc]:obs('9007199254740993.02','D5'),[lc]:obs('1','D6')};
+    const data={[form]:{current:{...current,'131':obs('100','D2')},comparison:{[sc]:obs('0','E5')}}};
+    const issues=compareTradeBooks(options,data,form);
+    assert.equal(issues.find(i=>i.period==='current'&&i.code===sc)?.difference,'0.01');
+    assert.equal(issues.find(i=>i.period==='comparison'&&i.code===sc)?.status,'NOT_VERIFIABLE');
+    assert.ok(issues.every(i=>i.id==='B01_PROVISION_LEDGER'));
+    if(!summary) assert.equal(issues.find(i=>i.period==='current'&&i.code===lc)?.status,'PASS');
+    else assert.equal(compareTradeBooks({...options,tsv:open},data,form)[0].status,'NOT_VERIFIABLE');
+  }
+  assert.throws(()=>compareTradeBooks({...options,tsv:TT99_TRADE_BOOK_TEMPLATE+row('352','Nợ','Ngắn hạn','BH-01','3')},{},'B01-DN'),/TK 352 bên Có/);
+});

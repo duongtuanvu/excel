@@ -121,7 +121,7 @@ export async function checkTT58Snapshot(input: TT58SnapshotInput) {
   let trade:ReturnType<typeof compareTradeBooks>=[];
   if(payload.tradeBooks){
     if(payload.mode!=='validate'||(tradeForm!=='B01-DN'&&tradeForm!=='B01a-DNN'&&tradeForm!=='B01b-DNN'))
-      throw new Error('Chỉ đối chiếu sổ 131/331 trong bộ kiểm TT99 hoặc TT133 có B01 tương ứng.');
+      throw new Error('Chỉ đối chiếu sổ 131/331/352 trong bộ kiểm TT99 hoặc TT133 có B01 tương ứng.');
     trade=compareTradeBooks(payload.tradeBooks,payload.data,tradeForm);
   }
   const checked = f01 || prior || payload.analytics || trade.length ? {...calculation,issues:[...calculation.issues,...(f01?.issues ?? []),...priorIssues,...analytics,...trade]} : calculation;

@@ -241,3 +241,8 @@
 ## TT99 B09 V.16d/đ: lịch trả nợ thuê và số gốc/lãi quá hạn
 - Kiểm tổng thanh toán theo từng dải thời hạn bằng gốc + lãi, không cộng thêm bên liên quan. Với số quá hạn, kiểm gốc và lãi riêng theo đầu/cuối năm. Các trường hợp khác của V.16 và phần giải trình chưa được kiểm.
 - PASS 167 unit/integration, 3 Chromium gồm ca chênh 1 VND và dẫn về dòng nguồn, typecheck/Vite. Không merge/deploy.
+
+## Đối chiếu độc lập số dư TK 352 với B01 TT99/TT133
+- Thêm TK 352 bên Có vào mẫu TSV chi tiết, theo mã nghĩa vụ, kỳ hạn và thời điểm. Dùng B01-DN.322/.343, B01a-DNN.318 hoặc B01b-DNN.417/.426. B01a chỉ kết luận khi cả hai kỳ hạn có bằng chứng; với hai mẫu còn lại, dòng nhóm bị thiếu thì dẫn về ô báo cáo và ghi chưa xác minh.
+- Tham chiếu Công báo TT99 1579+1580 tr.78–79/83, TT133 1103+1104 tr.20/30/32. Chỉ đọc TSV bóc tách, không tự phân loại kỳ hạn hoặc coi là đọc được tệp MISA/FAST gốc.
+- PASS 168 unit/integration và 3 Chromium kiểm hồi quy 131/331 và TK 352, typecheck/Vite.

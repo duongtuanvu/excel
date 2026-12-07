@@ -350,18 +350,18 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
           Sổ F01 đúng doanh nghiệp, kỳ và đơn vị; các dòng cộng tổng đủ phạm vi và không trùng</label>}
       </details>}
       {canCheckTrade && <details className="finance-wide" key={'trade-'+validationRegime+'-'+cashCheck99}>
-        <summary>Đối chiếu sổ chi tiết 131/331 {regime} (tùy chọn)</summary>
-        <p>Dùng số dư sổ đã chốt, một dòng mỗi đối tượng, tài khoản, bên số dư, kỳ hạn và thời điểm. Không nhập dòng tổng, số phát sinh hay số đã bù trừ hai bên. B01a-DNN cần đủ hai kỳ hạn cho mỗi bên (ghi KPH hoặc 0 có căn cứ nếu không có số dư). Chưa đọc trực tiếp file MISA/FAST.</p>
-        <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF'+TT99_TRADE_BOOK_TEMPLATE],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-'+regime+'-chi-tiet-131-331.tsv')}>Tải mẫu sổ chi tiết 131/331</button>
-        <label className="field">Tệp sổ chi tiết 131/331<input type="file" accept=".tsv,text/tab-separated-values" onChange={e=>{
+        <summary>Đối chiếu sổ chi tiết 131/331/352 {regime} (tùy chọn)</summary>
+        <p>Dùng số dư sổ đã chốt, một dòng mỗi đối tượng, tài khoản, bên số dư, kỳ hạn và thời điểm. Với TK 352, chỉ nhập số dư Có theo mã nghĩa vụ và kỳ hạn. Không nhập dòng tổng, số phát sinh hay số đã bù trừ hai bên. B01a-DNN cần đủ hai kỳ hạn cho mỗi bên (ghi KPH hoặc 0 có căn cứ nếu không có số dư). Chưa đọc trực tiếp file MISA/FAST.</p>
+        <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF'+TT99_TRADE_BOOK_TEMPLATE],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-'+regime+'-chi-tiet-131-331-352.tsv')}>Tải mẫu sổ chi tiết 131/331/352</button>
+        <label className="field">Tệp sổ chi tiết 131/331/352<input type="file" accept=".tsv,text/tab-separated-values" onChange={e=>{
           reset();setBookScope(false);
           const next=e.target.files?.[0]??null;
           if(next&&(!/\.tsv$/i.test(next.name)||next.size>TT99_TRADE_BOOK_LIMIT)){
-            setBookFile(null);e.target.value='';setError('Sổ chi tiết 131/331: chỉ nhận TSV tối đa 256 KiB.');
+            setBookFile(null);e.target.value='';setError('Sổ chi tiết 131/331/352: chỉ nhận TSV tối đa 256 KiB.');
           }else setBookFile(next);
         }}/></label>
         {bookFile && <label className="tt-check"><input type="checkbox" checked={bookScope} onChange={e=>{reset();setBookScope(e.target.checked);}}/>
-          Sổ 131/331 cùng doanh nghiệp, kỳ và đơn vị với B01, đủ đối tượng trong từng nhóm nhập, bên số dư và kỳ hạn đã đối chiếu</label>}
+          Sổ 131/331/352 cùng doanh nghiệp, kỳ và đơn vị với B01, đủ đối tượng trong từng nhóm nhập, bên số dư và kỳ hạn đã đối chiếu</label>}
       </details>}
       {regime==='TT58' && <details className="finance-wide">
         <summary>Chi tiết sổ TT58 (tùy chọn)</summary>

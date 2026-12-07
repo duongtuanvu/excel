@@ -568,15 +568,15 @@ test('TT99 B01 reconciles independently sourced 131/331 after scope confirmation
   const mimeType='text/tab-separated-values';
   const report='Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01-DN\t131\tHiện tại\t136\tB01\nB01-DN\t311\tHiện tại\t20\tB01 phải trả';
   await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'b01.tsv',mimeType,buffer:Buffer.from(report)});
-  await page.getByText('Đối chiếu sổ chi tiết 131/331 TT99 (tùy chọn)',{exact:true}).click();
+  await page.getByText('Đối chiếu sổ chi tiết 131/331/352 TT99 (tùy chọn)',{exact:true}).click();
   const ledger=['Kỳ\tTài khoản\tBên số dư\tKỳ hạn\tMã đối tượng\tSố dư\tCăn cứ',
     'Cuối năm\t131\tNợ\tNgắn hạn\tKH1\t100\tSổ chi tiết, dòng 3',
     'Cuối năm\t131\tNợ\tNgắn hạn\tKH2\t35\tSổ chi tiết, dòng 8',
     'Cuối năm\t131\tCó\tNgắn hạn\tKH3\t19\tSổ chi tiết, dòng 9'].join('\n');
-  await page.getByLabel('Tệp sổ chi tiết 131/331').setInputFiles({name:'so-131-331.tsv',mimeType,buffer:Buffer.from(ledger)});
+  await page.getByLabel('Tệp sổ chi tiết 131/331/352').setInputFiles({name:'so-131-331.tsv',mimeType,buffer:Buffer.from(ledger)});
   const go=page.getByRole('button',{name:'Kiểm tra số học'});
   await expect(go).toBeDisabled();
-  await page.getByRole('checkbox',{name:/Sổ 131\/331 cùng doanh nghiệp/}).check();
+  await page.getByRole('checkbox',{name:/Sổ 131\/331\/352 cùng doanh nghiệp/}).check();
   await go.click();
   const issue=page.getByRole('listitem').filter({hasText:/B01.131 = cộng số dư 131\/Nợ\/Ngắn hạn.*Lệch 1 VND/});
   await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
@@ -594,16 +594,16 @@ test('TT133 B01a trade ledger checks opening and closing groups without silently
   const mimeType='text/tab-separated-values';
   await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'b01a.tsv',mimeType,
     buffer:Buffer.from('Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01a-DNN\t311\tHiện tại\t8\tB01a')});
-  await page.getByText('Đối chiếu sổ chi tiết 131/331 TT133 (tùy chọn)',{exact:true}).click();
+  await page.getByText('Đối chiếu sổ chi tiết 131/331/352 TT133 (tùy chọn)',{exact:true}).click();
   const h='Kỳ\tTài khoản\tBên số dư\tKỳ hạn\tMã đối tượng\tSố dư\tCăn cứ';
   const short='Cuối năm\t331\tCó\tNgắn hạn\tNCC1\t9\tSổ chi tiết';
   const long='Cuối năm\t331\tCó\tDài hạn\tNCC1\tKPH\tĐã rà soát';
-  const fill=(data:string)=>page.getByLabel('Tệp sổ chi tiết 131/331')
+  const fill=(data:string)=>page.getByLabel('Tệp sổ chi tiết 131/331/352')
     .setInputFiles({name:'so.tsv',mimeType,buffer:Buffer.from(data)});
   await fill([h,short].join('\n'));
   const run=page.getByRole('button',{name:'Kiểm tra số học'});
   await expect(run).toBeDisabled();
-  const scope=page.getByRole('checkbox',{name:/Sổ 131\/331 cùng doanh nghiệp/});
+  const scope=page.getByRole('checkbox',{name:/Sổ 131\/331\/352 cùng doanh nghiệp/});
   await scope.check();
   await run.click();
   await expect(page.getByText(/B01a gộp hai kỳ hạn/)).toBeVisible();
@@ -782,4 +782,22 @@ test('TT99 B09 V.16d flags total lease payment differing from principal plus int
   await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
   await expect(issue.getByText(/lich-thue.tsv.*Tổng tiền thuê/)).toBeVisible();
   await expect(issue.getByText('Số đối chiếu: 25 VND')).toBeVisible();
+});
+
+test('TT133 independently checks provision amounts against credit rows from ledger 352',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('B01b-DNN');
+  const mimeType='text/tab-separated-values';
+  await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'b01b.tsv',mimeType,
+    buffer:Buffer.from('Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ\nB01b-DNN\t417\tHiện tại\t101\tDự phòng trên B01b')});
+  await page.getByText('Đối chiếu sổ chi tiết 131/331/352 TT133 (tùy chọn)',{exact:true}).click();
+  const ledger='Kỳ\tTài khoản\tBên số dư\tKỳ hạn\tMã đối tượng\tSố dư\tCăn cứ\nCuối năm\t352\tCó\tNgắn hạn\tBH-01\t100\tSố dư sổ 352';
+  await page.getByLabel('Tệp sổ chi tiết 131/331/352').setInputFiles({name:'so352.tsv',mimeType,buffer:Buffer.from(ledger)});
+  await page.getByRole('checkbox',{name:/Sổ 131\/331\/352 cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B01b-DNN.417 = cộng số dư 352.*Lệch 1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/so352.tsv.*Số dư sổ 352/)).toBeVisible();
+  await expect(issue.getByText('Số đối chiếu: 100 VND')).toBeVisible();
 });
