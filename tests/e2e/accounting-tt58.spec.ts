@@ -279,7 +279,7 @@ test('TT133 B09 shows partial coverage, preserves values and checks tax against 
   const tsv=[
     'Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B09-DNN\tVI9.1\tHiện tại\t21\tThuế năm',
     'B09-DNN\tVI9.2\tHiện tại\t-4\tĐiều chỉnh','B09-DNN\tVI9.T\tHiện tại\t17\tThuyết minh',
-    'B02-DNN\t51\tHiện tại\t16\tBáo cáo',
+    'B02-DNN\t51\tHiện tại\t16\tBáo cáo','B09-DNN\tVI3.T\tHiện tại\t13\tThuyết minh','B02-DNN\t11\tHiện tại\t12\tBáo cáo',
   ].join('\n');
   await page.getByLabel('Tệp báo cáo TT133 TSV').setInputFiles({name:'thuyet-minh.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)});
   const run=page.getByRole('button',{name:'Kiểm tra số học'});
@@ -287,6 +287,7 @@ test('TT133 B09 shows partial coverage, preserves values and checks tax against 
   await page.getByRole('checkbox',{name:/Hai báo cáo cùng doanh nghiệp/}).check();
   await run.click();
   await expect(page.getByText(/B09 VI.9.*B02.51.*Lệch 1 VND/)).toBeVisible();
+  await expect(page.getByText(/B09 VI3.T = B02.11.*Lệch 1 VND/)).toBeVisible();
   await expect(page.getByText(/không kiểm tra được toàn bộ bản thuyết minh/)).toBeVisible();
   await page.getByRole('button',{name:'B09-DNN',exact:true}).click();
   await expect(page.getByRole('table',{name:/trích mục VI.7/i}).getByRole('cell',{name:/^17/})).toBeVisible();

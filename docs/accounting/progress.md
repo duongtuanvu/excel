@@ -144,3 +144,8 @@
 - Tùy chọn thêm B01 năm trước dạng TSV khi bộ kiểm có B01 tương ứng. Chỉ chạy với hai năm tài chính đủ 12 tháng, liền nhau, cùng mẫu/chế độ/đơn vị và sau xác nhận cùng doanh nghiệp. Từ chối ghép tự động hai chế độ hoặc kỳ trước ngày áp dụng.
 - Dùng cột đầu năm của kỳ hiện tại và cuối năm của kỳ trước, không lẫn cột. Giá trị lệch cần giải trình (REVIEW_REQUIRED), không quy kết sai khi chưa kiểm hồi tố. Ô thiếu không thành 0; bằng chứng ghim cả hai tệp vào snapshot. Không hỗ trợ tự quy đổi số so sánh giữa thông tư.
 - Files: AccountingPanel, accounting/{prior-balance,snapshot,regimes}, unit và E2E. PASS 142 unit/integration, 26 Chromium BCTC, Vite/typecheck. WebKit đã PASS trên nhánh XLSX [5a3ffe7](https://github.com/duongtuanvu/excel/actions/runs/47745320727); chưa thay cho CI batch này.
+
+## TT133 B09: thêm doanh thu, giảm trừ, giá vốn và doanh thu tài chính
+- Bổ sung các phần số liệu VI.1a–VI.4 theo Công báo 1105+1106 tr.16–17. Giữ các khoản ghi giảm giá vốn dạng âm; đối chiếu tổng với B02.01/.02/.11/.21 và phân biệt doanh thu khác thuộc bán hàng với thu nhập khác VI.7.
+- Mở rộng test bằng bộ giá trị sinh theo seed cố định và số kiểm kỳ vọng tính BigInt độc lập: bất biến tài sản/nguồn vốn TT58, lợi nhuận và thuế TT99/TT133, đột biến 1 VND, số lớn. Không phải dữ liệu doanh nghiệp thật, chưa bao phủ mọi chỉ tiêu.
+- Files: AccountingPanel, accounting/{tt133-b09,report,regimes}, docs và test nghiệp vụ/invariants/E2E. PASS 145 unit/integration, 26 Chromium BCTC, Vite/typecheck. Hồi quy toàn bộ Chromium đang chạy. Chưa nghiệm thu B09 đầy đủ, đối chiếu mọi sổ, HTKK hoặc phát hành.

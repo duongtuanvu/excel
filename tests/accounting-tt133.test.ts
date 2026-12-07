@@ -174,3 +174,19 @@ test('TT133 B09 V.1 uses the going-concern template and ties opening and closing
   assert.ok(draft.calculation.issues.some(i=>i.id==='B09_CASH_RECONCILIATION'&&i.period==='current'&&i.status==='PASS'));
   assert.ok(draft.calculation.issues.some(i=>i.id==='B09_CASH_RECONCILIATION'&&i.period==='comparison'&&i.status==='NOT_VERIFIABLE'));
 });
+
+test('TT133 B09 numeric income notes reconcile gross sales, deductions, net cost and financial income with B02',async()=>{
+  const {buildTT133Draft,validateTT133NotesAgainstIncome}=await import('../src/accounting/report.ts');
+  const notes={'VI1.1':'800','VI1.2':'100','VI1.3':'90','VI1.4':'10','VI2.1':'10','VI2.2':'9','VI2.3':'11',
+    'VI3.1':'300','VI3.2':'100','VI3.3':'80','VI3.4':'10','VI3.5':'10','VI3.6':'-50',
+    'VI4.1':'50','VI4.2':'0','VI4.3':'10','VI4.4':'4','VI4.5':'1','VI4.6':'5'};
+  const good=buildTT133Draft({'B02-DNN':{current:input(leaves)},'B09-DNN':{current:input(notes)}},'B01a-DNN',false,'direct',true);
+  const matched=good.issues.filter(i=>i.id==='B09_INCOME_RECONCILIATION'&&i.period==='current');
+  assert.deepEqual(matched.map(i=>[i.code,i.status,i.actual]),
+    [['VI1.T','PASS','1000'],['VI2.T','PASS','30'],['VI3.T','PASS','450'],['VI4.T','PASS','70']]);
+  const checked=validateTT133NotesAgainstIncome({'B02-DNN':{current:input(leaves)},
+    'B09-DNN':{current:input({...notes,'VI3.6':'50','VI3.T':'450','VI4.T':'69'})}});
+  assert.ok(checked.issues.some(i=>i.id==='INVALID_SIGN'&&i.code==='VI3.6'&&i.actual==='50'));
+  assert.ok(checked.issues.some(i=>i.id==='FORMULA'&&i.code==='VI3.T'&&i.difference==='-100'));
+  assert.ok(checked.issues.some(i=>i.id==='B09_INCOME_RECONCILIATION'&&i.code==='VI4.T'&&i.difference==='-1'));
+});

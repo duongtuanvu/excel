@@ -174,9 +174,13 @@ const tt133Notes: FormSet = {forms:[TT133_B02,TT133_B09],reference:TT133_B09_REF
 function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(r=>r.form===form&&r.code===code&&r.period===period)?.value ?? missing;
   const coverage:Issue = {id:'B09_PARTIAL_SCOPE',form:'B09-DNN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ V.1 và VI.7–VI.9; không kiểm tra được toàn bộ bản thuyết minh.'};
+    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ V.1, VI.1a–VI.4 và VI.7–VI.9; không kiểm tra được toàn bộ bản thuyết minh.'};
   const checks=[coverage];
   for(const period of PERIODS) {
+    for(const [noteCode,formCode] of [['VI1.T','01'],['VI2.T','02'],['VI3.T','11'],['VI4.T','21']] as const)
+      checks.push(compare({id:'B09_INCOME_RECONCILIATION',form:'B09-DNN',code:noteCode,period,
+        reference:TT133_B09.indicators.find(def=>def.code===noteCode)!.reference,formula:'B09 '+noteCode+' = B02.'+formCode,
+      },read('B09-DNN',noteCode,period),read('B02-DNN',formCode,period)));
     checks.push(compare({id:'B09_CURRENT_TAX_RECONCILIATION',form:'B09-DNN',code:'VI9.T',period,
       reference:{...TT133_B09_REFERENCE,section:'B09 VI.9 và B02-DNN mã 51 (Công báo 1103+1104 tr.38)'},
       formula:'B09 VI.9 Tổng chi phí thuế TNDN hiện hành = B02.51',

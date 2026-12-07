@@ -8,19 +8,47 @@ export const TT133_B09_CASH_REFERENCE: LegalReference = {
   document:'133/2016/TT-BTC',section:'Phụ lục 2 · B09-DNN hoạt động liên tục · V.1',page:11,
   url:'https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=10',
 };
-const item = (code:string,label:string,input:string,reference=TT133_B09_REFERENCE):Indicator => ({code,label,input,reference});
+const salesReference:LegalReference={document:'133/2016/TT-BTC',
+  section:'Phụ lục 2 · B09-DNN · VI.1a',page:16,
+  url:'https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=15'};
+const activityReference:LegalReference={...salesReference,section:'Phụ lục 2 · B09-DNN · VI.2–VI.4',page:17,
+  url:salesReference.url.replace('#page=15','#page=16')};
+const item = (code:string,label:string,input:string,reference=TT133_B09_REFERENCE,sign?:'non-positive'):Indicator => ({code,label,input,reference,sign});
 const total = (code:string,label:string,codes:string[],reference=TT133_B09_REFERENCE):Indicator => ({
   code,label,terms:codes.map(code=>({code,sign:1})),reference,
 });
 
 // The published tables have no indicator codes. These are stable KySheet import/evidence IDs only.
 export const TT133_B09:Form = {
-  id:'B09-DNN',title:'Thuyết minh BCTC · Trích mục VI.7–VI.9 và V.1 (chưa đầy đủ)',
+  id:'B09-DNN',title:'Thuyết minh BCTC · Trích mục VI.7–VI.9, VI.1a–VI.4 và V.1 (chưa đầy đủ)',
   indicators:[
     item('V1.1','V.1 · Tiền mặt','Sổ chi tiết tiền mặt',TT133_B09_CASH_REFERENCE),
     item('V1.2','V.1 · Tiền gửi ngân hàng không kỳ hạn','Sổ chi tiết tiền gửi không kỳ hạn',TT133_B09_CASH_REFERENCE),
     item('V1.3','V.1 · Tương đương tiền','Sổ chi tiết các khoản đủ điều kiện là tương đương tiền',TT133_B09_CASH_REFERENCE),
     total('V1.T','V.1 · Cộng tiền và tương đương tiền',['V1.1','V1.2','V1.3'],TT133_B09_CASH_REFERENCE),
+    item('VI1.1','VI.1a · Doanh thu bán hàng hóa','Sổ chi tiết doanh thu hàng hóa',salesReference),
+    item('VI1.2','VI.1a · Doanh thu bán thành phẩm','Sổ chi tiết doanh thu thành phẩm',salesReference),
+    item('VI1.3','VI.1a · Doanh thu cung cấp dịch vụ','Sổ chi tiết doanh thu dịch vụ',salesReference),
+    item('VI1.4','VI.1a · Doanh thu khác thuộc doanh thu bán hàng và cung cấp dịch vụ','Chi tiết doanh thu khác của VI.1a, không dùng tổng thu nhập khác',salesReference),
+    total('VI1.T','VI.1a · Cộng doanh thu bán hàng và cung cấp dịch vụ',['VI1.1','VI1.2','VI1.3','VI1.4'],salesReference),
+    item('VI2.1','VI.2 · Chiết khấu thương mại','Sổ giảm trừ doanh thu',activityReference),
+    item('VI2.2','VI.2 · Giảm giá hàng bán','Sổ giảm trừ doanh thu',activityReference),
+    item('VI2.3','VI.2 · Hàng bán bị trả lại','Sổ giảm trừ doanh thu',activityReference),
+    total('VI2.T','VI.2 · Cộng các khoản giảm trừ doanh thu',['VI2.1','VI2.2','VI2.3'],activityReference),
+    item('VI3.1','VI.3 · Giá vốn hàng hóa đã bán','Sổ chi tiết giá vốn Hàng hóa',activityReference),
+    item('VI3.2','VI.3 · Giá vốn thành phẩm đã bán','Sổ chi tiết giá vốn Thành phẩm',activityReference),
+    item('VI3.3','VI.3 · Giá vốn dịch vụ đã cung cấp','Sổ chi tiết giá vốn Dịch vụ',activityReference),
+    item('VI3.4','VI.3 · Giá vốn khác','Sổ chi tiết giá vốn Khác',activityReference),
+    item('VI3.5','VI.3 · Chi phí khác được tính vào giá vốn','Sổ chi tiết chi phí tính vào giá vốn',activityReference),
+    item('VI3.6','VI.3 · Các khoản ghi giảm giá vốn hàng bán','Ghi đúng giá trị âm theo biểu mẫu, không đổi dấu',activityReference,'non-positive'),
+    total('VI3.T','VI.3 · Cộng giá vốn hàng bán',['VI3.1','VI3.2','VI3.3','VI3.4','VI3.5','VI3.6'],activityReference),
+    item('VI4.1','VI.4 · Lãi tiền gửi, tiền cho vay','Sổ doanh thu tài chính',activityReference),
+    item('VI4.2','VI.4 · Lãi bán các khoản đầu tư tài chính','Sổ doanh thu tài chính',activityReference),
+    item('VI4.3','VI.4 · Cổ tức, lợi nhuận được chia','Sổ doanh thu tài chính',activityReference),
+    item('VI4.4','VI.4 · Lãi chênh lệch tỷ giá','Sổ doanh thu tài chính',activityReference),
+    item('VI4.5','VI.4 · Lãi bán trả chậm, chiết khấu thanh toán','Sổ doanh thu tài chính',activityReference),
+    item('VI4.6','VI.4 · Doanh thu hoạt động tài chính khác','Sổ doanh thu tài chính',activityReference),
+    total('VI4.T','VI.4 · Cộng doanh thu hoạt động tài chính',['VI4.1','VI4.2','VI4.3','VI4.4','VI4.5','VI4.6'],activityReference),
     item('VI7.1','VI.7 · Lãi thanh lý, nhượng bán TSCĐ','Sổ chi tiết thu nhập khác · lãi thuần thanh lý TSCĐ'),
     item('VI7.2','VI.7 · Lãi do đánh giá lại tài sản','Sổ chi tiết thu nhập khác · đánh giá lại tài sản'),
     item('VI7.3','VI.7 · Tiền phạt thu được','Sổ chi tiết thu nhập khác · tiền phạt thu được'),
