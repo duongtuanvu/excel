@@ -750,3 +750,20 @@ test('TT133 B09 V.12 compares both B01b maturity groups without treating borrowi
   await expect(issue.getByText(/du-phong.tsv.*Dự phòng trên B09/)).toBeVisible();
   await expect(page.getByText(/Chưa đối chiếu vay và thuê tài chính với B01/)).toBeVisible();
 });
+
+test('TT99 B09 V.26 shows inconsistent offset with original rows instead of netting it again',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Kiểm tra BCTC'}).click();
+  await page.getByLabel('Chọn chế độ kiểm tra').selectOption('TT99');
+  await page.getByLabel('Mẫu TT99 kiểm tra').selectOption('set-notes');
+  const data=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ','B01-DN\t342\tHiện tại\t81\tNợ thuế trên B01',
+    'B09-DN\tV26.AO\tHiện tại\t10\tBù trừ phần tài sản','B09-DN\tV26.B1\tHiện tại\t90\tNợ thuế gốc',
+    'B09-DN\tV26.BO\tHiện tại\t9\tBù trừ phần nợ'].join('\n');
+  await page.getByLabel('Tệp báo cáo TT99 TSV').setInputFiles({name:'bu-tru.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(data)});
+  await page.getByRole('checkbox',{name:/Ba báo cáo cùng doanh nghiệp/}).check();
+  await page.getByRole('button',{name:'Kiểm tra số học'}).click();
+  const issue=page.getByRole('listitem').filter({hasText:/B09 V26.AO = V26.BO.*Lệch 1 VND/});
+  await issue.getByText('Chi tiết phép kiểm tra',{exact:true}).click();
+  await expect(issue.getByText(/bu-tru.tsv.*Bù trừ phần tài sản/)).toBeVisible();
+  await expect(issue.getByText(/bu-tru.tsv.*Bù trừ phần nợ/)).toBeVisible();
+});

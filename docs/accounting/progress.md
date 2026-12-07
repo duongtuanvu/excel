@@ -233,3 +233,7 @@
 ## TT133 B09 V.11/V.12: số dư vay, nợ gốc thuê và dự phòng phải trả
 - Lập/kiểm các dòng chính và tổng đầu/cuối năm. Không cộng lại phần “Trong đó” hoặc coi thiếu kỳ hạn như 0. Đối chiếu dự phòng phải trả với B01a.318 hoặc B01b.417 + .426; chưa đối chiếu tổng vay với B01 có thể chứa cả cổ phiếu ưu đãi phân loại nợ. Chưa kiểm cột tăng/giảm.
 - PASS 165 unit/integration, ca Chromium kiểm dự phòng sai 1 VND và truy xuất ô nguồn, typecheck/Vite. Dữ liệu mô phỏng, chưa xác minh tệp gốc MISA/FAST.
+
+## TT99 B09 V.25–V.26: dự phòng và số dư thuế hoãn lại
+- Tách dự phòng ngắn/dài hạn với B01.322/.343. Đối chiếu số dư thuế hoãn lại sau khoản bù trừ đã được ghi nhận với B01.272/.342, kiểm hai phía dùng cùng trị số. Không tự xác định khoản được bù trừ, không suy diễn 0, không kiểm thay điều kiện kế toán thuế.
+- PASS 166 unit/integration, 2 ca Chromium TT99/TT133, typecheck/Vite. Hai ca lệch 1 VND truy nguyên đúng số nguồn, không sửa số. Chưa merge/deploy.

@@ -362,3 +362,23 @@ test('TT99 B09 VII.6 subtracts reductions once and VII.10 sums by nature without
   assert.ok(result.issues.some(i=>i.id==='INVALID_SIGN'&&i.code==='VII6.9'&&i.period==='comparison'));
   assert.ok(result.issues.some(i=>i.id==='FORMULA'&&i.code==='VII10.T'&&i.difference==='1'));
 });
+
+test('TT99 V.25 keeps provision maturities separate; V.26 requires actual tax offset evidence',async()=>{
+  const {validateTT99Statement}=await import('../src/accounting/report.ts');
+  const obs=(form:string,entries:Record<string,string>)=>Object.fromEntries(Object.entries(entries).map(([code,text])=>
+    [code,{status:'value',text,evidence:{sourceId:form,location:code}} as const]));
+  const r=validateTT99Statement({
+    'B01-DN':{current:obs('B01',{'322':'20','343':'55','272':'890','342':'81'}),comparison:obs('B01 đầu năm',{'342':'8'})},
+    'B09-DN':{current:obs('B09',{'V25.S':'21','V25.L':'54','V26.A1':'900','V26.A2':'0','V26.A3':'0',
+      'V26.AO':'10','V26.AT':'890','V26.B1':'90','V26.BO':'9'}),
+      comparison:obs('B09 đầu năm',{'V26.B1':'8'})},
+  },'set-notes');
+  const pick=(id:string,code:string,period='current')=>r.issues.find(i=>i.id===id&&i.code===code&&i.period===period);
+  assert.equal(pick('TT99_B09_PROVISIONS','V25.S')?.difference,'1');
+  assert.equal(pick('TT99_B09_PROVISIONS','V25.L')?.difference,'-1');
+  assert.equal(pick('TT99_B09_DEFERRED_BALANCE','V26.AT')?.status,'PASS');
+  assert.equal(pick('TT99_B09_TAX_OFFSET','V26.AO')?.difference,'1');
+  assert.equal(pick('TT99_B09_DEFERRED_BALANCE','342')?.status,'PASS');
+  assert.equal(pick('TT99_B09_DEFERRED_BALANCE','342','comparison')?.status,'NOT_VERIFIABLE');
+  assert.deepEqual(pick('TT99_B09_DEFERRED_BALANCE','342')?.evidence.map(e=>e.location),['342','V26.B1','V26.BO']);
+});

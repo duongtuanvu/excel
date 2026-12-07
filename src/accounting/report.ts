@@ -1,3 +1,4 @@
+import { TT99_B09_PROVISIONS_REF, TT99_B09_DEFERRED_BALANCE_REF, TT99_B09_TAX_PAYABLE } from './tt99-b09-liabilities.ts';
 import { TT133_B09_DEBT_REF, TT133_B09_PROVISIONS_REF } from './tt133-b09-liabilities.ts';
 import { TT133_OTHER_BALANCE_TIES } from './tt133-b09-inventory-cip.ts';
 import { TT133_FIXED_REFERENCE, TT133_FIXED_TIES } from './tt133-b09-fixed.ts';
@@ -352,7 +353,7 @@ export const isTT99NotesBundle = (check:TT99Check|undefined) => check?.includes(
 function tt99NotesChecks(rows:readonly Row[]):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
   const issues:Issue[]=[{id:'TT99_B09_PARTIAL_SCOPE',form:'B09-DN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền, công nợ, tồn kho, tài sản cố định, doanh thu, bất động sản đầu tư và thuế; chưa kiểm toàn bộ B09-DN.'}];
+    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền, công nợ, tồn kho, tài sản cố định, dự phòng, doanh thu, bất động sản đầu tư và thuế; chưa kiểm toàn bộ B09-DN.'}];
   for(const period of PERIODS) {
     const periodLabel=period==='current'?'cuối năm':'đầu năm';
     const formulas = [
@@ -381,6 +382,35 @@ function tt99NotesChecks(rows:readonly Row[]):Issue[] {
         issues.push(compare({id:'TT99_B09_FIXED_ASSET',form:'B01-DN',code:b01Code,period,
           formula:'B01.'+b01Code+' = '+(sign<0?'−':'')+'B09 '+code+' ('+periodLabel+')',reference},
           read('B01-DN',b01Code,period),expected));
+      }
+    }
+    for(const [code,b01Code] of [['V25.S','322'],['V25.L','343']] as const) {
+      const note=read('B09-DN',code,period);
+      if(note.status==='missing'&&read('B01-DN',b01Code,period).status==='missing') continue;
+      issues.push(compare({id:'TT99_B09_PROVISIONS',form:'B09-DN',code,period,
+        reference:TT99_B09_PROVISIONS_REF,formula:'B09 '+code+' = B01.'+b01Code},note,read('B01-DN',b01Code,period)));
+    }
+    const taxAsset=read('B09-DN','V26.AT',period);
+    const deferredBalanceRef=TT99_B09_DEFERRED_BALANCE_REF;
+    const debtParts=TT99_B09_TAX_PAYABLE.map(term=>read('B09-DN',term.code,period));
+    const assetOffset=read('B09-DN','V26.AO',period), debtOffset=read('B09-DN','V26.BO',period);
+    if(taxAsset.status!=='missing'||debtParts.some(part=>part.status!=='missing')||assetOffset.status!=='missing'||
+      ['272','342'].some(code=>read('B01-DN',code,period).status!=='missing')){
+      issues.push(compare({id:'TT99_B09_TAX_OFFSET',form:'B09-DN',code:'V26.AO',period,reference:deferredBalanceRef,
+        formula:'B09 V26.AO = V26.BO (số bù trừ đã xác nhận, không tự bù trừ)'},assetOffset,debtOffset));
+      issues.push(compare({id:'TT99_B09_DEFERRED_BALANCE',form:'B09-DN',code:'V26.AT',period,
+        reference:deferredBalanceRef,formula:'B09 V26.AT = B01.272'},taxAsset,read('B01-DN','272',period)));
+      const rule={id:'TT99_B09_DEFERRED_BALANCE',form:'B01-DN',code:'342',period,
+        reference:deferredBalanceRef,formula:'B01.342 = B09 V26.B1 − V26.BO'};
+      const evidence=debtParts.flatMap(part=>part.evidence);
+      try {
+        const expected=debtParts.some(part=>hasValue(part)&&part.units<0n)?{status:'missing' as const,evidence}:
+          exactTotal(TT99_B09_TAX_PAYABLE,code=>read('B09-DN',code,period));
+        if(hasValue(expected)&&expected.units<0n)
+          issues.push({...rule,status:'ERROR',message:'Số bù trừ lớn hơn thuế hoãn lại phải trả trước bù trừ.',evidence});
+        else issues.push(compare(rule,read('B01-DN','342',period),expected));
+      }catch{
+        issues.push({...rule,status:'ERROR',message:'Phép tính thuế hoãn lại vượt giới hạn số.',evidence});
       }
     }
     const gross:Term[]=TT99_B09_INVENTORY_GROUPS.map((_,i)=>({code:'V7.G'+(i+1),sign:1}));

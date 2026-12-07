@@ -1,3 +1,4 @@
+import { TT99_B09_LIABILITIES } from './tt99-b09-liabilities.ts';
 import { TT99_B09_EXPENSE_NOTES } from './tt99-b09-expenses.ts';
 import type {Form,Indicator,LegalReference} from './core.ts';
 
@@ -49,7 +50,7 @@ export const TT99_B09_FIXED_ASSETS = [
 ] as const;
 
 /** Local IDs for numeric excerpts. The form uses dates for V.1 and reporting years for VII.11. */
-export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích tiền, công nợ, tồn kho, TSCĐ, doanh thu và thuế (chưa đầy đủ)',indicators:[
+export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích tiền, công nợ, tồn kho, TSCĐ, dự phòng, doanh thu và thuế (chưa đầy đủ)',indicators:[
   item('V1.1','V.1 · Tiền mặt không bị hạn chế',c),
   item('V1.2','V.1 · Tiền gửi không kỳ hạn không bị hạn chế',c),
   item('V1.3','V.1 · Tiền đang chuyển không bị hạn chế',c),
@@ -96,6 +97,7 @@ export const TT99_B09:Form={id:'B09-DN',title:'Thuyết minh BCTC · Trích ti�
   item('VII5.7','VII.5 · Doanh thu hoạt động tài chính khác',finance),
   total('VII5.T','VII.5 · Cộng doanh thu hoạt động tài chính',finance,['VII5.1','VII5.2','VII5.3','VII5.4','VII5.5','VII5.6','VII5.7']),
   ...TT99_B09_EXPENSE_NOTES,
+  ...TT99_B09_LIABILITIES,
   item('VII11.P','VII.11 · Lợi nhuận kế toán trước thuế',pretax),
   item('VII11.C','VII.11 · Chi phí thuế TNDN hiện hành',t),
   item('VII11.D','VII.11 · Chi phí thuế TNDN hoãn lại',t),
