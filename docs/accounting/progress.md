@@ -100,3 +100,8 @@
 - Thêm tệp TSV Sổ Cái/F01 kỳ trước đã trích, kiểm căn cứ từng dòng. Giữ nguyên sáu cột, tự tính dòng tổng có đủ bằng chứng; không lấy tổng nhập tay, không suy diễn số dư khi thiếu và không cộng cả cấp cha và cấp con. Đối chiếu ròng từng tài khoản và ba cặp Nợ/Có. Chưa đối chiếu tự động với sổ gốc.
 - F01 xuất cùng snapshot TT133 ra Excel, có sheet nguồn số liệu và bản in cho PDF. Thay doanh nghiệp/kỳ/tệp phải xác nhận lại. Điều 83.2, Công báo 1103+1104 tr.69–70 và mẫu ở Công báo 1105+1106 tr.32.
 - File: AccountingPanel, accounting/{tt133-f01,F01DraftTable,snapshot,regimes,tt58-excel,TT58DraftPrint}, test F01 và E2E. PASS 129 unit/integration, 18 Chromium BCTC, typecheck/Vite/Workers dry-run. WebKit CI và PDF phân trang chưa xác minh; không merge/deploy.
+
+## TT58: lập và đối chiếu 7 chỉ tiêu B01 với số dư đã bóc tách
+- Thêm 120 phải thu, 130 tồn kho, 310 phải trả, 320 thuế còn phải nộp và 410 vốn thực góp, bên cạnh 110/140. Tính từ số dư người dùng phân loại từ sổ, giữ nguồn từng dòng và mỗi kỳ riêng; không lấy thuế nộp thừa, vốn cam kết, hoặc bù trừ công nợ. Các phép đối chiếu không ghi đè báo cáo.
+- Chấp nhận tiêu đề TSV cũ, có mẫu mới được mở rộng. Chặn trùng mã dòng/cột trong cùng kỳ và nhập trùng tổng với chi tiết ở chế độ lập. Mở phần còn lại sau khi rà soát căn cứ, chưa đọc sổ gốc từ Excel/MISA tự động.
+- Căn cứ TT58 Điều 9.1.1, 9.1.4 và Điều 10.2.2.1.b1–b3, Công báo 323 tr.97–98 và 108–109. File: accounting/{tt58-ledger-bridge,report,regimes}, AccountingPanel, test sổ TT58 và E2E. PASS 131 unit/integration, 18 ca Chromium BCTC và build cục bộ. Phần hồi quy Chromium ngoài BCTC và CI/WebKit đang kiểm.

@@ -232,8 +232,8 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
           Sổ F01 đúng doanh nghiệp, kỳ và đơn vị; các dòng cộng tổng đủ phạm vi và không trùng</label>}
       </details>}
       {regime==='TT58' && <details className="finance-wide">
-        <summary>Sổ tiền và TSCĐ TT58 (tùy chọn)</summary>
-        <p>{mode==='compile'?'Tính chỉ tiêu 110 và 140 từ các dòng đã phân loại. Để trống chỉ tiêu trùng trong tệp tổng hợp.':'Đối chiếu chỉ tiêu 110 và 140 với sổ chi tiết, không thay số báo cáo.'} Chưa đọc định dạng gốc của phần mềm kế toán.</p>
+        <summary>Chi tiết sổ TT58 (tùy chọn)</summary>
+        <p>{mode==='compile'?'Tính các chỉ tiêu 110, 120, 130, 140, 310, 320 và 410 từ số dư đã phân loại. Để trống chỉ tiêu trùng trong tệp tổng hợp.':'Đối chiếu tiền, công nợ, tồn kho, TSCĐ, thuế phải nộp và vốn góp với sổ chi tiết, không thay số báo cáo.'} Mã dòng phải duy nhất trong một kỳ. Không nhập cả tổng và chi tiết, số dư thuế nộp thừa hoặc vốn cam kết chưa góp. Chưa đọc định dạng gốc của phần mềm kế toán.</p>
         <button className="button" type="button" onClick={()=>download(new Blob(['\uFEFF',TT58_LEDGER_TEMPLATE],{type:'text/tab-separated-values;charset=utf-8'}),'KySheet-TT58-chi-tiet-so.tsv')}>Tải mẫu chi tiết sổ TT58</button>
         <label className="field">Tệp chi tiết sổ TT58<input type="file" accept=".tsv,text/tab-separated-values" onChange={e=>{
           reset();setBookScope(false);
@@ -261,7 +261,7 @@ export default function AccountingPanel({mode}: {mode: Mode}) {
     {snapshot && <>
       <section aria-label="Kết quả kiểm tra" className="finance-results">
         <h2>Kết quả kiểm tra</h2>
-        <p role="status">{snapshot.calculation.issues.filter(i=>i.status==='PASS').length} đạt · {snapshot.calculation.issues.filter(i=>i.status==='ERROR').length} lỗi · {snapshot.calculation.issues.filter(i=>i.status==='NOT_VERIFIABLE'||i.status==='REVIEW_REQUIRED').length} mục chưa xác minh. {snapshot.payload.tt58BookDetails ? 'Đã xử lý nguồn sổ cho mã 110/140 được cung cấp; chưa đối chiếu toàn bộ sổ.' : 'Đối chiếu sổ: chưa thực hiện.'}</p>
+        <p role="status">{snapshot.calculation.issues.filter(i=>i.status==='PASS').length} đạt · {snapshot.calculation.issues.filter(i=>i.status==='ERROR').length} lỗi · {snapshot.calculation.issues.filter(i=>i.status==='NOT_VERIFIABLE'||i.status==='REVIEW_REQUIRED').length} mục chưa xác minh. {snapshot.payload.tt58BookDetails ? 'Đã xử lý các mã B01 có nguồn chi tiết; chưa đối chiếu toàn bộ sổ.' : 'Đối chiếu sổ: chưa thực hiện.'}</p>
         <label className="tt-check"><input type="checkbox" checked={checksOnly} onChange={e=>setChecksOnly(e.target.checked)}/> Ẩn phép kiểm tra đạt</label>
         <ul>{snapshot.calculation.issues.filter(i=>!checksOnly || i.status!=='PASS').map((i,index)=><li key={index}>
           <a href={'#finance-indicator-'+i.form+'-'+i.code} onClick={()=>{if (i.form !== selectedForm) setSelectedForm(i.form);}}>{i.form} · {i.code || 'Bộ mẫu'}</a> · {i.period === 'current' ? 'Hiện tại' : 'So sánh'} · {i.status}: {i.message}
