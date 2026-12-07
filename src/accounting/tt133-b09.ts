@@ -13,14 +13,21 @@ const salesReference:LegalReference={document:'133/2016/TT-BTC',
   url:'https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=15'};
 const activityReference:LegalReference={...salesReference,section:'Phụ lục 2 · B09-DNN · VI.2–VI.4',page:17,
   url:salesReference.url.replace('#page=15','#page=16')};
-const item = (code:string,label:string,input:string,reference=TT133_B09_REFERENCE,sign?:'non-positive'):Indicator => ({code,label,input,reference,sign});
+export const TT133_B09_FIN_COST_REFERENCE:LegalReference = {
+  document:'133/2016/TT-BTC',section:'Phụ lục 2 · B09-DNN VI.5, đối chiếu B02 mã 22 và 23',page:17,
+  url:'https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=16',
+};
+export const TT133_B09_MANAGEMENT_COST_REFERENCE:LegalReference = {
+  ...TT133_B09_REFERENCE,section:'Phụ lục 2 · B09-DNN VI.6, đối chiếu B02 mã 24',
+};
+const item = (code:string,label:string,input:string,reference=TT133_B09_REFERENCE,sign?:Indicator['sign']):Indicator => ({code,label,input,reference,sign});
 const total = (code:string,label:string,codes:string[],reference=TT133_B09_REFERENCE):Indicator => ({
   code,label,terms:codes.map(code=>({code,sign:1})),reference,
 });
 
 // The published tables have no indicator codes. These are stable KySheet import/evidence IDs only.
 export const TT133_B09:Form = {
-  id:'B09-DNN',title:'Thuyết minh BCTC · Trích mục VI.7–VI.9, VI.1a–VI.4 và V.1 (chưa đầy đủ)',
+  id:'B09-DNN',title:'Thuyết minh BCTC · Trích mục VI.7–VI.9, VI.1a–VI.6 và V.1 (chưa đầy đủ)',
   indicators:[
     item('V1.1','V.1 · Tiền mặt','Sổ chi tiết tiền mặt',TT133_B09_CASH_REFERENCE),
     item('V1.2','V.1 · Tiền gửi ngân hàng không kỳ hạn','Sổ chi tiết tiền gửi không kỳ hạn',TT133_B09_CASH_REFERENCE),
@@ -49,6 +56,17 @@ export const TT133_B09:Form = {
     item('VI4.5','VI.4 · Lãi bán trả chậm, chiết khấu thanh toán','Sổ doanh thu tài chính',activityReference),
     item('VI4.6','VI.4 · Doanh thu hoạt động tài chính khác','Sổ doanh thu tài chính',activityReference),
     total('VI4.T','VI.4 · Cộng doanh thu hoạt động tài chính',['VI4.1','VI4.2','VI4.3','VI4.4','VI4.5','VI4.6'],activityReference),
+    item('VI5.1','VI.5 · Lãi tiền vay tính vào chi phí tài chính','Sổ chi tiết lãi vay tính vào chi phí tài chính, không gồm lãi vốn hóa',TT133_B09_FIN_COST_REFERENCE),
+    item('VI5.2','VI.5 · Chiết khấu thanh toán, lãi mua trả chậm','Sổ chi phí tài chính',TT133_B09_FIN_COST_REFERENCE),
+    item('VI5.3','VI.5 · Lỗ bán các khoản đầu tư tài chính','Sổ chi phí tài chính',TT133_B09_FIN_COST_REFERENCE),
+    item('VI5.4','VI.5 · Lỗ chênh lệch tỷ giá','Sổ chi phí tài chính',TT133_B09_FIN_COST_REFERENCE),
+    item('VI5.5','VI.5 · Dự phòng chứng khoán kinh doanh và tổn thất đầu tư','Sổ chi phí tài chính',TT133_B09_FIN_COST_REFERENCE),
+    item('VI5.6','VI.5 · Chi phí tài chính khác','Sổ chi phí tài chính',TT133_B09_FIN_COST_REFERENCE),
+    item('VI5.7','VI.5 · Các khoản ghi giảm chi phí tài chính (trị số dương)','Sổ chi tiết ghi giảm chi phí, không cộng lặp các khoản đã trừ',TT133_B09_FIN_COST_REFERENCE,'non-negative'),
+    item('VI6.1','VI.6a · Chi phí quản lý doanh nghiệp phát sinh','Sổ quản lý doanh nghiệp trước các khoản ghi giảm',TT133_B09_MANAGEMENT_COST_REFERENCE),
+    item('VI6.2','VI.6b · Chi phí bán hàng phát sinh','Sổ bán hàng trước các khoản ghi giảm',TT133_B09_MANAGEMENT_COST_REFERENCE),
+    item('VI6.3','VI.6c · Hoàn nhập dự phòng (trị số dương)','Sổ chi tiết ghi giảm chi phí quản lý kinh doanh',TT133_B09_MANAGEMENT_COST_REFERENCE,'non-negative'),
+    item('VI6.4','VI.6c · Các khoản ghi giảm khác (trị số dương)','Sổ chi tiết ghi giảm chi phí quản lý kinh doanh',TT133_B09_MANAGEMENT_COST_REFERENCE,'non-negative'),
     item('VI7.1','VI.7 · Lãi thanh lý, nhượng bán TSCĐ','Sổ chi tiết thu nhập khác · lãi thuần thanh lý TSCĐ'),
     item('VI7.2','VI.7 · Lãi do đánh giá lại tài sản','Sổ chi tiết thu nhập khác · đánh giá lại tài sản'),
     item('VI7.3','VI.7 · Tiền phạt thu được','Sổ chi tiết thu nhập khác · tiền phạt thu được'),

@@ -1,6 +1,6 @@
 import { TT99_B09, TT99_B09_CASH_REF, TT99_B09_TAX_REF, TT99_B09_INVENTORY_REF, TT99_B09_INVENTORY_GROUPS } from './tt99-b09.ts';
 import { tt58BookRule } from './tt58-ledger-bridge.ts';
-import { TT133_B09, TT133_B09_REFERENCE, TT133_B09_CASH_REFERENCE } from './tt133-b09.ts';
+import { TT133_B09, TT133_B09_REFERENCE, TT133_B09_CASH_REFERENCE,TT133_B09_FIN_COST_REFERENCE,TT133_B09_MANAGEMENT_COST_REFERENCE } from './tt133-b09.ts';
 import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
 import { TT99_B01, TT99_B01_STOCK } from './tt99-b01.ts';
 import { TT99_B03_DIRECT, TT99_B03_INDIRECT } from './tt99-b03.ts';
@@ -176,13 +176,35 @@ const tt133Notes: FormSet = {forms:[TT133_B02,TT133_B09],reference:TT133_B09_REF
 function tt133NotesChecks(rows:readonly Row[],balanceId?:TT133DraftBalance):Issue[] {
   const read:Reader=(form,code,period)=>rows.find(r=>r.form===form&&r.code===code&&r.period===period)?.value ?? missing;
   const coverage:Issue = {id:'B09_PARTIAL_SCOPE',form:'B09-DNN',code:'',period:'current',status:'NOT_VERIFIABLE',
-    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ V.1, VI.1a–VI.4 và VI.7–VI.9; không kiểm tra được toàn bộ bản thuyết minh.'};
+    reference:TT133_B09_REFERENCE,evidence:[],message:'Mới bao phủ V.1 và các bảng số liệu đã liệt kê ở mục VI; không kiểm tra được toàn bộ bản thuyết minh.'};
   const checks=[coverage];
   for(const period of PERIODS) {
     for(const [noteCode,formCode] of [['VI1.T','01'],['VI2.T','02'],['VI3.T','11'],['VI4.T','21']] as const)
       checks.push(compare({id:'B09_INCOME_RECONCILIATION',form:'B09-DNN',code:noteCode,period,
         reference:TT133_B09.indicators.find(def=>def.code===noteCode)!.reference,formula:'B09 '+noteCode+' = B02.'+formCode,
       },read('B09-DNN',noteCode,period),read('B02-DNN',formCode,period)));
+    for(const [code,formula,reference,terms] of [
+      ['22','B02.22 = tổng chi phí VI.5 − các khoản ghi giảm',TT133_B09_FIN_COST_REFERENCE,
+        [...Array.from({length:6},(_,i):Term=>({code:'VI5.'+(i+1),sign:1})),{code:'VI5.7',sign:-1}]],
+      ['24','B02.24 = chi phí quản lý doanh nghiệp + bán hàng − ghi giảm VI.6',TT133_B09_MANAGEMENT_COST_REFERENCE,
+        [{code:'VI6.1',sign:1},{code:'VI6.2',sign:1},{code:'VI6.3',sign:-1},{code:'VI6.4',sign:-1}]],
+    ] as const) {
+      const rule={id:'B09_NET_EXPENSE',form:'B02-DNN',code,period,reference,formula};
+      let expected:Amount=missing;
+      const rows=terms.map(t=>read('B09-DNN',t.code,period));
+      try {
+        if(!rows.some((v,i)=>terms[i].sign===-1 && hasValue(v) && v.units<0n))
+          expected=exactTotal(terms,k=>read('B09-DNN',k,period));
+        else expected={status:'missing',evidence:rows.flatMap(v=>v.evidence)};
+      }catch{
+        checks.push({...rule,status:'ERROR',message:'Tổng chi phí vượt giới hạn số.',evidence:rows.flatMap(v=>v.evidence)});
+        continue;
+      }
+      checks.push(compare(rule,read('B02-DNN',code,period),expected));
+    }
+    checks.push(compare({id:'B09_INTEREST_COST',form:'B09-DNN',code:'VI5.1',period,
+      reference:TT133_B09_FIN_COST_REFERENCE,formula:'B09 VI.5 Lãi tiền vay tính vào chi phí = B02.23',
+    },read('B09-DNN','VI5.1',period),read('B02-DNN','23',period)));
     checks.push(compare({id:'B09_CURRENT_TAX_RECONCILIATION',form:'B09-DNN',code:'VI9.T',period,
       reference:{...TT133_B09_REFERENCE,section:'B09 VI.9 và B02-DNN mã 51 (Công báo 1103+1104 tr.38)'},
       formula:'B09 VI.9 Tổng chi phí thuế TNDN hiện hành = B02.51',

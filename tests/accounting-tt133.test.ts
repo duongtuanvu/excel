@@ -190,3 +190,19 @@ test('TT133 B09 numeric income notes reconcile gross sales, deductions, net cost
   assert.ok(checked.issues.some(i=>i.id==='FORMULA'&&i.code==='VI3.T'&&i.difference==='-100'));
   assert.ok(checked.issues.some(i=>i.id==='B09_INCOME_RECONCILIATION'&&i.code==='VI4.T'&&i.difference==='-1'));
 });
+
+test('TT133 B09 financial and management expense checks retain reductions and isolate interest',async()=>{
+  const {validateTT133NotesAgainstIncome}=await import('../src/accounting/report.ts');
+  const v={'VI5.1':'40','VI5.2':'20','VI5.3':'15','VI5.4':'10','VI5.5':'20','VI5.6':'5','VI5.7':'20',
+    'VI6.1':'80','VI6.2':'70','VI6.3':'15','VI6.4':'5'};
+  const run=(notes:Record<string,string>)=>validateTT133NotesAgainstIncome({
+    'B09-DNN':{current:input(notes)},'B02-DNN':{current:input({'22':'90','23':'39','24':'130'})}});
+  const ok=run(v).issues;
+  assert.ok(ok.some(i=>i.id==='B09_NET_EXPENSE'&&i.code==='22'&&i.status==='PASS'));
+  assert.ok(ok.some(i=>i.id==='B09_NET_EXPENSE'&&i.code==='24'&&i.status==='PASS'));
+  assert.ok(ok.some(i=>i.id==='B09_INTEREST_COST'&&i.difference==='1'));
+  const bad=run({...v,'VI6.4':'-5'}).issues;
+  assert.ok(bad.some(i=>i.id==='INVALID_SIGN'&&i.code==='VI6.4'));
+  assert.ok(bad.some(i=>i.id==='B09_NET_EXPENSE'&&i.code==='24'&&i.status==='NOT_VERIFIABLE'));
+  assert.ok(bad.some(i=>i.id==='B09_NET_EXPENSE'&&i.code==='22'&&i.status==='PASS'));
+});

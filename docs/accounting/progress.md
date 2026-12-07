@@ -166,3 +166,7 @@
 ## TT99 B09 VII.1a/VII.2/VII.4: doanh thu, giảm trừ, lãi/lỗ BĐSĐT
 - Tính và kiểm tổng theo hai kỳ. Tách doanh thu xây dựng phát sinh khỏi lũy kế và tách lãi/lỗ BĐSĐT khỏi doanh thu hàng hóa, so với B02.01/.02/.21. Test cố ý cộng lũy kế 900 để bắt sai, và kiểm giá trị thanh lý lỗ.
 - Nguồn Phụ lục IV, Công báo 1577+1578 tr.86–88; files AccountingPanel, accounting/{tt99-b09,report,regimes}, docs và tests. PASS 149 unit/integration, 28 Chromium BCTC và build/typecheck. Hồi quy 58/58 Chromium + build/dry-run PASS tại batch nền 80f48ca. XML/HTKK và B09 đầy đủ vẫn chưa nghiệm thu.
+
+## TT133 B09 VI.5/VI.6: kiểm chi phí tài chính, lãi vay và chi phí quản lý
+- So B02.22/.23/.24 với chi phí tài chính ròng, lãi vay đã tính chi phí và chi phí bán hàng/quản lý sau giảm. Khoản ghi giảm nhập trị số dương và trừ một lần; số thiếu hoặc dấu không đúng không suy diễn thành số khớp. Chưa xác minh phần vốn hóa lãi vay trực tiếp từ sổ.
+- Nguồn B09 VI.5/VI.6 Công báo 1105+1106 tr.17–18, B02 mã 22–24 Công báo 1103+1104 tr.37. Files: accounting/{tt133-b09,report,regimes}, tài liệu và test. PASS 150 unit/integration, 28 Chromium BCTC, typecheck/Vite và Wrangler dry-run. B09 toàn bộ, định dạng gốc MISA/FAST ở chế độ kiểm, kiểm toán nghiệp vụ và XML HTKK chưa nghiệm thu.
