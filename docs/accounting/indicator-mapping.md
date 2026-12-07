@@ -84,3 +84,8 @@ Mục 2.4.4.4, Công báo 1103+1104 tr.56: B03 mã 60 hiện tại đối chiế
 - 320: cộng phần còn phải nộp theo từng nghĩa vụ, từ sổ phù hợp phương pháp tính thuế; không lấy số đã nộp, số nộp thừa hoặc chi phí thuế trong kỳ. Căn cứ Điều 10.2.2.1.b2 tr.109.
 - 410: cộng phần vốn thực góp từ mục 1 của S4d, không lấy toàn bộ vốn chủ hoặc vốn chỉ cam kết. Căn cứ Điều 9.1.4 và Điều 10.2.2.1.b3 tr.109.
 - Cùng kỳ, một mã nguồn chỉ được dùng cho một dòng/cột đã chỉ định. Nhập TSV đã bóc tách và xác nhận phạm vi, chưa đọc workbook nguồn/mẫu phần mềm trực tiếp. Bảo toàn 110/140 và hai kỳ riêng biệt. [Văn bản Công báo TT58](https://congbao.chinhphu.vn/van-ban/thong-tu-so-58-2026-tt-btc-469663.htm).
+
+### TT99 độc lập: trích B09-DN
+- [V.1, Công báo 1577+1578 tr.56–57](https://congbao.chinhphu.vn/tai-ve-van-ban-so-99-2025-tt-btc-46529-59652#page=55) cộng tiền mặt, tiền gửi không kỳ hạn, tiền đang chuyển và tương đương tiền không bị hạn chế; so với B01.110 theo đúng số cuối/đầu năm. B01 hướng dẫn tại Công báo 1579+1580 tr.57: các khoản bị hạn chế không nằm trong 110.
+- [VII.11, Công báo 1577+1578 tr.91–92](https://congbao.chinhphu.vn/tai-ve-van-ban-so-99-2025-tt-btc-46529-59652?format=pdf#page=91) kiểm tổng chi phí thuế = hiện hành + hoãn lại; tổng thuế hoãn lại chi tiết dùng dấu gốc, ba nhóm thu nhập thuế hoãn lại mang dấu âm hoặc bằng 0. So đối chiếu lợi nhuận trước thuế/thuế hiện hành/thuế hoãn lại lần lượt với B02.50/.51/.52 theo cùng năm và cùng đơn vị (Công báo 1579+1580 tr.94–95). Không tính lại thuế và không áp công thức cố định cho bảng giải thích thuế có dòng tùy doanh nghiệp.
+- Mã V1.*, VII11.* chỉ phục vụ nhập và dẫn nguồn KySheet. Không coi phần ngoài V.1 và phần số liệu đã liệt kê của VII.11 là đã kiểm tra.

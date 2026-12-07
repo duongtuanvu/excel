@@ -144,3 +144,31 @@ test('TT99 same-set checking reconciles cash and indirect pretax only on corresp
   const direct=await checkTT58Snapshot({...opts,tt99Check:'set-direct',comparableStatements:true});
   assert.ok(!direct.calculation.issues.some(i=>i.id==='TT99_CASH_PROFIT'));
 });
+
+test('TT99 B09 checks unrestricted cash and signed deferred-tax details against the same-year figures',async()=>{
+  const {tt99CheckForms}=await import('../src/accounting/report.ts');
+  const rows=(form:string,period:string,values:Record<string,string>)=>Object.entries(values).map(([key,value])=>[form,key,period,value,'Số đã trình bày'].join('\t'));
+  const tsv=['Mẫu\tMã\tKỳ\tGiá trị\tCăn cứ',
+    ...rows('B01-DN','Hiện tại',{'110':'9007199254740993.01'}),...rows('B01-DN','So sánh',{'110':'15'}),
+    ...rows('B02-DN','Hiện tại',{'50':'200','51':'27','52':'-7'}),...rows('B02-DN','So sánh',{'50':'150','51':'18'}),
+    ...rows('B09-DN','Hiện tại',{'V1.1':'3','V1.2':'9007199254740989','V1.3':'0.01','V1.4':'1','V1.T':'9007199254740993.00',
+      'VII11.P':'200','VII11.C':'26','VII11.D':'-7','VII11.T':'19','VII11.D1':'3','VII11.D2':'2','VII11.D3':'-5',
+      'VII11.D4':'-8','VII11.D5':'1','VII11.DT':'-7'}),
+    ...rows('B09-DN','So sánh',{'V1.T':'15','VII11.P':'150','VII11.C':'18','VII11.D':'0'}),
+  ].join('\n');
+  const check='set-notes-stock' as const;
+  const base={metadata,mode:'validate',validationRegime:'TT99',tt99Check:check,
+    data:readTT58Tsv('tt99-notes.tsv',tsv,'validate',tt99CheckForms(check))} as const;
+  await assert.rejects(checkTT58Snapshot(base),/cùng doanh nghiệp/);
+  const {calculation,release}=await checkTT58Snapshot({...base,comparableStatements:true});
+  assert.equal(release,'DRAFT_ONLY');
+  assert.ok(calculation.issues.some(i=>i.id==='TT99_B09_CASH'&&i.period==='current'&&i.difference==='-0.01'));
+  assert.ok(calculation.issues.some(i=>i.id==='TT99_B09_CASH'&&i.period==='comparison'&&i.status==='PASS'));
+  assert.ok(calculation.issues.some(i=>i.id==='FORMULA'&&i.code==='V1.T'&&i.status==='NOT_VERIFIABLE'&&i.period==='comparison'));
+  assert.ok(calculation.issues.some(i=>i.id==='TT99_B09_CURRENT_TAX'&&i.difference==='-1'));
+  assert.ok(calculation.issues.some(i=>i.id==='TT99_B09_DEFERRED_TAX'&&i.status==='PASS'&&i.actual==='-7'));
+  assert.ok(calculation.issues.some(i=>i.id==='TT99_B09_DEFERRED_TAX'&&i.period==='comparison'&&i.status==='NOT_VERIFIABLE'));
+  assert.ok(calculation.issues.some(i=>i.id==='INVALID_SIGN'&&i.code==='VII11.D5'));
+  assert.ok(calculation.issues.some(i=>i.id==='TT99_B09_PARTIAL_SCOPE'&&i.status==='NOT_VERIFIABLE'));
+  assert.ok(!calculation.issues.some(i=>i.id==='TT99_CASH_BALANCE'));
+});

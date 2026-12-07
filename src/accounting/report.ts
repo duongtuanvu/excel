@@ -1,3 +1,4 @@
+import { TT99_B09, TT99_B09_CASH_REF, TT99_B09_TAX_REF } from './tt99-b09.ts';
 import { tt58BookRule } from './tt58-ledger-bridge.ts';
 import { TT133_B09, TT133_B09_REFERENCE } from './tt133-b09.ts';
 import type { TT58BookSelection } from './tt58-ledger-bridge.ts';
@@ -215,6 +216,8 @@ const tt99Bundles = {
   'set-indirect':[TT99_B01,tt99OrdinaryIncome,TT99_B03_INDIRECT],
   'set-direct-stock':[TT99_B01_STOCK,TT99_B02,TT99_B03_DIRECT],
   'set-indirect-stock':[TT99_B01_STOCK,TT99_B02,TT99_B03_INDIRECT],
+  'set-notes':[TT99_B01,tt99OrdinaryIncome,TT99_B09],
+  'set-notes-stock':[TT99_B01_STOCK,TT99_B02,TT99_B09],
 } as const;
 export type TT99Check = keyof typeof tt99SingleForms | keyof typeof tt99Bundles;
 export function isTT99Check(check:unknown):check is TT99Check {
@@ -222,6 +225,25 @@ export function isTT99Check(check:unknown):check is TT99Check {
 }
 export function isTT99Bundle(check:TT99Check|undefined):check is keyof typeof tt99Bundles {
   return !!check && Object.hasOwn(tt99Bundles,check);
+}
+export const isTT99NotesBundle = (check:TT99Check|undefined) => check === 'set-notes' || check === 'set-notes-stock';
+function tt99NotesChecks(rows:readonly Row[]):Issue[] {
+  const read:Reader=(form,code,period)=>rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
+  const issues:Issue[]=[{id:'TT99_B09_PARTIAL_SCOPE',form:'B09-DN',code:'',period:'current',status:'NOT_VERIFIABLE',
+    reference:TT99_B09_CASH_REF,evidence:[],message:'Chỉ kiểm trích mục tiền không bị hạn chế V.1 và phần số liệu thuế VII.11; chưa kiểm toàn bộ B09-DN.'}];
+  for(const period of PERIODS) {
+    const periodLabel=period==='current'?'cuối năm':'đầu năm';
+    const formulas = [
+      ['TT99_B09_CASH','V1.T','B01-DN','110','B09 V.1 Cộng = B01.110 ('+periodLabel+')', TT99_B09_CASH_REF],
+      ['TT99_B09_PRETAX','VII11.P','B02-DN','50','B09 VII.11 Lợi nhuận trước thuế = B02.50',TT99_B09.indicators[5].reference],
+      ['TT99_B09_CURRENT_TAX','VII11.C','B02-DN','51','B09 VII.11 Thuế hiện hành = B02.51',TT99_B09_TAX_REF],
+      ['TT99_B09_DEFERRED_TAX','VII11.D','B02-DN','52','B09 VII.11 Thuế hoãn lại = B02.52',TT99_B09_TAX_REF],
+      ['TT99_B09_DEFERRED_DETAIL','VII11.DT','B09-DN','VII11.D','B09 VII.11 Tổng thuế hoãn lại (**) = dòng thuế hoãn lại',TT99_B09_TAX_REF],
+    ] as const;
+    for(const [id,code,form,expectCode,formula,reference] of formulas)
+      issues.push(compare({id,form:'B09-DN',code,period,reference,formula},read('B09-DN',code,period),read(form,expectCode,period)));
+  }
+  return issues;
 }
 export const tt99CheckForms = (check:TT99Check):readonly Form[] => isTT99Bundle(check) ? tt99Bundles[check] : [tt99SingleForms[check]];
 export function validateTT99Statement(data:ReportData,check:Exclude<TT99Check,'income'>) {
@@ -232,7 +254,8 @@ export function validateTT99Statement(data:ReportData,check:Exclude<TT99Check,'i
     ? {form:form.id,asset:'280',funding:'440',reference:{...reference,section:'Phụ lục IV · B01-DN · 280 = 440',page:39}}
     : undefined;
   const result=inspect({forms,reference,balance},data,'validate');
-  if (isTT99Bundle(check)) {
+  if (isTT99NotesBundle(check)) result.issues.push(...tt99NotesChecks(result.rows));
+  else if (isTT99Bundle(check)) {
     const ref=(section:string,page:number):LegalReference=>({...reference,section:'Công báo 1581+1582 · Phụ lục IV · '+section,page});
     const read:Reader=(form,code,period)=>result.rows.find(row=>row.form===form&&row.code===code&&row.period===period)?.value ?? missing;
     for(const [code,period,page] of [['60','comparison',34],['70','current',35]] as const)

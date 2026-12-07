@@ -105,3 +105,8 @@
 - Thêm 120 phải thu, 130 tồn kho, 310 phải trả, 320 thuế còn phải nộp và 410 vốn thực góp, bên cạnh 110/140. Tính từ số dư người dùng phân loại từ sổ, giữ nguồn từng dòng và mỗi kỳ riêng; không lấy thuế nộp thừa, vốn cam kết, hoặc bù trừ công nợ. Các phép đối chiếu không ghi đè báo cáo.
 - Chấp nhận tiêu đề TSV cũ, có mẫu mới được mở rộng. Chặn trùng mã dòng/cột trong cùng kỳ và nhập trùng tổng với chi tiết ở chế độ lập. Mở phần còn lại sau khi rà soát căn cứ, chưa đọc sổ gốc từ Excel/MISA tự động.
 - Căn cứ TT58 Điều 9.1.1, 9.1.4 và Điều 10.2.2.1.b1–b3, Công báo 323 tr.97–98 và 108–109. File: accounting/{tt58-ledger-bridge,report,regimes}, AccountingPanel, test sổ TT58 và E2E. PASS 131 unit/integration, 18 ca Chromium BCTC và build cục bộ. Phần hồi quy Chromium ngoài BCTC và CI/WebKit đang kiểm.
+
+## TT99: kiểm tra phần thuyết minh tiền và thuế
+- Thêm bộ kiểm độc lập B01/B02 và trích B09, hai biến thể doanh nghiệp. Kiểm tổng tiền không bị hạn chế V.1, chi phí thuế và chi tiết hoãn lại VII.11; đối chiếu với B01.110, B02.50/.51/.52 đúng kỳ. Không thay số nguồn, không biến ô thiếu thành 0, không suy từ khoản hạn chế hoặc giả định số thuế.
+- Nguồn: TT99 Phụ lục IV, Công báo 1577+1578 tr.56–57, 91–92 và 1579+1580 tr.57, 94–95. Files: accounting/{tt99-b09,report,regimes}, AccountingPanel, tests kế toán và E2E. PASS 132 unit/integration, 19 Chromium BCTC, build local. Chưa kiểm toàn bộ B09 hoặc đối chiếu sổ gốc; XML/HTKK vẫn chưa xác minh.
+- Hồi quy của batch TT58 ngay trước đó: **48/48 Chromium toàn repo**, build chuẩn và Wrangler dry-run PASS; không deploy. WebKit/CI batch mới còn chờ.
