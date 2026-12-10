@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "excel",
+  "name": "bctc",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-26",
   "workers_dev": false,
@@ -17,7 +17,7 @@
     ]
   },
   "vars": {
-    "APP_ORIGIN": "https://excel.linhsumi.io.vn"
+    "APP_ORIGIN": "https://bctc.linhsumi.io.vn"
   },
   "d1_databases": [
     {

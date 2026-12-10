@@ -52,15 +52,15 @@ Vite dev/preview đơn thuần không có Workers API; màn hình auth sẽ khô
 | --- | --- |
 | Repository | duongtuanvu/excel |
 | Production branch | main |
-| Worker name | excel |
-| Domain hiện tại (quản lý trên Dashboard) | https://excel.linhsumi.io.vn |
+| Worker name | bctc |
+| Domain hiện tại (quản lý trên Dashboard) | https://bctc.linhsumi.io.vn |
 | Build command | npm run build |
 | Deploy command | npx wrangler deploy |
 | Preview command | npx wrangler preview |
 | Root directory | / |
 | D1 binding | DB |
 | Database name | kysheet |
-| APP_ORIGIN | https://excel.linhsumi.io.vn |
+| APP_ORIGIN | https://bctc.linhsumi.io.vn |
 
 `wrangler.jsonc` có Worker entry `worker/index.ts`, assets `./dist`, binding ASSETS, selective routing `/api/*`. Không dùng lệnh deploy chỉ có --assets. `keep_vars: true` giữ biến Dashboard khi deploy; không đưa secrets vào GitHub. `workers_dev: false` và không khai báo routes để tiếp tục quản lý custom domain trên Dashboard. Kiểm tra lại Domains sau deployment. Tắt non-production branch builds sử dụng cấu hình production; staging dùng Worker, D1, OAuth client/callback và Wrangler config riêng từ `wrangler.auth.jsonc.example`.
 
@@ -72,7 +72,7 @@ Khối `previews` hiện để trống, không cấp D1/OAuth production cho b�
 
 Google Auth Platform → Clients → Create client → Web application. Authorized redirect URI production:
 
-    https://excel.linhsumi.io.vn/api/auth/callback
+    https://bctc.linhsumi.io.vn/api/auth/callback
 
 Chỉ yêu cầu openid/email/profile. Trong Worker Settings → Variables and Secrets, tạo GOOGLE_CLIENT_ID (Text) và GOOGLE_CLIENT_SECRET (Secret). APP_ORIGIN được quản lý bằng Wrangler. Không dùng Build Variables hoặc VITE_ cho OAuth secret. Nếu static-only Worker chưa cho phép tạo runtime bindings/secrets, deploy auth trong khung bảo trì sau khi chuẩn bị credentials hoặc dùng triển khai staging riêng; login chỉ hoạt động khi runtime secrets đầy đủ. Không gửi secret qua chat.
 
@@ -137,10 +137,10 @@ Tiếp theo: multi-source JOIN có kiểm tra cardinality, pivot matrix, calcula
 
 ## Trang thông tin công khai / Google Branding
 
-- Homepage: https://excel.linhsumi.io.vn/
-- Privacy: https://excel.linhsumi.io.vn/privacy/
-- Terms: https://excel.linhsumi.io.vn/terms/
-- About: https://excel.linhsumi.io.vn/about/
+- Homepage: https://bctc.linhsumi.io.vn/
+- Privacy: https://bctc.linhsumi.io.vn/privacy/
+- Terms: https://bctc.linhsumi.io.vn/terms/
+- About: https://bctc.linhsumi.io.vn/about/
 - Authorized domain: linhsumi.io.vn
 
 Các trang HTML tĩnh trong public/ không cần login, D1 hoặc JavaScript. Link ở login và workspace mở tab mới. Sau deploy, xác minh HTTP 200 và nội dung thật ở cả ba URL. Chính sách mô tả implementation hiện tại, chưa được rà soát pháp lý; chủ dự án cần bổ sung địa chỉ email hỗ trợ trực tiếp khi chốt, xác nhận quy trình xóa tài khoản và retention trước phát hành rộng rãi.
