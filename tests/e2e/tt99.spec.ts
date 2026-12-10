@@ -133,13 +133,12 @@ test('TT99: use the template, trace 131/312, retain exact statements and restore
   expect(draft.Sheets['B01-DN'].A8.v).toContain('NHÁP');
   await expect(exportFinal).toBeDisabled();
   await page.getByRole('button',{name:'B09-DN',exact:true}).click();
-  const notes = page.locator('.tt-note');
+  const notes = page.getByRole('tablist',{name:'Các mục thuyết minh'}).getByRole('tab');
   for (let i = 0; i < await notes.count(); i++) {
-    const editor = notes.nth(i);
-    await editor.locator('summary').click();
+    await notes.nth(i).click();
+    const editor = page.getByRole('tabpanel');
     await editor.getByRole('textbox').fill('Nội dung kiểm thử mục ' + (i + 1) + '\nKhoản mục\tCuối năm\tĐầu năm');
     await editor.getByRole('checkbox').check();
-    await editor.locator('summary').click();
   }
   await expect(exportFinal).toBeEnabled();
   const out = XLSX.read(await download('Xuất BCTC Excel','final.xlsx'),{type:'buffer'});

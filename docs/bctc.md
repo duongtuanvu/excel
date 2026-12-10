@@ -18,6 +18,13 @@ TT58 áp dụng năm tài chính bắt đầu từ 01/07/2026, không áp dụng
 - Hồ sơ JSON v3 giữ chế độ và tùy chọn; v1/v2 tiếp tục hiểu là TT99. Mẫu Excel mới ghi chế độ; từ chối mẫu khác chế độ/mẫu B01.
 - F01 giữ tên và số gốc, tổng cả sáu cột. Excel giữ số vượt 15 chữ số dưới dạng chuỗi. Bản nháp kèm lỗi và nguồn; bản chính thức bị chặn khi còn vấn đề.
 
+## Thao tác trên giao diện
+
+- B09 dùng tab số La Mã: TT99 có I–V, VII–X; TT133 có I–VIII. Mỗi tab hiển thị tên ngắn và trạng thái; thanh tiến độ chỉ đếm mục đã được người lập xác nhận rà soát.
+- Đổi tab giữ diễn giải và xác nhận đã nhập; quay từ B01/B02/B03 về B09 giữ mục đang soạn. Phím mũi tên trái/phải chuyển mục, Home/End đến mục đầu/cuối; có nút Mục trước/Mục tiếp theo.
+- Trên desktop, ô diễn giải và hướng dẫn đặt cạnh nhau. Bảng số liệu đối chiếu có thể mở riêng; chỉ nội dung diễn giải được đưa vào phần nhập của thuyết minh.
+- Trên điện thoại, các tab xếp thành lưới; nút Thiết lập & nhập sổ mở thông tin doanh nghiệp và dữ liệu nguồn. Hướng dẫn chi tiết/ví dụ có thể mở ngay trong mục đang nhập.
+
 ## Giới hạn nghiệm thu
 
 Kiểm thử tự động dùng dữ liệu tổng hợp, không thay thế nghiệm thu với bộ sổ thực tế đã được kế toán duyệt. B09 yêu cầu người lập bổ sung bảng chi tiết và rà soát, không tự chứng nhận tuân thủ từ một ô diễn giải. Giao dịch phức tạp, thanh lý tài sản, kỳ hạn và khoản hạn chế sử dụng cần chứng từ/duyệt. Chưa có nhập trực tiếp toàn bộ mẫu sổ S1–S7 TT58, BCTC hợp nhất, báo cáo không hoạt động liên tục, PDF độc lập hoặc XML HTKK.
