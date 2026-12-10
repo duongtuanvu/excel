@@ -1,7 +1,7 @@
 import { activeForms, formName, REGIMES, regimeOf, requiresF01 } from './bctc-regimes';
 import { trialFields, trialHeaders, trialTotals } from './bctc-trial';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
+import type { ChangeEvent, FormEvent, KeyboardEvent } from 'react';
 import { UiIcon } from './UiIcons';
 import { ErrorMessage } from './ErrorText';
 import { parseFixed } from './financial-decimal';
@@ -29,6 +29,11 @@ const TITLES = {
   F01: 'Bảng cân đối tài khoản',
   B09: 'Bản thuyết minh báo cáo tài chính',
 } as const;
+const FORM_LABELS = {B01:'Tình hình tài chính', B02:'Kết quả kinh doanh', B03:'Lưu chuyển tiền', B09:'Thuyết minh', F01:'Cân đối tài khoản'} as const;
+const NOTE_LABELS: Record<string, string> = {
+  I:'Doanh nghiệp', II:'Kỳ kế toán', III:'Chế độ', IV:'Chính sách', V:'Tài chính', VI:'Kết quả KD',
+  VII:'Kết quả KD', VIII:'Dòng tiền', IX:'Thông tin khác', X:'Biểu mẫu',
+};
 const FORM_IDS = ['B01', 'B02', 'B03', 'B09', 'F01'] as const;
 const PERIODS: PeriodKey[] = ['current', 'prior'];
 const SOURCE_KEYS = ['trial', 'journal', 'receivables', 'lines'] as const;
@@ -181,10 +186,15 @@ function Statement({form, rows, lines, onLines}: {
 
 function NoteHelp({id, options}: {id: string; options: RegimeOptions}) {
   const [expanded, setExpanded] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const guide = noteGuidance(id, options);
   if (!guide) return null;
   return <aside className="tt-note-help" aria-label={'Hướng dẫn mục ' + id}>
+    <div className="tt-note-help-head"><h4><UiIcon name="info" size={17}/>Hướng dẫn điền</h4>
+      <button type="button" className="tt-help-toggle" aria-expanded={mobileOpen} aria-controls={'tt-note-help-more-' + id} onClick={() => setMobileOpen(!mobileOpen)}>
+        {mobileOpen ? 'Thu gọn hướng dẫn' : 'Xem hướng dẫn và ví dụ'}<UiIcon name={mobileOpen ? 'chevronDown' : 'chevronRight'} size={14}/></button></div>
     <p id={'tt-note-entry-' + id}><strong>Cần điền:</strong> {guide.placeholder}</p>
+    <div id={'tt-note-help-more-' + id} className={'tt-note-help-more' + (mobileOpen ? ' is-open' : '')}>
     <p id={'tt-note-source-' + id}><strong>Lấy thông tin từ:</strong> {guide.source}</p>
     <button className="button small" type="button" aria-expanded={expanded} aria-controls={'tt-note-items-' + id}
       onClick={() => setExpanded(!expanded)}>{expanded ? 'Ẩn hướng dẫn' : 'Hướng dẫn từng nội dung'} ({guide.items.length})</button>
@@ -193,40 +203,93 @@ function NoteHelp({id, options}: {id: string; options: RegimeOptions}) {
     </li>)}</ol>
     <figure className="tt-note-example"><figcaption>Ví dụ minh họa · thay bằng thông tin thực tế</figcaption><pre>{guide.example}</pre></figure>
     <p><strong>Nếu không phát sinh / không áp dụng:</strong> {guide.notApplicable}</p>
+    </div>
   </aside>;
 }
 
-function Notes({notes, options, onText, onReview}: {
+function Notes({notes, options, selectedId, onSelect, onText, onReview}: {
   options: RegimeOptions;
   notes: Review['notes'];
+  selectedId: string;
+  onSelect: (id: string) => void;
   onText: (id: string, value: string) => void;
   onReview: (id: string, checked: boolean) => void;
 }) {
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const activeId = notes.some(note => note.id === selectedId) ? selectedId : notes[0]?.id;
+  const activeIndex = notes.findIndex(note => note.id === activeId);
+  const reviewedCount = notes.filter(note => note.reviewed).length;
+  const tt133 = regimeOf(options) === 'TT133';
+  function select(index: number, focus = false) {
+    const id = notes[index]?.id;
+    if (!id) return;
+    onSelect(id);
+    if (focus) tabRefs.current[id]?.focus({preventScroll:true});
+    tabRefs.current[id]?.scrollIntoView({block:'nearest', inline:'nearest'});
+  }
+  function tabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const next = event.key === 'ArrowRight' ? (index + 1) % notes.length
+      : event.key === 'ArrowLeft' ? (index + notes.length - 1) % notes.length
+      : event.key === 'Home' ? 0 : event.key === 'End' ? notes.length - 1 : null;
+    if (next === null) return;
+    event.preventDefault();select(next, true);
+  }
   return <div className="tt-notes">
-    <p>Đối chiếu từng mục với <a href={REGIMES[regimeOf(options)].reference} target="_blank" rel="noreferrer">{REGIMES[regimeOf(options)].title} · mẫu {formName('B09',options)}</a>. Có thể dán bảng từ Excel vào ô diễn giải để giữ các cột khi xuất. Hướng dẫn và ví dụ chỉ hiển thị tại đây; phần xuất báo cáo lấy nội dung từ ô Diễn giải.</p>
+    <div className="tt-notes-overview">
+      <div><h3>Hoàn thiện từng mục thuyết minh</h3><p>Chọn một mục, nhập nội dung rồi xác nhận đã rà soát với hồ sơ.</p></div>
+      <div className="tt-note-progress"><span><strong>{reviewedCount}/{notes.length}</strong> mục đã rà soát</span>
+        <progress value={reviewedCount} max={notes.length} aria-label="Tiến độ rà soát thuyết minh"/></div>
+    </div>
+    <div className="tt-note-tabs" role="tablist" aria-label="Các mục thuyết minh">{notes.map((note,index) => {
+      const status = note.reviewed ? 'Đã rà soát' : note.text.trim() ? 'Đang soạn' : 'Chưa nhập';
+      const label = tt133 && note.id === 'VII' ? 'Dòng tiền' : tt133 && note.id === 'VIII' ? 'Thông tin khác' : NOTE_LABELS[note.id];
+      return <button key={note.id} ref={element => {tabRefs.current[note.id] = element;}} type="button" role="tab"
+        id={'tt-note-tab-' + note.id} aria-label={note.title} aria-selected={note.id === activeId}
+        aria-controls={'tt-note-panel-' + note.id} aria-describedby={'tt-note-tab-status-' + note.id}
+        tabIndex={note.id === activeId ? 0 : -1} data-state={note.reviewed ? 'reviewed' : note.text.trim() ? 'draft' : 'empty'}
+        onClick={() => select(index)} onKeyDown={event => tabKey(event,index)}>
+        <span className="tt-note-tab-top"><b>{note.id}</b>{note.reviewed ? <UiIcon name="check" size={14}/> : <span className="tt-note-dot"/>}</span>
+        <span className="tt-note-tab-label">{label}</span><span id={'tt-note-tab-status-' + note.id} className="tt-sr-only">{status}</span>
+      </button>;
+    })}</div>
     {notes.map(note => {
       const blanks = noteBlankCount(note.text);
       const reviewHint = !note.text.trim() ? 'Chèn khung hoặc nhập diễn giải trước khi đánh dấu đã rà soát.'
         : blanks > 0 ? `Còn ${blanks} chỗ ⟦…⟧ cần thay bằng thông tin thực tế trước khi đánh dấu đã rà soát.`
         : 'Đối chiếu diễn giải với hồ sơ rồi đánh dấu đã rà soát. Xác nhận này do người lập thực hiện.';
-      return <details key={note.id} className="tt-note">
-      <summary><span>{note.title}</span><small>{note.reviewed ? 'Đã rà soát' : 'Chờ rà soát'}</small></summary>
-      <div className="tt-note-body"><p>{note.hint}</p>
-        {note.rows.length > 0 && <div className="tt-scroll"><table className="tt-ledger"><caption>Số KySheet để đối chiếu. Cần bổ sung bảng chi tiết và giải trình theo hướng dẫn bên dưới.</caption><thead><tr>
-          <th scope="col">Chỉ tiêu đối chiếu</th>{note.periodLabels.map(label => <th className="tt-num" scope="col" key={label}>{label}</th>)}
-        </tr></thead><tbody>{note.rows.map((row, i) => <tr key={i}><th scope="row">{row.label}</th>
-          <td className="tt-num">{displayAmount(row.current)}</td><td className="tt-num">{displayAmount(row.prior)}</td></tr>)}</tbody></table></div>}
-        <NoteHelp id={note.id} options={options}/>
-        {!note.text.trim() && <div className="tt-actions"><button className="button" type="button" onClick={() => onText(note.id, noteOutline(note.id,options))}><UiIcon name="text" size={14}/>Chèn khung thuyết minh</button></div>}
-        <label className="field"><span>Diễn giải · {note.title}</span><textarea rows={7} maxLength={200_000} value={note.text}
-          placeholder={noteGuidance(note.id, options)?.placeholder}
-          aria-describedby={`tt-note-entry-${note.id} tt-note-source-${note.id} tt-note-review-${note.id}`}
-          onChange={e => onText(note.id, e.target.value)}/></label>
-        <p id={'tt-note-review-' + note.id} className="tt-note-review-hint" role="status">{reviewHint}</p>
-        <label className="tt-check"><input type="checkbox" disabled={!noteTextReady(note.text)} checked={note.reviewed}
-          aria-describedby={'tt-note-review-' + note.id} onChange={e => onReview(note.id, e.target.checked)}/> Đã rà soát {note.title}</label>
-      </div>
-    </details>;})}
+      return <section key={note.id} className="tt-note" id={'tt-note-panel-' + note.id} role="tabpanel"
+        aria-labelledby={'tt-note-tab-' + note.id} tabIndex={0} hidden={note.id !== activeId}>
+        <div className="tt-note-heading"><div><h3>{note.title}</h3><p>{note.hint}</p></div>
+          <span className={'tt-note-status' + (note.reviewed ? ' is-reviewed' : '')}>{note.reviewed ? 'Đã rà soát' : note.text.trim() ? 'Đang soạn' : 'Chưa nhập'}</span></div>
+        <div className="tt-note-workspace">
+          <div className="tt-note-compose">
+            <div className="tt-note-compose-head"><h4><UiIcon name="edit" size={16}/>Nội dung thuyết minh</h4>
+              {!note.text.trim() && <button className="button small" type="button" onClick={() => onText(note.id, noteOutline(note.id,options))}><UiIcon name="text" size={14}/>Chèn khung thuyết minh</button>}</div>
+            <p className="tt-note-editor-tip">Đây là nội dung sẽ xuất vào B09. Có thể dán bảng từ Excel để giữ các cột.</p>
+            <label className="field"><span className="tt-sr-only">Diễn giải · {note.title}</span><textarea rows={14} maxLength={200_000} value={note.text}
+              placeholder={noteGuidance(note.id, options)?.placeholder}
+              aria-describedby={`tt-note-entry-${note.id} tt-note-source-${note.id} tt-note-review-${note.id}`}
+              onChange={e => onText(note.id, e.target.value)}/></label>
+            <div className={'tt-note-review' + (note.reviewed ? ' is-reviewed' : '')}>
+              <label className="tt-check"><input type="checkbox" disabled={!noteTextReady(note.text)} checked={note.reviewed}
+                aria-describedby={'tt-note-review-' + note.id} onChange={e => onReview(note.id, e.target.checked)}/> Đã rà soát {note.title}</label>
+              <p id={'tt-note-review-' + note.id} className="tt-note-review-hint" role="status">{reviewHint}</p>
+            </div>
+          </div>
+          <NoteHelp id={note.id} options={options}/>
+        </div>
+        {note.rows.length > 0 && <details className="tt-note-evidence"><summary><UiIcon name="table" size={16}/> Số liệu KySheet để đối chiếu <span>{note.rows.length} chỉ tiêu</span><UiIcon name="chevronDown" size={16}/></summary>
+          <div className="tt-scroll"><table className="tt-ledger"><caption>Bổ sung bảng chi tiết và giải trình vào ô Nội dung thuyết minh; bảng dưới đây dùng để đối chiếu.</caption><thead><tr>
+            <th scope="col">Chỉ tiêu đối chiếu</th>{note.periodLabels.map(label => <th className="tt-num" scope="col" key={label}>{label}</th>)}
+          </tr></thead><tbody>{note.rows.map((row, i) => <tr key={i}><th scope="row">{row.label}</th>
+            <td className="tt-num">{displayAmount(row.current)}</td><td className="tt-num">{displayAmount(row.prior)}</td></tr>)}</tbody></table></div>
+        </details>}
+      </section>;
+    })}
+    <div className="tt-note-footer"><a href={REGIMES[regimeOf(options)].reference} target="_blank" rel="noreferrer"><UiIcon name="file" size={14}/>Mẫu {formName('B09',options)} chính thức</a>
+      <div className="tt-note-pagination"><button type="button" className="button" disabled={activeIndex <= 0} onClick={() => select(activeIndex - 1, true)}><UiIcon name="chevronLeft" size={15}/>Mục trước</button>
+        <span>{activeIndex + 1}/{notes.length}</span><button type="button" className="button" disabled={activeIndex >= notes.length - 1} onClick={() => select(activeIndex + 1, true)}>Mục tiếp theo<UiIcon name="chevronRight" size={15}/></button></div>
+    </div>
   </div>;
 }
 
@@ -252,6 +315,8 @@ function IssueList({issues}: {issues: string[]}) {
 export default function TT99Panel() {
   const [project, setProject] = useState<TT99Project>(emptyTT99Project);
   const [form, setForm] = useState<Section>('B01');
+  const [selectedNote, setSelectedNote] = useState('I');
+  const [setupOpen, setSetupOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [dirty, setDirty] = useState(false);
@@ -275,6 +340,8 @@ export default function TT99Panel() {
   const report = useMemo(() => evaluateTT99Project(project, statements, noteSections), [project, statements, noteSections]);
   const periodTag = (project.start || 'chua-chon-ky').replace(/[^0-9-]/g, '');
   const controlsLocked = busy || Boolean(pending);
+  const sourceCount = SOURCE_KEYS.reduce((total, key) => total + (project[key]?.length ?? 0), 0);
+  const setupEntered = Boolean(project.name.trim() && project.address.trim() && start && end);
 
   useEffect(() => {
     if (!dirty) return;
@@ -388,14 +455,19 @@ export default function TT99Panel() {
 
   return <main className="tt99" aria-labelledby="tt99-title">
     <header className="tt-head">
-      <div><p className="tt-kicker">BCTC năm · {REGIMES[selectedRegime].title}</p>
-        <h1 id="tt99-title">Lập báo cáo tài chính</h1><p>Báo cáo riêng của doanh nghiệp hoạt động liên tục{activeForms(project).includes('B03') ? ' · Lưu chuyển tiền trực tiếp' : ''}</p></div>
+      <div><p className="tt-kicker"><span className="tt-product-mark"><UiIcon name="file" size={15}/></span>KHÔNG GIAN BÁO CÁO</p>
+        <h1 id="tt99-title">Lập báo cáo tài chính</h1><p>{project.name.trim() || 'Hồ sơ doanh nghiệp mới'}<span className="tt-head-divider">/</span>{REGIMES[selectedRegime].title}</p></div>
       <div className="tt-actions">
         <button className="button" type="button" disabled={controlsLocked} onClick={saveFile}><UiIcon name="save" size={15}/>Lưu hồ sơ</button>
         <button className="button" type="button" disabled={controlsLocked} onClick={() => openInput.current?.click()}><UiIcon name="folder" size={15}/>Mở hồ sơ</button>
         <input type="file" hidden accept=".json,application/json" ref={openInput} aria-label="Tệp hồ sơ BCTC" onChange={e => handleFile(e, 'open')}/>
       </div>
     </header>
+    <div className="tt-workflow" aria-label="Các bước lập báo cáo">
+      <div data-complete={setupEntered}><span className="tt-workflow-number">01</span><div><strong>Thiết lập hồ sơ</strong><small>{setupEntered ? 'Đã nhập thông tin doanh nghiệp' : 'Doanh nghiệp, thông tư và kỳ báo cáo'}</small></div></div>
+      <div data-complete={sourceCount > 0}><span className="tt-workflow-number">02</span><div><strong>Nhập và đối chiếu sổ</strong><small>{sourceCount ? number.format(sourceCount) + ' dòng dữ liệu nguồn' : 'Tải sổ kế toán hoặc dùng mẫu nhập'}</small></div></div>
+      <div data-complete={report.issues.length === 0}><span className="tt-workflow-number">03</span><div><strong>Hoàn thiện và xuất</strong><small>{report.issues.length ? number.format(report.issues.length) + ' mục cần xử lý trước khi xuất' : 'Sẵn sàng xuất bộ báo cáo'}</small></div></div>
+    </div>
     {error && <div role="alert" className="tt-message tt-danger"><UiIcon name="alert" size={16}/><ErrorMessage text={error}/></div>}
     {notice && <p role="status" className="tt-message"><UiIcon name="check" size={16}/>{notice}</p>}
     {busy && <p role="status" className="tt-message"><span className="spinner"/> Đang xử lý tệp…</p>}
@@ -404,10 +476,13 @@ export default function TT99Panel() {
         <button type="button" className="button primary" onClick={() => load(pending.project, pending.restored, pending.restored ? 'Đã mở hồ sơ.' : 'Đã cập nhật dữ liệu nguồn.')}>Xác nhận thay dữ liệu</button>
         <button type="button" className="button" onClick={() => setPending(null)}>Giữ hồ sơ hiện tại</button>
       </div></div>}
+    <button type="button" className="tt-setup-toggle" disabled={controlsLocked} aria-expanded={setupOpen} aria-controls="tt-setup-panel" onClick={() => setSetupOpen(!setupOpen)}>
+      <span><UiIcon name="sliders" size={18}/><strong>Thiết lập & nhập sổ</strong></span><UiIcon name={setupOpen ? 'chevronDown' : 'chevronRight'} size={17}/>
+    </button>
     <fieldset disabled={controlsLocked} className="tt-layout">
-      <aside className="tt-sidebar">
+      <aside id="tt-setup-panel" className={'tt-sidebar' + (setupOpen ? ' is-open' : '')}>
         <section className="tt-card tt-settings" aria-labelledby="tt-company">
-          <h2 id="tt-company"><UiIcon name="calendar" size={17}/>Doanh nghiệp và kỳ báo cáo</h2>
+          <h2 id="tt-company"><span className="tt-step-number">01</span>Doanh nghiệp & kỳ báo cáo</h2>
           <label className="field"><span>Chế độ kế toán</span><select aria-label="Chế độ kế toán" value={selectedRegime} onChange={e => changeRegime({regime:e.target.value as AccountingRegime,balanceLayout:'a',includeCashFlow:false,taxSubmission:true})}>
             {Object.entries(REGIMES).map(([id,meta]) => <option key={id} value={id}>{meta.title}</option>)}
           </select></label>
@@ -425,8 +500,8 @@ export default function TT99Panel() {
             </select></label>
             {project.incomeTaxMethod === 'revenue' && <p className="tt-help">Trường hợp nộp thuế theo tỷ lệ doanh thu không bắt buộc lập BCTC để nộp, trừ quy định khác. Có thể lập để phục vụ quản lý khi chọn sổ theo Điều 6/8.</p>}
           </>}
-          <label className="field"><span>Tên doanh nghiệp</span><input maxLength={180} value={project.name} onChange={e => changeProject({name: e.target.value})}/></label>
-          <label className="field"><span>Địa chỉ doanh nghiệp</span><input maxLength={350} value={project.address} onChange={e => changeProject({address: e.target.value})}/></label>
+          <label className="field"><span>Tên doanh nghiệp</span><input placeholder="Tên đầy đủ theo đăng ký doanh nghiệp" maxLength={180} value={project.name} onChange={e => changeProject({name: e.target.value})}/></label>
+          <label className="field"><span>Địa chỉ doanh nghiệp</span><input placeholder="Địa chỉ trụ sở doanh nghiệp" maxLength={350} value={project.address} onChange={e => changeProject({address: e.target.value})}/></label>
           <div className="tt-dates">
             <label className="field"><span>Từ ngày</span><input type="date" aria-label="Ngày bắt đầu năm tài chính" min={REGIMES[selectedRegime].effective} value={project.start} onChange={e => changeProject({start: e.target.value})}/></label>
             <label className="field"><span>Đến ngày</span><input type="date" aria-label="Ngày kết thúc năm tài chính" min={project.start || REGIMES[selectedRegime].effective} value={project.end} onChange={e => changeProject({end: e.target.value})}/></label>
@@ -439,14 +514,14 @@ export default function TT99Panel() {
           </details>
         </section>
         <section className="tt-card tt-settings" aria-labelledby="tt-sources">
-          <h2 id="tt-sources"><UiIcon name="layers" size={17}/>Sổ và dữ liệu nguồn</h2>
+          <h2 id="tt-sources"><span className="tt-step-number">02</span>Sổ và dữ liệu nguồn</h2>
           <p>{selectedRegime === 'TT58' ? 'Đối chiếu các sổ chi tiết TT58, nhập số liệu có căn cứ qua mẫu Chỉ tiêu bổ sung.' : 'Nhập Bảng cân đối tài khoản hoặc Nhật ký chung xuất từ MISA. Chọn kỳ báo cáo trước khi nhập nhật ký để xác định năm nay và năm trước.'}</p>
           <div className="tt-actions"><button type="button" className="button primary" onClick={() => importInput.current?.click()}><UiIcon name="upload" size={14}/>Nhập sổ</button>
             <button type="button" className="button" onClick={() => void run(async () => download(await createTT99Template(project), 'Mau-nhap-so-' + selectedRegime + '.xlsx', WORKBOOK_MIME))}><UiIcon name="download" size={14}/>Tải mẫu nhập sổ</button></div>
           <input ref={importInput} type="file" hidden accept=".xlsx,.xls,.csv,.tsv" aria-label="Nhập sổ kế toán" onChange={e => handleFile(e, 'import')}/>
           <dl className="tt-inventory">{SOURCE_KEYS.map(key => <div key={key}><dt>{TT99_SHEETS[key].name}</dt><dd>{number.format(project[key]?.length ?? 0)} dòng</dd></div>)}</dl>
           <p className="tt-help">{selectedRegime === 'TT58' ? 'Không tự suy ra mã TT58 từ tài khoản TT99/TT133.' : 'Dùng mẫu nhập sổ cho chi tiết TK 131, chỉ tiêu bổ sung hoặc sổ đã gán mã báo cáo.'}</p>
-          <p className="tt-help">Dữ liệu được xử lý trong trình duyệt. Lưu hồ sơ để giữ số liệu và căn cứ sau khi đóng trang.</p>
+          <p className="tt-help tt-local-data"><UiIcon name="shield" size={14}/>Dữ liệu xử lý trên trình duyệt. Lưu hồ sơ để tiếp tục lần sau.</p>
         </section>
       </aside>
       <div className="tt-main">
@@ -454,13 +529,13 @@ export default function TT99Panel() {
         decisions={mappingDecisions ?? {}} onDecision={changeDecision}/>}
       <section className="tt-card tt-report" aria-label="Bộ báo cáo tài chính">
         <nav className="tt-tabs" aria-label="Chọn biểu báo cáo">{formIds.map(id =>
-          <button className={id === visibleForm ? 'active' : ''} type="button" key={id} aria-pressed={id === visibleForm}
-            onClick={() => setForm(id)}>{formName(id,project)}</button>)}</nav>
-        <div className="tt-report-head"><h2>{TITLES[visibleForm]}</h2>
+          <button className={id === visibleForm ? 'active' : ''} type="button" key={id} aria-label={formName(id,project)} aria-pressed={id === visibleForm}
+            onClick={() => setForm(id)}><strong>{formName(id,project)}</strong><span>{FORM_LABELS[id]}</span></button>)}</nav>
+        <div className="tt-report-head"><div><p className="tt-report-eyebrow">{formName(visibleForm,project)}<span>Đơn vị: VND</span></p><h2>{TITLES[visibleForm]}</h2></div>
           <div className="tt-actions"><button type="button" className="button" onClick={() => exportFile('draft')}>Xuất bản nháp Excel</button>
             <button type="button" className="button primary" disabled={report.issues.length > 0} onClick={() => exportFile('final')}><UiIcon name="download" size={14}/>Xuất BCTC Excel</button></div></div>
         <IssueList issues={report.issues}/>
-        {visibleForm === 'F01' ? <TrialBalance project={project}/> : visibleForm === 'B09' ? <Notes notes={report.notes} options={project}
+        {visibleForm === 'F01' ? <TrialBalance project={project}/> : visibleForm === 'B09' ? <Notes notes={report.notes} options={project} selectedId={selectedNote} onSelect={setSelectedNote}
           onText={(id, text) => changeProject({notes: {...project.notes, [id]: text}, notesCompletion: {...project.notesCompletion, [id]: false}}, false)}
           onReview={(id, checked) => changeProject({notesCompletion: {...project.notesCompletion, [id]: checked}}, false)}/>
           : <Statement key={selectedRegime + (balanceLayout ?? 'a') + visibleForm + sourceVersion} form={visibleForm} rows={report.forms[visibleForm]} lines={project.lines} onLines={lines => changeProject({lines})}/>}
