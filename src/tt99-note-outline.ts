@@ -36,18 +36,27 @@ const outlines: Record<string, string[]> = {
   X: ['Tên và nội dung chỉ tiêu sửa đổi hoặc bổ sung, lý do và căn cứ áp dụng'],
 };
 
-export function noteOutline(id: string, options: RegimeOptions = {}): string {
-  const tt133: Record<string,string[]> = {
-    I: ['Hình thức sở hữu vốn','Lĩnh vực và ngành nghề kinh doanh','Chu kỳ kinh doanh','Đặc điểm trong năm ảnh hưởng đến BCTC','Khả năng so sánh số liệu'],
+const tt133: Record<string,string[]> = {
+    I: ['Hình thức sở hữu vốn','Lĩnh vực kinh doanh','Ngành nghề kinh doanh','Chu kỳ kinh doanh','Đặc điểm trong năm ảnh hưởng đến BCTC','Khả năng so sánh số liệu'],
     II: outlines.II, III: outlines.III,
     IV: ['Tỷ giá và chuyển đổi BCTC','Tiền và tương đương tiền','Đầu tư tài chính','Nợ phải thu','Hàng tồn kho','TSCĐ, thuê tài chính và BĐSĐT','Nợ phải trả','Chi phí đi vay','Vốn chủ sở hữu','Doanh thu','Chi phí'],
-    V: ['Tiền và tương đương tiền','Đầu tư tài chính','Phải thu khách hàng','Hàng tồn kho','Tăng, giảm TSCĐ','Tăng, giảm BĐSĐT','Xây dựng cơ bản dở dang','Tài sản khác','Phải trả người bán','Thuế và các khoản phải nộp Nhà nước','Vay và nợ thuê tài chính','Phải trả khác','Vốn chủ sở hữu','Các khoản ngoài báo cáo','Các bên liên quan','Giải trình bổ sung'],
+    V: ['Tiền và tương đương tiền','Đầu tư tài chính','Các khoản phải thu','Hàng tồn kho','Tăng, giảm TSCĐ','Tăng, giảm BĐSĐT','Xây dựng cơ bản dở dang','Tài sản khác','Các khoản phải trả','Thuế và các khoản phải nộp Nhà nước','Vay và nợ thuê tài chính','Dự phòng phải trả','Vốn chủ sở hữu','Các khoản ngoài báo cáo','Các bên liên quan','Giải trình bổ sung'],
     VI: ['Doanh thu','Giảm trừ doanh thu','Giá vốn','Doanh thu tài chính','Chi phí tài chính','Chi phí quản lý kinh doanh','Thu nhập khác','Chi phí khác','Chi phí thuế TNDN'],
     VII: ['Giá trị tiền và tương đương tiền bị hạn chế sử dụng','Lý do hạn chế'],
     VIII: ['Nợ tiềm tàng, cam kết','Sự kiện sau ngày kết thúc kỳ','Thông tin khác'],
-  };
+};
+
+export function noteOutlineHeadings(id: string, options: RegimeOptions = {}): readonly string[] {
   const selected = regimeOf(options) === 'TT133' ? tt133 : regimeOf(options) === 'TT58' ? {} : outlines;
-  return (selected[id] ?? []).map((label,i) => (i + 1) + '. ' + label + '\n' + blank).join('\n\n');
+  return selected[id] ?? [];
+}
+
+export function noteOutline(id: string, options: RegimeOptions = {}): string {
+  return noteOutlineHeadings(id, options).map((label,i) => (i + 1) + '. ' + label + '\n' + blank).join('\n\n');
+}
+
+export function noteBlankCount(text: string): number {
+  return text.split(blank).length - 1;
 }
 
 export function noteTextReady(text: string): boolean {

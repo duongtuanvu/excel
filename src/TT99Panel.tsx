@@ -11,7 +11,8 @@ import { mapAccountingSources } from './tt99-mapping';
 import type { MappingDecision } from './tt99-mapping';
 import TT99MappingReview from './TT99MappingReview';
 import { buildNotes, customerRows } from './tt99-notes';
-import { noteOutline, noteTextReady } from './tt99-note-outline';
+import { noteBlankCount, noteOutline, noteTextReady } from './tt99-note-outline';
+import { noteGuidance } from './tt99-note-guidance';
 import { TT99_SHEETS } from './tt99-import-schema';
 import {
   createTT99Template, emptyTT99Project, evaluateTT99Project, exportTT99Workbook,
@@ -178,6 +179,23 @@ function Statement({form, rows, lines, onLines}: {
   </>;
 }
 
+function NoteHelp({id, options}: {id: string; options: RegimeOptions}) {
+  const [expanded, setExpanded] = useState(false);
+  const guide = noteGuidance(id, options);
+  if (!guide) return null;
+  return <aside className="tt-note-help" aria-label={'Hướng dẫn mục ' + id}>
+    <p id={'tt-note-entry-' + id}><strong>Cần điền:</strong> {guide.placeholder}</p>
+    <p id={'tt-note-source-' + id}><strong>Lấy thông tin từ:</strong> {guide.source}</p>
+    <button className="button small" type="button" aria-expanded={expanded} aria-controls={'tt-note-items-' + id}
+      onClick={() => setExpanded(!expanded)}>{expanded ? 'Ẩn hướng dẫn' : 'Hướng dẫn từng nội dung'} ({guide.items.length})</button>
+    <ol id={'tt-note-items-' + id} className="tt-note-help-items" hidden={!expanded}>{guide.items.map((entry,index) => <li key={index}>
+      <strong>{entry.label}</strong><p>{entry.instruction}</p><p><strong>Nguồn kiểm tra:</strong> {entry.source}</p>
+    </li>)}</ol>
+    <figure className="tt-note-example"><figcaption>Ví dụ minh họa · thay bằng thông tin thực tế</figcaption><pre>{guide.example}</pre></figure>
+    <p><strong>Nếu không phát sinh / không áp dụng:</strong> {guide.notApplicable}</p>
+  </aside>;
+}
+
 function Notes({notes, options, onText, onReview}: {
   options: RegimeOptions;
   notes: Review['notes'];
@@ -185,19 +203,30 @@ function Notes({notes, options, onText, onReview}: {
   onReview: (id: string, checked: boolean) => void;
 }) {
   return <div className="tt-notes">
-    <p>Đối chiếu từng mục với <a href={REGIMES[regimeOf(options)].reference} target="_blank" rel="noreferrer">{REGIMES[regimeOf(options)].title} · mẫu {formName('B09',options)}</a>. Có thể dán bảng từ Excel vào ô diễn giải để giữ các cột khi xuất.</p>
-    {notes.map(note => <details key={note.id} className="tt-note">
+    <p>Đối chiếu từng mục với <a href={REGIMES[regimeOf(options)].reference} target="_blank" rel="noreferrer">{REGIMES[regimeOf(options)].title} · mẫu {formName('B09',options)}</a>. Có thể dán bảng từ Excel vào ô diễn giải để giữ các cột khi xuất. Hướng dẫn và ví dụ chỉ hiển thị tại đây; phần xuất báo cáo lấy nội dung từ ô Diễn giải.</p>
+    {notes.map(note => {
+      const blanks = noteBlankCount(note.text);
+      const reviewHint = !note.text.trim() ? 'Chèn khung hoặc nhập diễn giải trước khi đánh dấu đã rà soát.'
+        : blanks > 0 ? `Còn ${blanks} chỗ ⟦…⟧ cần thay bằng thông tin thực tế trước khi đánh dấu đã rà soát.`
+        : 'Đối chiếu diễn giải với hồ sơ rồi đánh dấu đã rà soát. Xác nhận này do người lập thực hiện.';
+      return <details key={note.id} className="tt-note">
       <summary><span>{note.title}</span><small>{note.reviewed ? 'Đã rà soát' : 'Chờ rà soát'}</small></summary>
       <div className="tt-note-body"><p>{note.hint}</p>
-        {note.rows.length > 0 && <div className="tt-scroll"><table className="tt-ledger"><thead><tr>
+        {note.rows.length > 0 && <div className="tt-scroll"><table className="tt-ledger"><caption>Số KySheet để đối chiếu. Cần bổ sung bảng chi tiết và giải trình theo hướng dẫn bên dưới.</caption><thead><tr>
           <th scope="col">Chỉ tiêu đối chiếu</th>{note.periodLabels.map(label => <th className="tt-num" scope="col" key={label}>{label}</th>)}
         </tr></thead><tbody>{note.rows.map((row, i) => <tr key={i}><th scope="row">{row.label}</th>
           <td className="tt-num">{displayAmount(row.current)}</td><td className="tt-num">{displayAmount(row.prior)}</td></tr>)}</tbody></table></div>}
+        <NoteHelp id={note.id} options={options}/>
         {!note.text.trim() && <div className="tt-actions"><button className="button" type="button" onClick={() => onText(note.id, noteOutline(note.id,options))}><UiIcon name="text" size={14}/>Chèn khung thuyết minh</button></div>}
-        <label className="field"><span>Diễn giải · {note.title}</span><textarea rows={5} maxLength={200_000} value={note.text} onChange={e => onText(note.id, e.target.value)}/></label>
-        <label className="tt-check"><input type="checkbox" disabled={!noteTextReady(note.text)} checked={note.reviewed} onChange={e => onReview(note.id, e.target.checked)}/> Đã rà soát {note.title}</label>
+        <label className="field"><span>Diễn giải · {note.title}</span><textarea rows={7} maxLength={200_000} value={note.text}
+          placeholder={noteGuidance(note.id, options)?.placeholder}
+          aria-describedby={`tt-note-entry-${note.id} tt-note-source-${note.id} tt-note-review-${note.id}`}
+          onChange={e => onText(note.id, e.target.value)}/></label>
+        <p id={'tt-note-review-' + note.id} className="tt-note-review-hint" role="status">{reviewHint}</p>
+        <label className="tt-check"><input type="checkbox" disabled={!noteTextReady(note.text)} checked={note.reviewed}
+          aria-describedby={'tt-note-review-' + note.id} onChange={e => onReview(note.id, e.target.checked)}/> Đã rà soát {note.title}</label>
       </div>
-    </details>)}
+    </details>;})}
   </div>;
 }
 
