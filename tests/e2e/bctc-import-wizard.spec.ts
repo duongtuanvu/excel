@@ -25,12 +25,12 @@ async function openBCTC(page:Page) {
 async function configureJournal(page:Page) {
   const wizard=page.getByRole('region',{name:'Nhập sổ và ghép cột'});
   await wizard.getByLabel('Dòng tiêu đề',{exact:true}).fill('2');
-  await wizard.getByRole('combobox',{name:'Loại sổ',exact:true}).selectOption('journal');
+  await wizard.getByLabel('Loại sổ',{exact:true}).selectOption('journal');
   for(const [field,col] of [['Ngày','1'],['Tài khoản Nợ','2'],['Tài khoản Có','3'],['Số tiền','4']])
     await wizard.getByLabel('Cột nguồn · '+field,{exact:true}).selectOption(col);
   await wizard.getByLabel('Định dạng số dạng chữ').selectOption('vi');
   await wizard.getByLabel('Đơn vị số tiền').selectOption('1000');
-  await wizard.getByRole('combobox',{name:'Định dạng ngày',exact:true}).selectOption('dmy');
+  await wizard.getByLabel('Định dạng ngày',{exact:true}).selectOption('dmy');
   return wizard;
 }
 async function dossier(page:Page,info:TestInfo) {
@@ -122,7 +122,7 @@ test('manual mapping remains usable at 375 px and invalid header coordinates can
   await expect(wizard.getByLabel('Cột nguồn · Số tiền',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await wizard.getByLabel('Dòng tiêu đề',{exact:true}).fill('99');
-  await wizard.getByRole('combobox',{name:'Loại sổ',exact:true}).selectOption('trial');
+  await wizard.getByLabel('Loại sổ',{exact:true}).selectOption('trial');
   await wizard.getByRole('button',{name:'Kiểm tra dữ liệu',exact:true}).click();
   await expect(wizard.getByRole('button',{name:'Xác nhận nhập sổ',exact:true})).toBeDisabled();
   await wizard.getByRole('button',{name:'Sửa ghép cột',exact:true}).click();
