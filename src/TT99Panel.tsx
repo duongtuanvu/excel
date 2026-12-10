@@ -1,14 +1,16 @@
+import { activeForms, formName, REGIMES, regimeOf, requiresF01 } from './bctc-regimes';
+import { trialFields, trialHeaders, trialTotals } from './bctc-trial';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { UiIcon } from './UiIcons';
 import { ErrorMessage } from './ErrorText';
 import { parseFixed } from './financial-decimal';
 import { parseTT99Upload } from './tt99-import';
-import { buildMappedStatements } from './tt99-project';
+import { buildMappedStatements, reconfigureProject } from './tt99-project';
 import { mapAccountingSources } from './tt99-mapping';
 import type { MappingDecision } from './tt99-mapping';
 import TT99MappingReview from './TT99MappingReview';
-import { buildNotes, customerRows, TT99_REFERENCE } from './tt99-notes';
+import { buildNotes, customerRows } from './tt99-notes';
 import { noteOutline, noteTextReady } from './tt99-note-outline';
 import { TT99_SHEETS } from './tt99-import-schema';
 import {
@@ -16,16 +18,17 @@ import {
   parseTT99Project, serializeTT99Project, TT99_PROJECT_MAX_BYTES,
 } from './tt99-output';
 import type { TT99Project } from './tt99-output';
-import type { FormId, InputLine, PeriodKey, StatementRow } from './tt99-types';
+import type { AccountingRegime, FormId, InputLine, PeriodKey, RegimeOptions, StatementRow } from './tt99-types';
 import './tt99.css';
 
 const TITLES = {
   B01: 'Báo cáo tình hình tài chính',
   B02: 'Báo cáo kết quả hoạt động kinh doanh',
   B03: 'Báo cáo lưu chuyển tiền tệ',
+  F01: 'Bảng cân đối tài khoản',
   B09: 'Bản thuyết minh báo cáo tài chính',
 } as const;
-const FORM_IDS = ['B01', 'B02', 'B03', 'B09'] as const;
+const FORM_IDS = ['B01', 'B02', 'B03', 'B09', 'F01'] as const;
 const PERIODS: PeriodKey[] = ['current', 'prior'];
 const SOURCE_KEYS = ['trial', 'journal', 'receivables', 'lines'] as const;
 const WORKBOOK_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -175,13 +178,14 @@ function Statement({form, rows, lines, onLines}: {
   </>;
 }
 
-function Notes({notes, onText, onReview}: {
+function Notes({notes, options, onText, onReview}: {
+  options: RegimeOptions;
   notes: Review['notes'];
   onText: (id: string, value: string) => void;
   onReview: (id: string, checked: boolean) => void;
 }) {
   return <div className="tt-notes">
-    <p>Đối chiếu từng mục với <a href={TT99_REFERENCE} target="_blank" rel="noreferrer">Phụ lục IV · mẫu B09-DN</a>. Có thể dán bảng từ Excel vào ô diễn giải để giữ các cột khi xuất.</p>
+    <p>Đối chiếu từng mục với <a href={REGIMES[regimeOf(options)].reference} target="_blank" rel="noreferrer">{REGIMES[regimeOf(options)].title} · mẫu {formName('B09',options)}</a>. Có thể dán bảng từ Excel vào ô diễn giải để giữ các cột khi xuất.</p>
     {notes.map(note => <details key={note.id} className="tt-note">
       <summary><span>{note.title}</span><small>{note.reviewed ? 'Đã rà soát' : 'Chờ rà soát'}</small></summary>
       <div className="tt-note-body"><p>{note.hint}</p>
@@ -189,11 +193,21 @@ function Notes({notes, onText, onReview}: {
           <th scope="col">Chỉ tiêu đối chiếu</th>{note.periodLabels.map(label => <th className="tt-num" scope="col" key={label}>{label}</th>)}
         </tr></thead><tbody>{note.rows.map((row, i) => <tr key={i}><th scope="row">{row.label}</th>
           <td className="tt-num">{displayAmount(row.current)}</td><td className="tt-num">{displayAmount(row.prior)}</td></tr>)}</tbody></table></div>}
-        {!note.text.trim() && <div className="tt-actions"><button className="button" type="button" onClick={() => onText(note.id, noteOutline(note.id))}><UiIcon name="text" size={14}/>Chèn khung thuyết minh</button></div>}
+        {!note.text.trim() && <div className="tt-actions"><button className="button" type="button" onClick={() => onText(note.id, noteOutline(note.id,options))}><UiIcon name="text" size={14}/>Chèn khung thuyết minh</button></div>}
         <label className="field"><span>Diễn giải · {note.title}</span><textarea rows={5} maxLength={200_000} value={note.text} onChange={e => onText(note.id, e.target.value)}/></label>
         <label className="tt-check"><input type="checkbox" disabled={!noteTextReady(note.text)} checked={note.reviewed} onChange={e => onReview(note.id, e.target.checked)}/> Đã rà soát {note.title}</label>
       </div>
     </details>)}
+  </div>;
+}
+
+function TrialBalance({project}: {project: TT99Project}) {
+  return <div className="tt-scroll" role="region" aria-label="Bảng cân đối tài khoản" tabIndex={0}>
+    <table className="tt-ledger"><thead><tr>{trialHeaders.map(title => <th scope="col" key={title}>{title}</th>)}</tr></thead>
+      <tbody>{project.trial.map((row,i) => <tr key={i}><td>{row.account}</td><th scope="row">{row.accountName || 'Cần bổ sung tên tài khoản'}</th>
+        {trialFields.map(field => <td className="tt-num" key={field}>{displayAmount(row[field])}</td>)}</tr>)}</tbody>
+      <tfoot><tr><th colSpan={2}>Tổng cộng</th>{trialTotals(project.trial).map((value,i) => <td className="tt-num" key={i}>{displayAmount(value)}</td>)}</tr></tfoot>
+    </table>
   </div>;
 }
 
@@ -218,13 +232,17 @@ export default function TT99Panel() {
   const [sourceVersion, setSourceVersion] = useState(0);
   const importInput = useRef<HTMLInputElement>(null);
   const openInput = useRef<HTMLInputElement>(null);
+  const {regime, balanceLayout, includeCashFlow} = project;
+  const selectedRegime = regimeOf(project);
+  const formIds: Section[] = [...activeForms(project), ...(selectedRegime === 'TT58' ? [] : ['B09' as const]), ...(requiresF01(project) ? ['F01' as const] : [])];
+  const visibleForm = formIds.includes(form) ? form : 'B01';
   const {start, end, jointStock, lines, trial, receivables, journal, mappingDecisions, notes, notesCompletion} = project;
-  const mapping = useMemo(() => mapAccountingSources(project, mappingDecisions), [trial, journal, jointStock, mappingDecisions, receivables]);
+  const mapping = useMemo(() => mapAccountingSources(project, mappingDecisions), [trial, journal, jointStock, mappingDecisions, receivables, regime, balanceLayout, includeCashFlow]);
   const statements = useMemo(() => buildMappedStatements(project, mapping),
-    [start, end, jointStock, lines, trial, receivables, journal, mapping]);
+    [start, end, jointStock, lines, trial, receivables, journal, mapping, regime, balanceLayout, includeCashFlow]);
   const customerDetail = useMemo(() => customerRows(receivables), [receivables]);
-  const noteSections = useMemo(() => buildNotes(statements.forms, notes, notesCompletion, receivables, customerDetail),
-    [statements, notes, notesCompletion, receivables, customerDetail]);
+  const noteSections = useMemo(() => buildNotes(statements.forms, notes, notesCompletion, receivables, customerDetail, project),
+    [statements, notes, notesCompletion, receivables, customerDetail, regime, balanceLayout, includeCashFlow]);
   const report = useMemo(() => evaluateTT99Project(project, statements, noteSections), [project, statements, noteSections]);
   const periodTag = (project.start || 'chua-chon-ky').replace(/[^0-9-]/g, '');
   const controlsLocked = busy || Boolean(pending);
@@ -269,7 +287,7 @@ export default function TT99Panel() {
         else load(next, true, 'Đã mở hồ sơ ' + file.name + '.');
         return;
       }
-      const {sources: imported, nativeRoles} = await parseTT99Upload(file, { start, end });
+      const {sources: imported, nativeRoles} = await parseTT99Upload(file, project);
       const roles = SOURCE_KEYS.filter(key => imported[key] !== undefined);
       const next = {...project, ...imported, notesCompletion: {}};
       const journalPeriods = new Set(nativeRoles.includes('journal') ? imported.journal!.map(row => row.period) : PERIODS);
@@ -310,28 +328,43 @@ export default function TT99Panel() {
       }
     });
   }
+  function changeRegime(patch: Partial<TT99Project>) {
+    const next = reconfigureProject(project,patch);
+    const hasData = SOURCE_KEYS.some(key => project[key].length) || Object.keys(notes).length > 0;
+    if (hasData) setPending({project:next,restored:false,text:'Đổi chế độ hoặc mẫu B01 sẽ giữ sổ gốc, xóa mã phân loại, chỉ tiêu bổ sung và thuyết minh để lập lại đúng bộ biểu. Chi tiết TK 131 được bỏ khi chuyển TT58. Lưu hồ sơ hiện tại trước nếu cần giữ bản cũ.'});
+    else load(next,false,'Đã chọn ' + REGIMES[regimeOf(next)].title + '.');
+  }
+  function changeCashFlow(include: boolean) {
+    if (include) { changeProject({includeCashFlow:true}); return; }
+    const next = {...project,includeCashFlow:false,notesCompletion:{},
+      lines:lines.filter(line => line.form !== 'B03'),
+      journal:journal.map(({b03,b03Sign,cashEvidence,b03LoanReceipt,...raw}) => raw),
+      mappingDecisions:Object.fromEntries(Object.entries(mappingDecisions ?? {}).filter(([key]) => !key.includes('/B03/')))};
+    if (lines.some(line => line.form === 'B03') || journal.some(row => row.b03)) setPending({project:next,restored:false,text:'Bỏ lập B03 sẽ xóa các chỉ tiêu bổ sung và phân loại dòng tiền B03. Các số liệu B01, B02 và sổ gốc được giữ lại.'});
+    else load(next,false,'Đã bỏ lập B03-DNN.');
+  }
   function saveFile() {
     void run(async () => {
-      download(serializeTT99Project(project), 'Ho-so-TT99-' + periodTag + '.json', 'application/json;charset=utf-8');
+      download(serializeTT99Project(project), 'Ho-so-' + selectedRegime + '-' + periodTag + '.json', 'application/json;charset=utf-8');
       setDirty(false);setNotice('Đã tạo tệp hồ sơ. Dùng Mở hồ sơ để tiếp tục lần sau.');
     });
   }
   function exportFile(mode: 'draft' | 'final') {
     void run(async () => {
       const bytes = await exportTT99Workbook(project, mode);
-      download(bytes, 'BCTC-TT99-' + (mode === 'draft' ? 'NHAP-' : '') + periodTag + '.xlsx', WORKBOOK_MIME);
+      download(bytes, 'BCTC-' + selectedRegime + '-' + (mode === 'draft' ? 'NHAP-' : '') + periodTag + '.xlsx', WORKBOOK_MIME);
       setNotice(mode === 'draft' ? 'Đã xuất bản nháp Excel.' : 'Đã xuất bộ báo cáo tài chính.');
     });
   }
 
   return <main className="tt99" aria-labelledby="tt99-title">
     <header className="tt-head">
-      <div><p className="tt-kicker">BCTC năm · Thông tư 99/2025/TT-BTC</p>
-        <h1 id="tt99-title">Lập báo cáo tài chính</h1><p>Báo cáo riêng của doanh nghiệp hoạt động liên tục · Phương pháp lưu chuyển tiền trực tiếp</p></div>
+      <div><p className="tt-kicker">BCTC năm · {REGIMES[selectedRegime].title}</p>
+        <h1 id="tt99-title">Lập báo cáo tài chính</h1><p>Báo cáo riêng của doanh nghiệp hoạt động liên tục{activeForms(project).includes('B03') ? ' · Lưu chuyển tiền trực tiếp' : ''}</p></div>
       <div className="tt-actions">
         <button className="button" type="button" disabled={controlsLocked} onClick={saveFile}><UiIcon name="save" size={15}/>Lưu hồ sơ</button>
         <button className="button" type="button" disabled={controlsLocked} onClick={() => openInput.current?.click()}><UiIcon name="folder" size={15}/>Mở hồ sơ</button>
-        <input type="file" hidden accept=".json,application/json" ref={openInput} aria-label="Tệp hồ sơ TT99" onChange={e => handleFile(e, 'open')}/>
+        <input type="file" hidden accept=".json,application/json" ref={openInput} aria-label="Tệp hồ sơ BCTC" onChange={e => handleFile(e, 'open')}/>
       </div>
     </header>
     {error && <div role="alert" className="tt-message tt-danger"><UiIcon name="alert" size={16}/><ErrorMessage text={error}/></div>}
@@ -346,13 +379,30 @@ export default function TT99Panel() {
       <aside className="tt-sidebar">
         <section className="tt-card tt-settings" aria-labelledby="tt-company">
           <h2 id="tt-company"><UiIcon name="calendar" size={17}/>Doanh nghiệp và kỳ báo cáo</h2>
+          <label className="field"><span>Chế độ kế toán</span><select aria-label="Chế độ kế toán" value={selectedRegime} onChange={e => changeRegime({regime:e.target.value as AccountingRegime,balanceLayout:'a',includeCashFlow:false,taxSubmission:true})}>
+            {Object.entries(REGIMES).map(([id,meta]) => <option key={id} value={id}>{meta.title}</option>)}
+          </select></label>
+          {selectedRegime === 'TT133' && <>
+            <label className="field"><span>Mẫu báo cáo tình hình tài chính</span><select aria-label="Mẫu báo cáo tình hình tài chính" value={balanceLayout ?? 'a'} onChange={e => changeRegime({balanceLayout:e.target.value as 'a'|'b'})}>
+              <option value="a">B01a-DNN · Theo tính thanh khoản</option><option value="b">B01b-DNN · Ngắn hạn / dài hạn</option>
+            </select></label>
+            <label className="tt-check"><input type="checkbox" checked={Boolean(includeCashFlow)} onChange={e => changeCashFlow(e.target.checked)}/> Lập B03-DNN (tùy chọn)</label>
+            <label className="tt-check"><input type="checkbox" checked={project.taxSubmission !== false} onChange={e => changeProject({taxSubmission:e.target.checked})}/> Bộ gửi cơ quan thuế (kèm F01-DNN)</label>
+          </>}
+          {selectedRegime === 'TT58' && <>
+            <p className="tt-help">Áp dụng cho năm tài chính bắt đầu từ 01/07/2026. Bộ biểu gồm B01-DNSN và B02-DNSN.</p>
+            <label className="field"><span>Phương pháp thuế TNDN</span><select value={project.incomeTaxMethod ?? 'income'} onChange={e => changeProject({incomeTaxMethod:e.target.value as 'income'|'revenue'})}>
+              <option value="income">Theo thu nhập tính thuế</option><option value="revenue">Theo tỷ lệ trên doanh thu</option>
+            </select></label>
+            {project.incomeTaxMethod === 'revenue' && <p className="tt-help">Trường hợp nộp thuế theo tỷ lệ doanh thu không bắt buộc lập BCTC để nộp, trừ quy định khác. Có thể lập để phục vụ quản lý khi chọn sổ theo Điều 6/8.</p>}
+          </>}
           <label className="field"><span>Tên doanh nghiệp</span><input maxLength={180} value={project.name} onChange={e => changeProject({name: e.target.value})}/></label>
           <label className="field"><span>Địa chỉ doanh nghiệp</span><input maxLength={350} value={project.address} onChange={e => changeProject({address: e.target.value})}/></label>
           <div className="tt-dates">
-            <label className="field"><span>Từ ngày</span><input type="date" aria-label="Ngày bắt đầu năm tài chính" min="2026-01-01" value={project.start} onChange={e => changeProject({start: e.target.value})}/></label>
-            <label className="field"><span>Đến ngày</span><input type="date" aria-label="Ngày kết thúc năm tài chính" min={project.start || '2026-01-01'} value={project.end} onChange={e => changeProject({end: e.target.value})}/></label>
+            <label className="field"><span>Từ ngày</span><input type="date" aria-label="Ngày bắt đầu năm tài chính" min={REGIMES[selectedRegime].effective} value={project.start} onChange={e => changeProject({start: e.target.value})}/></label>
+            <label className="field"><span>Đến ngày</span><input type="date" aria-label="Ngày kết thúc năm tài chính" min={project.start || REGIMES[selectedRegime].effective} value={project.end} onChange={e => changeProject({end: e.target.value})}/></label>
           </div>
-          <label className="tt-check"><input type="checkbox" checked={Boolean(project.jointStock)} onChange={e => changeProject({jointStock: e.target.checked})}/> Công ty cổ phần</label>
+          {selectedRegime === 'TT99' && <label className="tt-check"><input type="checkbox" checked={Boolean(project.jointStock)} onChange={e => changeProject({jointStock: e.target.checked})}/> Công ty cổ phần</label>}
           <details className="tt-disclosure"><summary>Thông tin phê duyệt và ký</summary>
             <label className="field"><span>Ngày phê duyệt</span><input type="date" value={project.approvalDate} onChange={e => changeProject({approvalDate: e.target.value})}/></label>
             {([['preparer','Người lập'],['chief','Kế toán trưởng'],['representative','Người đại diện theo pháp luật']] as const).map(([key, label]) =>
@@ -361,30 +411,30 @@ export default function TT99Panel() {
         </section>
         <section className="tt-card tt-settings" aria-labelledby="tt-sources">
           <h2 id="tt-sources"><UiIcon name="layers" size={17}/>Sổ và dữ liệu nguồn</h2>
-          <p>Nhập Bảng cân đối tài khoản hoặc Nhật ký chung xuất từ MISA. Chọn kỳ báo cáo trước khi nhập nhật ký để xác định năm nay và năm trước.</p>
+          <p>{selectedRegime === 'TT58' ? 'Đối chiếu các sổ chi tiết TT58, nhập số liệu có căn cứ qua mẫu Chỉ tiêu bổ sung.' : 'Nhập Bảng cân đối tài khoản hoặc Nhật ký chung xuất từ MISA. Chọn kỳ báo cáo trước khi nhập nhật ký để xác định năm nay và năm trước.'}</p>
           <div className="tt-actions"><button type="button" className="button primary" onClick={() => importInput.current?.click()}><UiIcon name="upload" size={14}/>Nhập sổ</button>
-            <button type="button" className="button" onClick={() => void run(async () => download(await createTT99Template(), 'Mau-nhap-so-TT99.xlsx', WORKBOOK_MIME))}><UiIcon name="download" size={14}/>Tải mẫu nhập sổ</button></div>
+            <button type="button" className="button" onClick={() => void run(async () => download(await createTT99Template(project), 'Mau-nhap-so-' + selectedRegime + '.xlsx', WORKBOOK_MIME))}><UiIcon name="download" size={14}/>Tải mẫu nhập sổ</button></div>
           <input ref={importInput} type="file" hidden accept=".xlsx,.xls,.csv,.tsv" aria-label="Nhập sổ kế toán" onChange={e => handleFile(e, 'import')}/>
           <dl className="tt-inventory">{SOURCE_KEYS.map(key => <div key={key}><dt>{TT99_SHEETS[key].name}</dt><dd>{number.format(project[key]?.length ?? 0)} dòng</dd></div>)}</dl>
-          <p className="tt-help">Dùng mẫu nhập sổ cho chi tiết TK 131, chỉ tiêu bổ sung hoặc sổ đã gán mã báo cáo.</p>
+          <p className="tt-help">{selectedRegime === 'TT58' ? 'Không tự suy ra mã TT58 từ tài khoản TT99/TT133.' : 'Dùng mẫu nhập sổ cho chi tiết TK 131, chỉ tiêu bổ sung hoặc sổ đã gán mã báo cáo.'}</p>
           <p className="tt-help">Dữ liệu được xử lý trong trình duyệt. Lưu hồ sơ để giữ số liệu và căn cứ sau khi đóng trang.</p>
         </section>
       </aside>
       <div className="tt-main">
-      {(trial.length > 0 || journal.length > 0) && <TT99MappingReview key={sourceVersion} automatic={mapping.automatic} groups={mapping.groups}
+      {(trial.length > 0 || journal.length > 0) && <TT99MappingReview key={selectedRegime + (balanceLayout ?? 'a') + sourceVersion} automatic={mapping.automatic} groups={mapping.groups}
         decisions={mappingDecisions ?? {}} onDecision={changeDecision}/>}
       <section className="tt-card tt-report" aria-label="Bộ báo cáo tài chính">
-        <nav className="tt-tabs" aria-label="Chọn biểu báo cáo">{FORM_IDS.map(id =>
-          <button className={id === form ? 'active' : ''} type="button" key={id} aria-pressed={id === form}
-            onClick={() => setForm(id)}>{id}-DN</button>)}</nav>
-        <div className="tt-report-head"><h2>{TITLES[form]}</h2>
+        <nav className="tt-tabs" aria-label="Chọn biểu báo cáo">{formIds.map(id =>
+          <button className={id === visibleForm ? 'active' : ''} type="button" key={id} aria-pressed={id === visibleForm}
+            onClick={() => setForm(id)}>{formName(id,project)}</button>)}</nav>
+        <div className="tt-report-head"><h2>{TITLES[visibleForm]}</h2>
           <div className="tt-actions"><button type="button" className="button" onClick={() => exportFile('draft')}>Xuất bản nháp Excel</button>
             <button type="button" className="button primary" disabled={report.issues.length > 0} onClick={() => exportFile('final')}><UiIcon name="download" size={14}/>Xuất BCTC Excel</button></div></div>
         <IssueList issues={report.issues}/>
-        {form === 'B09' ? <Notes notes={report.notes}
+        {visibleForm === 'F01' ? <TrialBalance project={project}/> : visibleForm === 'B09' ? <Notes notes={report.notes} options={project}
           onText={(id, text) => changeProject({notes: {...project.notes, [id]: text}, notesCompletion: {...project.notesCompletion, [id]: false}}, false)}
           onReview={(id, checked) => changeProject({notesCompletion: {...project.notesCompletion, [id]: checked}}, false)}/>
-          : <Statement key={form + sourceVersion} form={form} rows={report.forms[form]} lines={project.lines} onLines={lines => changeProject({lines})}/>}
+          : <Statement key={selectedRegime + (balanceLayout ?? 'a') + visibleForm + sourceVersion} form={visibleForm} rows={report.forms[visibleForm]} lines={project.lines} onLines={lines => changeProject({lines})}/>}
       </section>
       </div>
     </fieldset>

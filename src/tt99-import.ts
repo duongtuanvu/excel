@@ -1,3 +1,4 @@
+import { regimeOf } from './bctc-regimes.ts';
 import * as XLSX from 'xlsx';
 import { fixedString, parseFixed } from './financial-decimal.ts';
 import { LIMITS } from './model.ts';
@@ -6,7 +7,7 @@ import { convertSchemaCell } from './schema-model.ts';
 import { readSheetRows, readSourceWorkbook } from './workbook-input.ts';
 import { TT99_SHEETS } from './tt99-import-schema.ts';
 import type { TT99Sources } from './tt99-import-schema.ts';
-import type { PeriodKey, TrialRow } from './tt99-types.ts';
+import type { PeriodKey, RegimeOptions, TrialRow } from './tt99-types.ts';
 import { findMisaLayout, label } from './misa-layout.ts';
 import type { MisaPeriod, MisaRole } from './misa-layout.ts';
 import { readMisaSheet } from './misa-import.ts';
@@ -62,7 +63,7 @@ function addRow(out: TT99Sources, role: Role, read: RowReader, ref: string) {
     if ((method && !basis) || Boolean(b01) !== Boolean(method))
       throw new Error('Điền cả Mã B01 và Cách lấy số dư (Nợ, Có, Âm Nợ hoặc Âm Có), hoặc để trống cả hai.');
     out.trial!.push({
-      account: read('Tài khoản'), openingDebit: amount(read('Dư Nợ đầu kỳ')), openingCredit: amount(read('Dư Có đầu kỳ')),
+      account: read('Tài khoản'), ...(read('Tên tài khoản', true) ? {accountName:read('Tên tài khoản', true)} : {}), openingDebit: amount(read('Dư Nợ đầu kỳ')), openingCredit: amount(read('Dư Có đầu kỳ')),
       debit: amount(read('Phát sinh Nợ')), credit: amount(read('Phát sinh Có')),
       closingDebit: amount(read('Dư Nợ cuối kỳ')), closingCredit: amount(read('Dư Có cuối kỳ')),
       ...(b01 ? { b01, basis } : {}), source: ref,
@@ -85,23 +86,29 @@ function addRow(out: TT99Sources, role: Role, read: RowReader, ref: string) {
     if (!term) throw new Error('Thời hạn phải là Ngắn hạn hoặc Dài hạn.');
     out.receivables!.push({ period: period(read), customer: read('Khách hàng'), term, debit: amount(read('Dư Nợ')), credit: amount(read('Dư Có')), source: ref });
   } else {
-    const form = read('Biểu').trim().toUpperCase().replace(/-DN$/, '');
+    const form = read('Biểu').trim().toUpperCase().replace(/-DN(?:N|SN)?$/, '').replace(/^B01[AB]$/, 'B01');
     if (form !== 'B01' && form !== 'B02' && form !== 'B03') throw new Error('Biểu phải là B01, B02 hoặc B03.');
     out.lines!.push({ form, code: statementCode(read('Mã chỉ tiêu'),form), period: period(read), amount: amount(read('Số tiền')), source: ref + ' · ' + read('Căn cứ') });
   }
 }
 
 /** The caller replaces only the roles present in a successfully parsed file. */
-export function readTT99Upload(name: string, bytes: ArrayBuffer, options?: MisaPeriod): { sources: TT99Sources; nativeRoles: MisaRole[] } {
+export function readTT99Upload(name: string, bytes: ArrayBuffer, options?: MisaPeriod & RegimeOptions): { sources: TT99Sources; nativeRoles: MisaRole[] } {
   const book = readSourceWorkbook(name, bytes);
   if (book.SheetNames.length > 32) throw new Error('Workbook vượt giới hạn 32 sheet.');
   const out: TT99Sources = {};
   const nativeRoles: MisaRole[] = [];
   let totalCells = 0;
   for (const sheet of book.SheetNames) {
-    if (normalize(sheet) === 'hướng dẫn') continue;
+    if (normalize(sheet) === 'hướng dẫn') {
+      const guide = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[sheet],{header:1,range:0,blankrows:false});
+      const marker = guide.find(row => row[0] === 'Chế độ dữ liệu');
+      if (marker && (marker[1] !== regimeOf(options ?? {}) || (marker[1] === 'TT133' && marker[2] !== (options?.balanceLayout ?? 'a'))))
+        throw new Error('Mẫu nhập thuộc chế độ hoặc mẫu B01 khác. Chọn đúng chế độ trước khi nhập; không tái sử dụng mã đã gán giữa các bộ biểu.');
+      continue;
+    }
     const ws = book.Sheets[sheet];
-    if (!ws?.['!ref']) throw new Error(sheet + ': Thiếu dòng tiêu đề theo mẫu TT99.');
+    if (!ws?.['!ref']) throw new Error(sheet + ': Thiếu dòng tiêu đề theo mẫu BCTC.');
     const bounds = (ref: string) => {
       const { s, e } = XLSX.utils.decode_range(ref);
       return { firstRow: s.r + 1, firstColumn: s.c + 1, lastRow: e.r + 1, lastColumn: e.c + 1 };
@@ -109,7 +116,7 @@ export function readTT99Upload(name: string, bytes: ArrayBuffer, options?: MisaP
     resolveLayout(bounds(ws['!fullref'] ?? ws['!ref']), bounds(ws['!ref']), undefined);
     const range = XLSX.utils.decode_range(ws['!ref']);
     totalCells += (range.e.r - range.s.r + 1) * (range.e.c - range.s.c + 1);
-    if (totalCells > LIMITS.cells) throw new Error('Workbook TT99 vượt giới hạn 1 triệu ô.');
+    if (totalCells > LIMITS.cells) throw new Error('Workbook BCTC vượt giới hạn 1 triệu ô.');
     const rows = readSheetRows(ws, sheet, range, true);
     const headers = (rows[0] ?? []).map(value => normalize(String(value ?? '')));
     const role = roles.find(key => TT99_SHEETS[key].headers.slice(0, requiredHeaders[key]).every(h => headers.includes(normalize(h))));
@@ -119,7 +126,7 @@ export function readTT99Upload(name: string, bytes: ArrayBuffer, options?: MisaP
       if (native) {
         const nativeHeaders = rows.slice(native.header, native.endHeader + 1).flat().map(label);
         if (nativeHeaders.some(h => /^ma b0[123]$|^dau b0[23]$|^cach lay so du$|^can cu dong tien$/.test(h))) {
-          throw new Error(sheet + ': Sổ có cột phân loại BCTC. Dùng tiêu đề theo mẫu TT99 để giữ các mã đã gán.');
+          throw new Error(sheet + ': Sổ có cột phân loại BCTC. Dùng tiêu đề theo mẫu BCTC để giữ các mã đã gán.');
         }
         if (out[native.role]) throw new Error(sheet + ': Có nhiều sheet cùng loại ' + TT99_SHEETS[native.role].name + '. Hãy gộp các dòng cùng loại.');
         // In printed ledgers MISA may merge identifying fields vertically.
@@ -137,7 +144,7 @@ export function readTT99Upload(name: string, bytes: ArrayBuffer, options?: MisaP
         continue;
       }
     }
-    if (!role) throw new Error(sheet + ': Chưa nhận diện được tiêu đề. Dùng bảng cân đối tài khoản, nhật ký có ngày hạch toán và cặp Nợ/Có, hoặc tệp mẫu TT99.');
+    if (!role) throw new Error(sheet + ': Chưa nhận diện được tiêu đề. Dùng bảng cân đối tài khoản, nhật ký có ngày hạch toán và cặp Nợ/Có, hoặc tệp mẫu BCTC.');
     if (out[role]) throw new Error(sheet + ': Có nhiều sheet cùng loại ' + TT99_SHEETS[role].name + '. Hãy gộp các dòng cùng loại.');
     const valid = new Set(TT99_SHEETS[role].headers.map(normalize));
     const invalid = headers.find(h => !valid.has(h));
@@ -159,19 +166,19 @@ export function readTT99Upload(name: string, bytes: ArrayBuffer, options?: MisaP
       catch (error) { throw new Error(ref + ' — ' + (error instanceof Error ? error.message : String(error))); }
     }
   }
-  if (!Object.keys(out).length) throw new Error('Thiếu bảng nguồn TT99. Hãy nhập ít nhất một sheet theo mẫu.');
+  if (!Object.keys(out).length) throw new Error('Thiếu bảng nguồn BCTC. Hãy nhập ít nhất một sheet theo mẫu.');
   return { sources: out, nativeRoles };
 }
 
-export function readTT99File(name: string, bytes: ArrayBuffer, options?: MisaPeriod): TT99Sources {
+export function readTT99File(name: string, bytes: ArrayBuffer, options?: MisaPeriod & RegimeOptions): TT99Sources {
   return readTT99Upload(name, bytes, options).sources;
 }
 
-export async function parseTT99Upload(file: File, options?: MisaPeriod) {
-  if (file.size > LIMITS.fileBytes) throw new Error('File TT99 vượt giới hạn 25 MiB.');
+export async function parseTT99Upload(file: File, options?: MisaPeriod & RegimeOptions) {
+  if (file.size > LIMITS.fileBytes) throw new Error('File BCTC vượt giới hạn 25 MiB.');
   return readTT99Upload(file.name, await file.arrayBuffer(), options);
 }
 
-export async function parseTT99File(file: File, options?: MisaPeriod): Promise<TT99Sources> {
+export async function parseTT99File(file: File, options?: MisaPeriod & RegimeOptions): Promise<TT99Sources> {
   return (await parseTT99Upload(file, options)).sources;
 }

@@ -1,6 +1,7 @@
 import { fixedString, parseFixed } from './financial-decimal.ts';
+import { regimeOf } from './bctc-regimes.ts';
 import { noteTextReady } from './tt99-note-outline.ts';
-import type { FormId, PeriodKey, Receivable, StatementReport, StatementRow } from './tt99-types.ts';
+import type { FormId, PeriodKey, Receivable, RegimeOptions, StatementReport, StatementRow } from './tt99-types.ts';
 
 // B09-DN, Phụ lục IV, Công báo 1577 + 1578, trang 53–95.
 // The published annual going-concern form moves from section V to section VII.
@@ -37,6 +38,18 @@ const definitions: NoteDefinition[] = [
   { id: 'X', title: 'X. Sửa đổi, bổ sung biểu mẫu và chỉ tiêu',
     hint: 'Nêu chỉ tiêu, nội dung, lý do thay đổi biểu mẫu của doanh nghiệp hoặc xác nhận áp dụng mẫu ban hành.' },
 ];
+
+export function noteDefinitions(options: RegimeOptions = {}): NoteDefinition[] {
+  if (regimeOf(options) === 'TT58') return [];
+  if (regimeOf(options) === 'TT99') return definitions;
+  return [
+    ...definitions.slice(0,4).map(def => def.id === 'IV' ? {...def, hint:'Trình bày chính sách tỷ giá, tiền, đầu tư, công nợ, tồn kho, tài sản cố định, nợ phải trả, chi phí đi vay, vốn, doanh thu và chi phí theo TT133.'} : def),
+    {id:'V',title:'V. Thông tin bổ sung về tình hình tài chính',hint:'Đối chiếu và bổ sung các bảng chi tiết trong 16 mục phần V mẫu B09-DNN, gồm biến động tài sản, công nợ, vốn, bên liên quan và các khoản ngoài báo cáo.',form:'B01'},
+    {id:'VI',title:'VI. Thông tin bổ sung về kết quả kinh doanh',hint:'Phân tích doanh thu, giảm trừ, giá vốn, doanh thu và chi phí tài chính, chi phí quản lý kinh doanh, thu nhập và chi phí khác, thuế TNDN.',form:'B02'},
+    {id:'VII',title:'VII. Thông tin bổ sung về lưu chuyển tiền tệ',hint:'Trình bày tiền và tương đương tiền bị hạn chế sử dụng, giá trị và lý do hạn chế. Đối chiếu B03 nếu doanh nghiệp lựa chọn lập.',form:'B03'},
+    {id:'VIII',title:'VIII. Những thông tin khác',hint:'Trình bày cam kết, nợ tiềm tàng, sự kiện sau kỳ báo cáo và thông tin khác cần thiết.'},
+  ];
+}
 
 export interface NoteResult {
   id: string;
@@ -92,10 +105,10 @@ export function customerRows(details: Receivable[]): NoteResult['rows'] {
 }
 
 export function buildNotes(forms: StatementReport['forms'], notes: Record<string, string>, completion: Record<string, boolean>, details: Receivable[],
-  receivableRows = customerRows(details)): NoteResult[] {
-  return definitions.map(def => {
+  receivableRows = customerRows(details), options: RegimeOptions = {}): NoteResult[] {
+  return noteDefinitions(options).map(def => {
     const text = notes[def.id] ?? '';
-    const rows = def.form ? forms[def.form].filter(row => def.codes?.includes(row.code)) : [];
+    const rows = def.form ? forms[def.form].filter(row => (!def.codes || def.codes.includes(row.code))) : [];
     return {
       id: def.id, title: def.title, hint: def.hint, text,
       reviewed: Boolean(noteTextReady(text) && completion[def.id]),
@@ -105,8 +118,8 @@ export function buildNotes(forms: StatementReport['forms'], notes: Record<string
   });
 }
 
-export function noteReference(form: FormId) {
-  return definitions.find(def => def.form === form)!.id;
+export function noteReference(form: FormId, options: RegimeOptions = {}) {
+  return noteDefinitions(options).find(def => def.form === form)?.id ?? '';
 }
 
-export const noteIds = definitions.map(note => note.id);
+export const noteIds = [...new Set([...definitions, ...noteDefinitions({regime:'TT133'})].map(note => note.id))];

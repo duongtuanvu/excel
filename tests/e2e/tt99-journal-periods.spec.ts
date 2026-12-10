@@ -16,7 +16,7 @@ function misaJournal(year: number, amounts: number[]) {
 
 test('replace the current MISA journal and its approvals while preserving the comparative year', async ({page}) => {
   await page.goto('/');
-  await page.getByRole('button', {name: 'BCTC TT99', exact: true}).click();
+  await page.getByRole('button', {name: 'BCTC', exact: true}).click();
   await page.getByLabel('Ngày bắt đầu năm tài chính').fill('2026-01-01');
   await page.getByLabel('Ngày kết thúc năm tài chính').fill('2026-12-31');
   const file = page.getByLabel('Nhập sổ kế toán');

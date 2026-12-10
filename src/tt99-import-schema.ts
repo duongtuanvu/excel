@@ -4,7 +4,7 @@ export type TT99Sources = Partial<Pick<StatementsInput, 'trial' | 'journal' | 'r
 export const TT99_SHEETS = {
   trial: {
     name: 'Cân đối phát sinh',
-    headers: ['Tài khoản', 'Dư Nợ đầu kỳ', 'Dư Có đầu kỳ', 'Phát sinh Nợ', 'Phát sinh Có', 'Dư Nợ cuối kỳ', 'Dư Có cuối kỳ', 'Mã B01', 'Cách lấy số dư'],
+    headers: ['Tài khoản', 'Dư Nợ đầu kỳ', 'Dư Có đầu kỳ', 'Phát sinh Nợ', 'Phát sinh Có', 'Dư Nợ cuối kỳ', 'Dư Có cuối kỳ', 'Mã B01', 'Cách lấy số dư', 'Tên tài khoản'],
   },
   journal: {
     name: 'Nhật ký',

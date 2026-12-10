@@ -17,7 +17,7 @@ test('MISA journal needs one supplier review for two payments and preserves the 
     ['10/01/2026', 'UNC03', 'Nộp thuế TNDN', '3334', '1121', 700000],
   ]), 'Cặp định khoản');
   await page.goto('/');
-  await page.getByRole('button', {name: 'BCTC TT99', exact:true}).click();
+  await page.getByRole('button', {name: 'BCTC', exact:true}).click();
   await page.getByLabel('Ngày bắt đầu năm tài chính').fill('2026-01-01');
   await page.getByLabel('Ngày kết thúc năm tài chính').fill('2026-12-31');
   await page.getByLabel('Nhập sổ kế toán').setInputFiles({
@@ -47,8 +47,8 @@ test('MISA journal needs one supplier review for two payments and preserves the 
   expect(rows.find(row => row[1] === '02')?.[3]).toBe(-5000000);
   const saved = await download('Lưu hồ sơ', 'MISA.json');
   await page.reload();
-  await page.getByRole('button',{name:'BCTC TT99',exact:true}).click();
-  await page.getByLabel('Tệp hồ sơ TT99').setInputFiles({name:'MISA.json',mimeType:'application/json',buffer:saved});
+  await page.getByRole('button',{name:'BCTC',exact:true}).click();
+  await page.getByLabel('Tệp hồ sơ BCTC').setInputFiles({name:'MISA.json',mimeType:'application/json',buffer:saved});
   await review.getByRole('button',{name:/Đã duyệt/}).click();
   await group.click();
   await review.getByRole('button',{name:'Hủy duyệt'}).click();
@@ -68,14 +68,14 @@ test('retain the draft measure when checking the source or changing to TT99', as
   await page.getByRole('tab',{name:'Báo cáo & Bảng'}).click();
   await page.getByRole('tab',{name:'Pivot',exact:true}).click();
   await expect(name).toHaveValue('Doanh thu nháp');
-  await page.getByRole('button',{name:'BCTC TT99',exact:true}).click();
+  await page.getByRole('button',{name:'BCTC',exact:true}).click();
   await page.getByRole('button',{name:'Báo cáo',exact:true}).click();
   await expect(name).toHaveValue('Doanh thu nháp');
 });
 
 test('TT99: use the template, trace 131/312, retain exact statements and restore the local dossier', async ({ page }, testInfo) => {
   await page.goto('/');
-  await page.getByRole('button',{name:'BCTC TT99',exact:true}).click();
+  await page.getByRole('button',{name:'BCTC',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Lập báo cáo tài chính'})).toBeVisible();
   const exportFinal = page.getByRole('button',{name:'Xuất BCTC Excel',exact:true});
   await expect(exportFinal).toBeDisabled();
@@ -153,8 +153,8 @@ test('TT99: use the template, trace 131/312, retain exact statements and restore
   expect(amount('B03-DN','70')).toBe(30000000);
   const saved = await download('Lưu hồ sơ','dossier.json');
   await page.reload();
-  await page.getByRole('button',{name:'BCTC TT99',exact:true}).click();
-  await page.getByLabel('Tệp hồ sơ TT99').setInputFiles({name:'dossier.json',mimeType:'application/json',buffer:saved});
+  await page.getByRole('button',{name:'BCTC',exact:true}).click();
+  await page.getByLabel('Tệp hồ sơ BCTC').setInputFiles({name:'dossier.json',mimeType:'application/json',buffer:saved});
   await expect(row('131')).toContainText('100.000.000');
   await expect(exportFinal).toBeEnabled();
 });

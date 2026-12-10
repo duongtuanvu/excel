@@ -1,6 +1,7 @@
-import { applicableDefinitions } from './tt99-forms.ts';
+import { activeForms, balanceBasis, balanceRules, cashOutflowCodes, regimeOf, statementDefinitions } from './bctc-regimes.ts';
+import { otherTrialRule, otherProfitRule, tt133CashRule } from './bctc-mapping-rules.ts';
 import { parseFixed } from './financial-decimal.ts';
-import type { FormId, JournalRow, PeriodKey, Receivable, TrialRow } from './tt99-types.ts';
+import type { FormId, JournalRow, PeriodKey, Receivable, RegimeOptions, TrialRow } from './tt99-types.ts';
 
 type Basis = NonNullable<TrialRow['basis']>;
 type Sign = 1 | -1;
@@ -12,7 +13,7 @@ export interface MappingDecision {
   evidence?: string;
 }
 
-export interface MappingGroup {
+export interface MappingGroup extends RegimeOptions {
   key: string;
   form: FormId;
   period?: PeriodKey;
@@ -29,7 +30,7 @@ export interface MappingGroup {
   evidenceRequired: boolean;
 }
 
-interface Input {
+interface Input extends RegimeOptions {
   trial?: TrialRow[];
   journal?: JournalRow[];
   receivables?: Receivable[];
@@ -59,7 +60,6 @@ const creditB01: Record<string, string> = {
 };
 const creditContraB01: Record<string, string> = { '2141':'223', '2142':'226', '2143':'229', '2147':'242', '2291':'122' };
 const signedB01 = new Set(codes('412 416 417 420a 420b'));
-const contraB01 = new Set(codes('122 124 126 136 142 153 216 223 226 229 235 238 242 264 266 415'));
 const lookup = (table: Record<string, string>, a: string) => table[a.slice(0, 4)] ?? table[a.slice(0, 3)];
 const termReview = 'Đối chiếu kỳ hạn còn lại tại cả đầu và cuối năm. Nếu số dư thuộc nhiều chỉ tiêu, tách chi tiết nguồn.';
 const classifyTerms: Record<string, string> = {
@@ -246,12 +246,13 @@ export function mappingDecisionValid(group: MappingGroup, value?: MappingDecisio
   if (value.code === 'skip') return true;
   if (group.form === 'B01') {
     if (!value.basis || !bases.includes(value.basis)) return false;
-    if (contraB01.has(value.code)) return value.basis === (value.code === '415' ? 'minusDebit' : 'minusCredit');
-    return value.basis === (Number(value.code.slice(0, 3)) >= 300 ? 'credit' : 'debit');
+    return value.basis === balanceBasis(value.code, group);
   }
   const sign = value.sign ?? group.sign;
   if (sign !== 1 && sign !== -1) return false;
-  return group.form !== 'B03' || ((!group.sign || sign === group.sign) && (sign === 1 ? b03In : b03Out).has(value.code));
+  if (group.form !== 'B03') return true;
+  if (regimeOf(group) === 'TT99') return (!group.sign || sign === group.sign) && (sign === 1 ? b03In : b03Out).has(value.code);
+  return (!group.sign || sign === group.sign) && (['22','61'].includes(value.code) || (cashOutflowCodes(group).has(value.code) ? sign === -1 : sign === 1));
 }
 
 interface Pending {
@@ -271,18 +272,19 @@ export function mapAccountingSources(input: Input, decisions: Record<string, Map
   const trial = (input.trial ?? []).map(row => ({ ...row }));
   const journal = (input.journal ?? []).map(row => ({ ...row }));
   const jointStock = input.jointStock === true;
-  const leaves = applicableDefinitions('B01', jointStock)
-    .filter(row => !row.terms && !['131','211','312','332'].includes(row.code)).map(row => row.code);
+  const regime = regimeOf(input);
+  const leaves = statementDefinitions('B01', input)
+    .filter(row => !row.terms && !balanceRules(input).customers.includes(row.code)).map(row => row.code);
 
   function decide(form: FormId, rule: Rule, item: Pending): MappingDecision | undefined {
     if ('code' in rule) {
       automatic++;
-      return { ...rule, evidence: 'Quy tắc TT99 · ' + item.label + (rule.code === 'skip' ? ' · loại trừ' : ' → ' + form + ' ' + rule.code) };
+      return { ...rule, evidence: 'Quy tắc ' + regime + ' · ' + item.label + (rule.code === 'skip' ? ' · loại trừ' : ' → ' + form + ' ' + rule.code) };
     }
-    const prefix = 'map1/' + form + '/' + (item.period ? item.period + '/' : '');
+    const prefix = (regime === 'TT99' ? 'map1/' : 'map2/' + regime + '/' + (input.balanceLayout ?? 'a') + '/') + form + '/' + (item.period ? item.period + '/' : '');
     const key = prefix + fingerprint([item.key, rule.reason, rule.choices.join(' '), String(rule.sign), String(rule.basis)]);
     const group: MappingGroup = groups.get(key) ?? {
-      key, form, period: item.period, label: item.label, reason: rule.reason, choices: rule.choices,
+      regime, balanceLayout: input.balanceLayout, includeCashFlow: input.includeCashFlow, key, form, period: item.period, label: item.label, reason: rule.reason, choices: rule.choices,
       sign: rule.sign, basis: rule.basis, count: 0, resolvedCount: 0, resolved: false, sources: [], rows: [], evidenceRequired: true,
     };
     groups.set(key, group);
@@ -304,7 +306,7 @@ export function mapAccountingSources(input: Input, decisions: Record<string, Map
   }
 
   for (const row of trial) {
-    const rule = trialRule(row, leaves, jointStock);
+    const rule = regime === 'TT99' ? trialRule(row, leaves, jointStock) : otherTrialRule(row, input);
     if (!rule) continue;
     const a = row.account.trim();
     const decision = decide('B01', rule, {
@@ -325,7 +327,7 @@ export function mapAccountingSources(input: Input, decisions: Record<string, Map
     original: 0n, transfer: 0n, firstOriginal: '', firstTransfer: '', taggedOriginal: '', taggedTransfer: '',
   });
   const reductions = {current: reductionControl(), prior: reductionControl()};
-  const restrictedAccounts = new Set(trial.filter(r => money(r.account.trim()) && (r.b01 === '165' || r.b01 === '274')).map(r => r.account.trim()));
+  const restrictedAccounts = new Set(trial.filter(r => money(r.account.trim()) && (regime === 'TT99' ? (r.b01 === '165' || r.b01 === '274') : ['182','152','260'].includes(r.b01 ?? ''))).map(r => r.account.trim()));
   const restrictedParents = new Set<string>();
   for (const account of restrictedAccounts) {
     for (let length = 3; length < account.length; length++) restrictedParents.add(account.slice(0,length));
@@ -343,7 +345,7 @@ export function mapAccountingSources(input: Input, decisions: Record<string, Map
   for (const row of journal) {
     const d = row.debitAccount.trim(), c = row.creditAccount.trim();
     if (row.period !== 'current' && row.period !== 'prior') continue;
-    if (d.startsWith('911') || c.startsWith('911') || d.startsWith('521') === c.startsWith('521')) continue;
+    if (regime !== 'TT99' || d.startsWith('911') || c.startsWith('911') || d.startsWith('521') === c.startsWith('521')) continue;
     let amount: bigint;
     try { amount = parseFixed(row.amount, 6); } catch { continue; } // Source validation reports malformed amounts.
     if (amount <= 0n) continue;
@@ -383,7 +385,7 @@ export function mapAccountingSources(input: Input, decisions: Record<string, Map
       identity: [row.date, row.amount, row.voucher ?? '', row.description ?? ''],
     };
     if (!row.b02) {
-      const rule = profitRule(d, c, desc, explicitTransfers.has(row.period) || !originals.has(row.period));
+      const rule = regime === 'TT99' ? profitRule(d, c, desc, explicitTransfers.has(row.period) || !originals.has(row.period)) : otherProfitRule(row, input);
       const decision = rule && decide('B02', rule, item);
       if (decision) {
         row.b02 = decision.code;
@@ -391,8 +393,9 @@ export function mapAccountingSources(input: Input, decisions: Record<string, Map
         row.b02Evidence = decision.evidence;
       }
     }
-    if (!row.b03) {
-      const rule = cashRule(d, c, desc, restrictedAccount(d) || restrictedAccount(c));
+    if (!row.b03 && activeForms(input).includes('B03')) {
+      const baseRule = cashRule(d, c, desc, restrictedAccount(d) || restrictedAccount(c));
+      const rule = regime === 'TT133' ? tt133CashRule(baseRule) : baseRule;
       const decision = rule && decide('B03', rule, item);
       if (decision) {
         row.b03 = decision.code;

@@ -152,7 +152,7 @@ export function readMisaSheet(rows: unknown[][], layout: MisaLayout, at: (row: n
       if (layout.role === 'trial') {
         const balance = (f: typeof balanceFields[number]) => asDecimal(decimal(cell(f)));
         trial.push({
-          account: acct('account'), openingDebit: balance('openingDebit'), openingCredit: balance('openingCredit'),
+          account: acct('account'), ...(text(cell('accountName')) ? {accountName:text(cell('accountName'))} : {}), openingDebit: balance('openingDebit'), openingCredit: balance('openingCredit'),
           debit: balance('debit'), credit: balance('credit'), closingDebit: balance('closingDebit'), closingCredit: balance('closingCredit'), source,
         });
         continue;

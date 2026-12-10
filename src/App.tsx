@@ -440,7 +440,7 @@ export default function App({ session, saveSettings, refreshSettings, logout, sa
       <nav className="mode-switcher" aria-label="Chế độ làm việc">
         <button type="button" className={'mode-pill' + (!dashboardOpen && !tt99Open ? ' active' : '')} disabled={locked || dashboardOpen} aria-pressed={!dashboardOpen && !tt99Open} onClick={() => tt99Open && setTt99Mode('hidden')}><UiIcon name="chart" size={14}/><span>Báo cáo</span></button>
         <button type="button" className={'mode-pill' + (dashboardOpen ? ' active' : '')} disabled={locked || dashboardOpen} aria-pressed={dashboardOpen} onClick={() => { if (tt99Open) setTt99Mode('hidden'); setDashboardOpen(true); }}><UiIcon name="dashboard" size={14}/><span>Dashboard Designer</span></button>
-        <button type="button" className={'mode-pill' + (tt99Open ? ' active' : '')} disabled={dashboardOpen} aria-pressed={tt99Open} onClick={() => setTt99Mode('open')}><UiIcon name="table" size={14}/><span>BCTC TT99</span></button>
+        <button type="button" className={'mode-pill' + (tt99Open ? ' active' : '')} disabled={dashboardOpen} aria-pressed={tt99Open} onClick={() => setTt99Mode('open')}><UiIcon name="table" size={14}/><span>BCTC</span></button>
       </nav>
       <div className="header-right">
         <span className="privacy" title="Dữ liệu Excel chỉ xử lý trong trình duyệt"><UiIcon name="shield" size={14}/> Local-first</span>
