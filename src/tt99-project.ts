@@ -1,3 +1,4 @@
+import { formName, regimeOf, requiresF01 } from './bctc-regimes.ts';
 import { buildStatements } from './tt99-engine.ts';
 import { mapAccountingSources } from './tt99-mapping.ts';
 import type { MappingDecision } from './tt99-mapping.ts';
@@ -28,6 +29,18 @@ export function emptyTT99Project(): TT99Project {
   };
 }
 
+/** A form code is meaningful only inside its regime/layout. Keep raw books,
+ * but require a fresh classification and disclosures after a regime change. */
+export function reconfigureProject(project: TT99Project, patch: Partial<TT99Project>): TT99Project {
+  const next = {...project,...patch};
+  regimeOf(next);
+  return {...next, lines: [], mappingDecisions: {}, notes: {}, notesCompletion: {},
+    receivables: regimeOf(next) === 'TT58' ? [] : project.receivables,
+    trial: project.trial.map(({b01,basis,mappingEvidence,...raw}) => raw),
+    journal: project.journal.map(({b02,b03,b02Sign,b03Sign,b02Evidence,cashEvidence,b03LoanReceipt,...raw}) => raw),
+  };
+}
+
 export function buildMappedStatements(project: TT99Project, mapping = mapAccountingSources(project, project.mappingDecisions)) {
   const pending: Record<FormId, Set<string>> = { B01: new Set(), B02: new Set(), B03: new Set() };
   const issues = [...mapping.issues];
@@ -41,7 +54,7 @@ export function buildMappedStatements(project: TT99Project, mapping = mapAccount
 }
 
 export function evaluateTT99Project(project: TT99Project, report = buildMappedStatements(project),
-  notes = buildNotes(report.forms, project.notes, project.notesCompletion,project.receivables)) {
+  notes = buildNotes(report.forms, project.notes, project.notesCompletion,project.receivables, undefined, project)) {
   const issues = [...report.issues];
   if (!project.name.trim()) issues.push('Thiếu tên doanh nghiệp.');
   if (!project.address.trim()) issues.push('Thiếu địa chỉ doanh nghiệp.');
@@ -49,7 +62,12 @@ export function evaluateTT99Project(project: TT99Project, report = buildMappedSt
     issues.push('Ngày phê duyệt phải hợp lệ và từ ngày kết thúc kỳ trở đi.');
   }
   const pending = notes.filter(note => !note.reviewed);
-  if (pending.length) issues.push('B09-DN cần hoàn thiện và xác nhận các mục ' + pending.map(note => note.id).join(', ') + '.');
+  if (pending.length) issues.push(formName('B09',project) + ' cần hoàn thiện và xác nhận các mục ' + pending.map(note => note.id).join(', ') + '.');
+  if (requiresF01(project)) {
+    if (!project.trial.length) issues.push('F01-DNN: cần bảng cân đối tài khoản khi lập bộ báo cáo gửi cơ quan thuế.');
+    const missingNames = project.trial.filter(row => !row.accountName?.trim());
+    if (missingNames.length) issues.push('F01-DNN: bổ sung tên tài khoản từ sổ nguồn cho ' + missingNames.map(row => row.account).join(', ') + '.');
+  }
   return { forms: report.forms, issues: [...new Set(issues)], notes };
 }
 
@@ -61,7 +79,7 @@ function validDate(text: string) {
 
 const fileFormat = 'kysheet-tt99';
 export const TT99_PROJECT_MAX_BYTES = 32 * 1024 * 1024;
-const fail = (where: string): never => { throw new Error('Hồ sơ TT99 không hợp lệ tại ' + where + '.'); };
+const fail = (where: string): never => { throw new Error('Hồ sơ BCTC không hợp lệ tại ' + where + '.'); };
 
 function record(value: unknown, where: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return fail(where);
@@ -130,11 +148,21 @@ export function parseTT99Project(text: string): TT99Project {
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return fail('JSON'); }
   const envelope = record(raw, 'định dạng');
-  if (envelope.format !== fileFormat || (envelope.version !== 1 && envelope.version !== 2)) return fail('phiên bản');
+  if (envelope.format !== fileFormat || ![1,2,3].includes(envelope.version as number)) return fail('phiên bản');
   const data = record(envelope.project, 'nội dung');
   const project = emptyTT99Project();
-  if ((envelope.version === 2) !== (data.mappingDecisions !== undefined)) return fail('phiên bản phân loại');
-  if (envelope.version === 2) project.mappingDecisions = readDecisions(data.mappingDecisions);
+  if (envelope.version !== 3 && (envelope.version === 2) !== (data.mappingDecisions !== undefined)) return fail('phiên bản phân loại');
+  if (data.mappingDecisions !== undefined) project.mappingDecisions = readDecisions(data.mappingDecisions);
+  if (envelope.version !== 3 && ['regime','balanceLayout','includeCashFlow','taxSubmission','incomeTaxMethod'].some(key => data[key] !== undefined)) return fail('chế độ cần phiên bản 3');
+  if (envelope.version === 3) {
+    project.regime = enumValue(data.regime, ['TT99','TT133','TT58'] as const, 'chế độ kế toán');
+    if (data.balanceLayout !== undefined) project.balanceLayout = enumValue(data.balanceLayout,['a','b'] as const,'mẫu B01');
+    if (data.incomeTaxMethod !== undefined) project.incomeTaxMethod = enumValue(data.incomeTaxMethod,['income','revenue'] as const,'phương pháp thuế');
+    for (const key of ['includeCashFlow','taxSubmission'] as const) if (data[key] !== undefined) {
+      if (typeof data[key] !== 'boolean') return fail(key);
+      project[key] = data[key];
+    }
+  }
   for (const key of ['name','address','preparer','chief','representative','start','end','approvalDate'] as const) {
     project[key] = readText(data[key], key, 500);
   }
@@ -149,7 +177,7 @@ export function parseTT99Project(text: string): TT99Project {
     debit: money(r,'debit',p), credit: money(r,'credit',p), source: source(r,p),
   }));
   project.trial = readRows<TrialRow>(data,'trial',(r,p) => ({
-    account: code(r.account,p), openingDebit: money(r,'openingDebit',p), openingCredit: money(r,'openingCredit',p),
+    account: code(r.account,p), ...(r.accountName === undefined ? {} : {accountName:readText(r.accountName,p,32_767)}), openingDebit: money(r,'openingDebit',p), openingCredit: money(r,'openingCredit',p),
     debit: money(r,'debit',p), credit: money(r,'credit',p), closingDebit: money(r,'closingDebit',p), closingCredit: money(r,'closingCredit',p),
     b01: optionalCode(r.b01,p), basis: r.basis === undefined ? undefined : enumValue(r.basis,['debit','credit','minusDebit','minusCredit'] as const,p),
     mappingEvidence: r.mappingEvidence === undefined ? undefined : readText(r.mappingEvidence,p,32_767),
@@ -179,7 +207,8 @@ export function parseTT99Project(text: string): TT99Project {
 }
 
 export function serializeTT99Project(project: TT99Project) {
-  const serialized = JSON.stringify({ format: fileFormat, version: project.mappingDecisions === undefined ? 1 : 2, project });
+  const modern = ['regime','balanceLayout','includeCashFlow','taxSubmission','incomeTaxMethod'].some(key => project[key as keyof TT99Project] !== undefined);
+  const serialized = JSON.stringify({ format: fileFormat, version: modern ? 3 : project.mappingDecisions === undefined ? 1 : 2, project: modern ? {...project,regime:regimeOf(project)} : project });
   // Anything offered for download must be readable again by this same version.
   parseTT99Project(serialized);
   return serialized;

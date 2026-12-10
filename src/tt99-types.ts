@@ -1,5 +1,16 @@
 export type FormId = 'B01' | 'B02' | 'B03';
 export type PeriodKey = 'current' | 'prior';
+export type AccountingRegime = 'TT99' | 'TT133' | 'TT58';
+export interface RegimeOptions {
+  /** Missing in legacy projects means TT99. */
+  regime?: AccountingRegime;
+  balanceLayout?: 'a' | 'b';
+  /** B03 is optional for TT133 and does not exist under TT58. */
+  includeCashFlow?: boolean;
+  /** TT133 reports sent to the tax authority include F01-DNN. */
+  taxSubmission?: boolean;
+  incomeTaxMethod?: 'income' | 'revenue';
+}
 
 export interface InputLine {
   form: FormId;
@@ -22,6 +33,7 @@ export interface Receivable {
 /** Current-year account rollforward. Import either leaf accounts or control accounts. */
 export interface TrialRow {
   account: string;
+  accountName?: string;
   openingDebit: string;
   openingCredit: string;
   debit: string;
@@ -54,7 +66,7 @@ export interface JournalRow {
   source: string;
 }
 
-export interface StatementsInput {
+export interface StatementsInput extends RegimeOptions {
   start: string;
   end: string;
   jointStock?: boolean;

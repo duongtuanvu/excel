@@ -1,13 +1,15 @@
+import { activeForms, balanceRules, formName, REGIMES, regimeOf, requiresF01 } from './bctc-regimes.ts';
+import { trialFields, trialHeaders, trialTotals } from './bctc-trial.ts';
 import * as XLSX from 'xlsx';
 import type { WorkBook, WorkSheet } from 'xlsx';
 import { losslessNumericCell } from './import-number.ts';
 import { fitStatementPages } from './tt99-print.ts';
 import { TT99_SHEETS } from './tt99-import-schema.ts';
-import { noteReference, TT99_REFERENCE } from './tt99-notes.ts';
+import { noteReference } from './tt99-notes.ts';
 import { buildMappedStatements, emptyTT99Project, evaluateTT99Project } from './tt99-project.ts';
 import { mapAccountingSources, mappingDecisionValid } from './tt99-mapping.ts';
 import type { TT99Project } from './tt99-project.ts';
-import type { FormId, PeriodKey, StatementRow } from './tt99-types.ts';
+import type { FormId, PeriodKey, RegimeOptions, StatementRow } from './tt99-types.ts';
 
 export { emptyTT99Project, evaluateTT99Project, parseTT99Project, serializeTT99Project, TT99_PROJECT_MAX_BYTES } from './tt99-project.ts';
 export type { TT99Project } from './tt99-project.ts';
@@ -17,6 +19,7 @@ const titles = {
   B01: 'BÁO CÁO TÌNH HÌNH TÀI CHÍNH',
   B02: 'BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH',
   B03: 'BÁO CÁO LƯU CHUYỂN TIỀN TỆ',
+  F01: 'BẢNG CÂN ĐỐI TÀI KHOẢN',
   B09: 'BẢN THUYẾT MINH BÁO CÁO TÀI CHÍNH',
 } as const;
 
@@ -24,7 +27,6 @@ type Form = keyof typeof titles;
 type Cells = (string | number | null)[][];
 type Spreadsheet = typeof import('xlsx');
 type ExportMode = 'draft' | 'final';
-const statementForms: FormId[] = ['B01','B02','B03'];
 const numberFormat = '#,##0.######;(#,##0.######);0';
 
 function dateText(value: string) {
@@ -60,7 +62,7 @@ function appendLongRow(rows: Cells, cells: Cells[number]) {
 function heading(p: TT99Project, form: Form, mode: ExportMode): Cells {
   return [
     ['Đơn vị báo cáo', p.name], ['Địa chỉ', p.address],
-    ['Mẫu số ' + form + '-DN · Thông tư 99/2025/TT-BTC'],
+    ['Mẫu số ' + formName(form,p) + ' · ' + REGIMES[regimeOf(p)].title],
     [titles[form]], [form === 'B03' ? 'Phương pháp trực tiếp' : 'Báo cáo tài chính riêng năm'],
     [form === 'B01' ? 'Tại ngày ' + dateText(p.end) : 'Từ ngày ' + dateText(p.start) + ' đến ngày ' + dateText(p.end)],
     ['Đơn vị tính: Đồng Việt Nam'],
@@ -69,11 +71,12 @@ function heading(p: TT99Project, form: Form, mode: ExportMode): Cells {
 }
 
 function signatures(p: TT99Project): Cells {
+  const gap = regimeOf(p) === 'TT58' ? [] : [''];
   return [
     [], ['Phê duyệt, ngày ' + (dateText(p.approvalDate) || '…/…/……')],
-    ['Người lập', '', 'Kế toán trưởng', '', 'Người đại diện theo pháp luật'],
-    ['(Ký, họ tên)', '', '(Ký, họ tên)', '', '(Ký, họ tên, đóng dấu)'],
-    [], [], [p.preparer, '', p.chief, '', p.representative],
+    ['Người lập', ...gap, 'Kế toán trưởng', '', 'Người đại diện theo pháp luật'],
+    ['(Ký, họ tên)', ...gap, '(Ký, họ tên)', '', '(Ký, họ tên, đóng dấu)'],
+    [], [], [p.preparer, ...gap, p.chief, '', p.representative],
   ];
 }
 
@@ -83,8 +86,9 @@ function applyHeading(sheet: WorkSheet, lastColumn = 4) {
 
 function statementSheet(x: Spreadsheet, p: TT99Project, form: FormId, lines: StatementRow[], mode: ExportMode) {
   const rows = heading(p,form,mode);
+  const micro = regimeOf(p) === 'TT58', lastColumn = micro ? 3 : 4;
   const labels = form === 'B01' ? ['Số cuối năm','Số đầu năm'] : ['Năm nay','Năm trước'];
-  rows.push(['Chỉ tiêu','Mã số','Thuyết minh',...labels]);
+  rows.push(['Chỉ tiêu','Mã số',...(micro ? [] : ['Thuyết minh']),...labels]);
   const first = rows.length;
   let lastSection: string | undefined;
   for (const line of lines) {
@@ -92,15 +96,15 @@ function statementSheet(x: Spreadsheet, p: TT99Project, form: FormId, lines: Sta
       rows.push([line.section]);
       lastSection = line.section;
     }
-    rows.push([line.label, line.code, noteReference(form), excelAmount(line.current), excelAmount(line.prior)]);
+    rows.push([line.label, line.code, ...(micro ? [] : [noteReference(form,p)]), excelAmount(line.current), excelAmount(line.prior)]);
   }
   const afterData = rows.length;
   rows.push(...signatures(p));
-  const sheet = worksheet(x,rows,[70,23,24,25,31]);
-  applyHeading(sheet);
-  for (const row of [0,1]) (sheet['!merges'] ??= []).push({ s:{ r:row,c:1 }, e:{ r:row,c:4 } });
+  const sheet = worksheet(x,rows,micro ? [70,18,28,32] : [70,23,24,25,31]);
+  applyHeading(sheet,lastColumn);
+  for (const row of [0,1]) (sheet['!merges'] ??= []).push({ s:{ r:row,c:1 }, e:{ r:row,c:lastColumn } });
   for (let r = first; r < afterData; r++) {
-    for (const c of [3,4]) {
+    for (const c of [lastColumn-1,lastColumn]) {
       const cell = sheet[x.utils.encode_cell({r,c})];
       if (cell?.t === 'n') cell.z = numberFormat;
     }
@@ -148,7 +152,7 @@ function appendNotes(x: Spreadsheet, book: WorkBook, p: TT99Project, result: Ret
     const cell = sheet[x.utils.encode_cell({r,c})];
     if (cell?.t === 'n') cell.z = numberFormat;
   }
-  x.utils.book_append_sheet(book,sheet,'B09-DN');
+  x.utils.book_append_sheet(book,sheet,formName('B09',p));
 }
 
 export async function exportTT99Workbook(project: TT99Project, mode: ExportMode): Promise<ArrayBuffer> {
@@ -157,10 +161,25 @@ export async function exportTT99Workbook(project: TT99Project, mode: ExportMode)
   if (mode === 'final' && result.issues.length) throw new Error('Chưa thể xuất BCTC. ' + result.issues[0]);
   const x = XLSX;
   const book = x.utils.book_new();
+  const statementForms = activeForms(project);
   for (const form of statementForms) {
-    x.utils.book_append_sheet(book,statementSheet(x,project,form,result.forms[form],mode),form + '-DN');
+    x.utils.book_append_sheet(book,statementSheet(x,project,form,result.forms[form],mode),formName(form,project));
   }
-  appendNotes(x,book,project,result,mode);
+  if (regimeOf(project) !== 'TT58') appendNotes(x,book,project,result,mode);
+  if (requiresF01(project)) {
+    const rows: Cells = heading(project,'F01',mode);
+    rows.push(trialHeaders);
+    const safe = (value: string) => { try { return excelAmount(value); } catch { return value; } };
+    for (const row of project.trial) rows.push([row.account,row.accountName ?? null,...trialFields.map(field => safe(row[field]))]);
+    rows.push(['','Tổng cộng',...trialTotals(project.trial).map(excelAmount)],...signatures(project));
+    const sheet = worksheet(x,rows,[22,50,24,24,24,24,24,24]);
+    applyHeading(sheet,7);
+    for (let r = 9; r < 10 + project.trial.length; r++) for (let c = 2; c < 8; c++) {
+      const cell = sheet[x.utils.encode_cell({r,c})];
+      if (cell?.t === 'n') cell.z = numberFormat;
+    }
+    x.utils.book_append_sheet(book,sheet,formName('F01',project));
+  }
   if (mode === 'draft') {
     const checks: Cells = [['Đối chiếu trước khi xuất BCTC']];
     for (const issue of result.issues) appendLongRow(checks,[issue]);
@@ -194,24 +213,25 @@ export async function exportTT99Workbook(project: TT99Project, mode: ExportMode)
     }
   }
   book.Workbook = { Names: statementForms.map((name,index) => ({
-    Name:'_xlnm.Print_Titles', Sheet:index, Ref:"'" + name + "-DN'!$9:$9",
+    Name:'_xlnm.Print_Titles', Sheet:index, Ref:"'" + formName(name,project) + "'!$9:$9",
   })) };
   const bytes = x.write(book,{type:'array',bookType:'xlsx',compression:true}) as ArrayBuffer;
-  return mode === 'final' ? fitStatementPages(bytes) : bytes;
+  return mode === 'final' ? fitStatementPages(bytes,book.SheetNames.length) : bytes;
 }
 
-export async function createTT99Template(): Promise<ArrayBuffer> {
+export async function createTT99Template(options: RegimeOptions = {}): Promise<ArrayBuffer> {
   const x = XLSX;
   const book = x.utils.book_new();
   const guide: Cells = [
-    ['Nhập sổ lập BCTC riêng năm theo Thông tư 99/2025/TT-BTC'],
-    ['Phạm vi','Doanh nghiệp hoạt động liên tục. B03-DN dùng phương pháp trực tiếp. Đơn vị trình bày VND.'],
+    ['Nhập sổ lập BCTC riêng năm theo ' + REGIMES[regimeOf(options)].title],
+    ['Phạm vi','Doanh nghiệp hoạt động liên tục. Đơn vị VND. Các biểu: ' + activeForms(options).map(f => formName(f,options)).join(', ')],
+    ['Chế độ dữ liệu',regimeOf(options),options.balanceLayout ?? 'a'],
     ['Cách dùng','Giữ tiêu đề. Chỉ nạp bảng có dữ liệu. Có thể dùng một file Excel nhiều sheet hoặc CSV UTF-8 riêng theo từng bảng.'],
     ['Số tiền','Dùng số hoặc văn bản thập phân chuẩn, không có dấu nhóm nghìn. Nhập số dài dưới dạng văn bản để Excel giữ nguyên.'],
     ['Cân đối phát sinh','Mỗi dòng một tài khoản. Cung cấp đủ sáu số dư, phát sinh Nợ/Có. Chỉ lấy một cấp tài khoản cho mỗi khoản tiền.'],
     ['Phân loại B01','Có thể để trống mã B01 và cách lấy số dư để KySheet phân loại và đưa số dư cần xác minh vào danh sách duyệt.'],
     ['Chi tiết TK 131','Mỗi khách hàng và kỳ hạn có số dư riêng. Kỳ Hiện tại ứng với cuối năm; So sánh ứng với đầu năm.'],
-    ['Ví dụ TK 131','Khách A, Ngắn hạn, dư Nợ 100000000; khách B, Ngắn hạn, dư Có 30000000. B01 mã 131 và 312 tương ứng.'],
+    ['Ví dụ TK 131','Khách A, Ngắn hạn, dư Nợ 100000000; khách B, Ngắn hạn, dư Có 30000000. B01 mã ' + balanceRules(options).customers[0] + ' và ' + balanceRules(options).customers[2] + ' tương ứng.'],
     ['Nhật ký','Mỗi dòng mẫu là một cặp tài khoản đối ứng. Có thể để trống mã và dấu B02/B03. KySheet tự phân loại, giữ mã nhập sẵn và hiển thị nghiệp vụ cần duyệt.'],
     ['Sổ MISA','Có thể nhập trực tiếp bảng cân đối tài khoản, nhật ký chung đủ hai bên hoặc báo cáo phát sinh theo từng cặp định khoản. Chọn kỳ báo cáo trước khi nhập.'],
     ['Đối chiếu phát sinh','Khi nạp cả nhật ký năm nay và cân đối phát sinh, nhập đủ nhật ký để đối chiếu tổng phát sinh Nợ/Có từng tài khoản, kể cả bút toán kết chuyển.'],
@@ -219,17 +239,23 @@ export async function createTT99Template(): Promise<ArrayBuffer> {
     ['Căn cứ dòng tiền','Với bút toán dòng tiền không qua TK 111/112/113, điền dấu và giải thích chứng từ chứng minh khoản tương đương tiền hoặc thanh toán trực tiếp.'],
     ['Kỳ','Hiện tại hoặc So sánh. Với B02/B03, So sánh là năm trước. Mã B02/B03 như 01, 02 nhập ở dạng văn bản.'],
     ['Chỉ tiêu bổ sung','Nhập số từ tài liệu đã đối chiếu cho mã chi tiết chưa có nguồn. Ghi căn cứ, kể cả khi xác nhận số 0.'],
-    ['Thuyết minh','Nhập phần diễn giải và dán bảng chi tiết từ Excel trong mục B09-DN của ứng dụng.'],
-    ['Biểu mẫu gốc',TT99_REFERENCE], [], ['Biểu','Mã có thể nhập','Chỉ tiêu'],
+    ['Thuyết minh',regimeOf(options) === 'TT58' ? 'TT58 không có mẫu B09.' : 'Nhập phần diễn giải và bảng chi tiết trong ' + formName('B09',options) + '.'],
+    ['Biểu mẫu gốc',REGIMES[regimeOf(options)].reference], [], ['Biểu','Mã có thể nhập','Chỉ tiêu'],
   ];
-  const {forms} = evaluateTT99Project({...emptyTT99Project(),jointStock:true});
-  for (const form of statementForms) {
+  const {forms} = evaluateTT99Project({...emptyTT99Project(),jointStock:true,...options});
+  for (const form of activeForms(options)) {
     for (const row of forms[form]) if (!row.total) guide.push([form,row.code,row.label]);
   }
-  guide.push(['B01','411','Vốn góp của chủ sở hữu (doanh nghiệp ngoài loại hình cổ phần)']);
+  if (regimeOf(options) === 'TT99') guide.push(['B01','411','Vốn góp của chủ sở hữu (doanh nghiệp ngoài loại hình cổ phần)']);
   const guideSheet = worksheet(x,guide,[32,115,76]);
   x.utils.book_append_sheet(book,guideSheet,'Hướng dẫn');
-  for (const spec of Object.values(TT99_SHEETS)) {
+  if (regimeOf(options) === 'TT58') {
+    for (let i = guide.length - 1; i >= 0; i--) if (['Chi tiết TK 131','Ví dụ TK 131','Nhật ký','Dấu','Căn cứ dòng tiền','Sổ MISA'].includes(String(guide[i][0]))) guide.splice(i,1);
+    guide.push(['Sổ TT58','Đối chiếu sổ tiền, công nợ, hàng tồn kho, tài sản, vốn và doanh thu/chi phí; nhập số tổng hợp cùng căn cứ vào Chỉ tiêu bổ sung.']);
+    book.Sheets['Hướng dẫn'] = worksheet(x,guide,[32,115,76]);
+  }
+  for (const [key,spec] of Object.entries(TT99_SHEETS)) {
+    if (regimeOf(options) === 'TT58' && key !== 'lines') continue;
     x.utils.book_append_sheet(book,worksheet(x,[[...spec.headers]],spec.headers.map(h => Math.max(18,h.length+4))),spec.name);
   }
   return x.write(book,{type:'array',bookType:'xlsx',compression:true}) as ArrayBuffer;

@@ -484,3 +484,15 @@ Checklist ở mục này là mẫu gate cho từng lần đóng phase, không đ
 - [x] Source dashboard model, bounded query worker, account validation and old-client capability gate; multi-output transactional period replay.
 - [x] Separate responsive Designer with KPI, charts, summary/Pivot/text, grid reorder/resize, theme/presentation, shared filter and saved dashboards.
 - [ ] CI / merge / production smoke test. Cross-filter, free-form drag resize, dashboard export and direct Pivot editor remain future work.
+
+## Tiếp tục BCTC — 2026-12-09
+
+Nhánh `feature/bctc-tt58-tt99-tt133`. Chủ dự án yêu cầu merge vào `main` ngày 2026-12-10; kiểm tra CI trước khi merge. Trạng thái triển khai production theo dõi riêng.
+
+- [x] Tách bộ biểu/công thức, lựa chọn TT99/TT133/TT58; B01a/B01b và B03 tùy chọn TT133.
+- [x] Phân loại theo chế độ, kiểm tra dấu và đối chiếu; bỏ tái sử dụng mã khi đổi chế độ/mẫu.
+- [x] B09 theo chế độ, F01-DNN kèm tên tài khoản, Excel TT58 hai biểu/bốn cột và định dạng trang in theo số sheet thực tế.
+- [x] Hồ sơ v3, đọc hồ sơ cũ TT99, mẫu nhập gắn chế độ.
+- [x] Unit/integration 113/113 đạt; 13 kiểm thử BCTC mới đạt sau chỉnh quy tắc diễn giải. Production build và build local assets bản cuối đều đạt.
+- [ ] E2E BCTC: đã viết 2 kịch bản mới và cập nhật 4 kịch bản cũ. Lần đầu thiếu Chromium hệ thống. Đã tải được Chromium Playwright qua nguồn dự phòng; lần chạy tiếp bị môi trường từ chối socket (`socket() failed: Operation not permitted`) trước khi mở trang. Không tính là đã nghiệm thu UI.
+- [ ] Nghiệm thu với sổ thực đã duyệt; các giới hạn ghi tại `docs/bctc.md`.

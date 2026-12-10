@@ -1,7 +1,7 @@
 export type MisaPeriod = { start: string; end: string };
 export type MisaRole = 'trial' | 'journal';
 export const balanceFields = ['openingDebit', 'openingCredit', 'debit', 'credit', 'closingDebit', 'closingCredit'] as const;
-type Field = 'account' | 'debitAccount' | 'creditAccount' | 'opposite' | 'date' | 'voucher' | 'amount' |
+type Field = 'accountName' | 'account' | 'debitAccount' | 'creditAccount' | 'opposite' | 'date' | 'voucher' | 'amount' |
   'detailDescription' | 'description' | 'generalDescription' | 'branch' | 'voucherType' | 'currency' | typeof balanceFields[number];
 type Columns = Partial<Record<Field, number>>;
 export type MisaLayout = { role: MisaRole; header: number; endHeader: number; columns: Columns };
@@ -12,6 +12,7 @@ export function label(value: unknown): string {
 }
 
 const aliases: Record<Field, string[]> = {
+  accountName: ['ten tai khoan','ten tk'],
   account: ['tai khoan', 'so hieu tai khoan', 'so hieu tk', 'so tai khoan', 'tk', 'ma tai khoan', 'tk hach toan'],
   debitAccount: ['tk no', 'tai khoan no', 'so hieu tk no', 'ma tk no'],
   creditAccount: ['tk co', 'tai khoan co', 'so hieu tk co', 'ma tk co'],

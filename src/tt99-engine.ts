@@ -1,17 +1,12 @@
 import { decimalBound, fixedString, parseFixed } from './financial-decimal.ts';
-import { applicableDefinitions } from './tt99-forms.ts';
+import { activeForms, balanceBasis, balanceRules, cashOutflowCodes, formName, REGIMES, regimeOf, statementDefinitions } from './bctc-regimes.ts';
 import { isDirectLoanPayment } from './tt99-mapping.ts';
 import type { Definition } from './tt99-forms.ts';
 import type { FormId, PeriodKey, StatementReport, StatementRow, StatementsInput } from './tt99-types.ts';
 export type * from './tt99-types.ts';
 
-const forms: FormId[] = ['B01', 'B02', 'B03'];
 const periods: PeriodKey[] = ['current', 'prior'];
 const scale = 6;
-const contraAssets = new Set('122 124 126 136 142 153 216 223 226 229 235 238 242 264 266 415'.split(' '));
-const signedEquity = new Set(['412', '416', '417', '420a', '420b']);
-const outflows = new Set('02 03 04 05 07 21 23 25 32 34 35 36'.split(' '));
-const customerCodes = new Set(['131', '211', '312', '332']);
 const accountPattern = /^\d{3}[A-Za-z0-9./_-]{0,47}$/;
 type Origin = 'line' | 'trial' | 'customer' | 'journal';
 type Amount = { value: bigint; sources: string[]; origin: Origin };
@@ -68,6 +63,8 @@ const blankBalance = (): ControlBalance => ({ debit: 0n, credit: 0n });
 const net = (balance: ControlBalance) => balance.debit - balance.credit;
 
 function readTrial(input: StatementsInput, add: Add, issues: string[], pending: PendingMapping) {
+  const { contra: contraAssets, signed: signedEquity, customers } = balanceRules(input);
+  const customerCodes = new Set(customers);
   const trial = input.trial ?? [];
   const codes = new Set(trial.map(row => row.account.trim()));
   const seen = new Set<string>();
@@ -92,7 +89,7 @@ function readTrial(input: StatementsInput, add: Add, issues: string[], pending: 
       totals[key].debit += balance.debit;
       totals[key].credit += balance.credit;
     }
-    if (account.startsWith('131')) {
+    if (account.startsWith('131') && regimeOf(input) !== 'TT58') {
       if (row.b01) throw new Error('TK 131 phải lấy từ sổ chi tiết từng khách hàng và kỳ hạn.');
       hasCustomerControl = true;
       hasCustomerActivity ||= movement.debit !== 0n || movement.credit !== 0n;
@@ -106,8 +103,9 @@ function readTrial(input: StatementsInput, add: Add, issues: string[], pending: 
       if (!pending.B01?.has(row.source) && (opening.debit || opening.credit || closing.debit || closing.credit)) throw new Error('TK ' + account + ' còn số dư và chưa gán mã B01.');
       return;
     }
-    if (customerCodes.has(row.b01)) throw new Error('Sử dụng chi tiết công nợ để lập B01 mã ' + row.b01 + '.');
+    if (regimeOf(input) !== 'TT58' && customerCodes.has(row.b01)) throw new Error('Sử dụng chi tiết công nợ để lập B01 mã ' + row.b01 + '.');
     if (!row.basis || !['debit', 'credit', 'minusDebit', 'minusCredit'].includes(row.basis)) throw new Error('Cần chọn căn cứ số dư Nợ/Có cho TK ' + account + '.');
+    if (row.basis !== balanceBasis(row.b01, input)) throw new Error('Cách lấy số dư không phù hợp với B01 mã ' + row.b01 + '.');
     for (const [period, balance] of [['current', closing], ['prior', opening]] as const) {
       if (balance.debit && balance.credit) throw new Error('TK ' + account + ' có số dư cả hai bên, cần tách chi tiết để phân loại.');
       let amount = net(balance);
@@ -126,6 +124,11 @@ function readTrial(input: StatementsInput, add: Add, issues: string[], pending: 
 }
 
 function readCustomers(input: StatementsInput, add: Add, issues: string[], control: ReturnType<typeof readTrial>) {
+  if (regimeOf(input) === 'TT58') {
+    if (input.receivables.length) issues.push('TT58: nhập số dư công nợ đã đối chiếu sổ chi tiết vào chỉ tiêu B01; không sử dụng bảng TK 131 của TT99/TT133.');
+    return;
+  }
+  const [shortDebit, longDebit, shortCredit, longCredit] = balanceRules(input).customers;
   type CustomerGroup = { period: PeriodKey; term: 'short' | 'long'; customer: string; value: bigint; sources: string[] };
   const groups = new Map<string, CustomerGroup>();
   const sums = { current: blankBalance(), prior: blankBalance() };
@@ -146,7 +149,7 @@ function readCustomers(input: StatementsInput, add: Add, issues: string[], contr
     const balance = sums[group.period];
     const amount = asset ? group.value : -group.value;
     balance[asset ? 'debit' : 'credit'] += amount;
-    const code = group.term === 'short' ? (asset ? '131' : '312') : (asset ? '211' : '332');
+    const code = group.term === 'short' ? (asset ? shortDebit : shortCredit) : (asset ? longDebit : longCredit);
     add('B01', code, group.period, amount, group.sources.map(ref => group.customer + ' · ' + ref), 'customer');
   }
   for (const period of periods) {
@@ -162,6 +165,7 @@ function readCustomers(input: StatementsInput, add: Add, issues: string[], contr
 }
 
 function readJournal(input: StatementsInput, add: Add, issues: string[], pending: PendingMapping) {
+  const regime = regimeOf(input), hasCashFlow = activeForms(input).includes('B03');
   const priorStart = precedingYear(input.start);
   const priorEnd = calendarDate(input.start)
     ? new Date(Date.parse(input.start + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10)
@@ -193,17 +197,22 @@ function readJournal(input: StatementsInput, add: Add, issues: string[], pending
     }
     const ref = [row.source, row.date, row.voucher, row.description, 'Nợ ' + debit + '/Có ' + credit].filter(Boolean).join(' · ');
     const closing = debit.startsWith('911') || credit.startsWith('911');
-    if (!row.b02 && !closing && !pending.B02?.has(row.source) && (/^[5-8]/.test(debit) || /^[5-8]/.test(credit))) {
+    if (!row.b02 && !closing && !pending.B02?.has(row.source) && (regime === 'TT58' || /^[5-8]/.test(debit) || /^[5-8]/.test(credit))) {
       issues.push(ref + ' — Chưa phân loại B02; gán mã chỉ tiêu hoặc đánh dấu đã loại trừ.');
     }
     if (row.b02 && row.b02 !== 'skip') {
       if (closing) throw new Error('Loại bút toán kết chuyển TK 911 khi đã phân loại phát sinh B02.');
-      if (row.b02 === '70' || row.b02 === '71') throw new Error('Lãi trên cổ phiếu cần bảng tính bổ sung.');
+      if (regime === 'TT99' && (row.b02 === '70' || row.b02 === '71')) throw new Error('Lãi trên cổ phiếu cần bảng tính bổ sung.');
       if (row.b02Sign !== undefined && row.b02Sign !== 1 && row.b02Sign !== -1) throw new Error('Dấu số liệu B02 không hợp lệ.');
       const value = row.b02Sign === -1 ? -amount : amount;
       const evidence = row.b02Evidence ? ref + ' · ' + row.b02Evidence : ref;
       add('B02', row.b02, row.period, value, evidence, 'journal');
-      if (row.b02 === '24') add('B02', '23', row.period, value, evidence, 'journal');
+      if (regime === 'TT99' && row.b02 === '24') add('B02', '23', row.period, value, evidence, 'journal');
+      if (regime === 'TT133' && row.b02 === '23') add('B02', '22', row.period, value, evidence, 'journal');
+    }
+    if (!hasCashFlow) {
+      if (row.b03 && row.b03 !== 'skip') issues.push(ref + ' — Hồ sơ không lập B03 nhưng có mã dòng tiền.');
+      return;
     }
     const cashDebit = /^11[123]/.test(debit), cashCredit = /^11[123]/.test(credit);
     if (row.b03LoanReceipt && (!isDirectLoanPayment(debit, credit) || !['02', '21'].includes(row.b03 ?? '') ||
@@ -238,6 +247,9 @@ function readJournal(input: StatementsInput, add: Add, issues: string[], pending
 
 export function buildStatements(input: StatementsInput, pending: PendingMapping = {}): StatementReport {
   const issues: string[] = [];
+  const regime = regimeOf(input), rules = balanceRules(input), forms = activeForms(input);
+  const { contra: contraAssets, signed: signedEquity } = rules;
+  const outflows = cashOutflowCodes(input);
   if (!calendarDate(input.start) || !calendarDate(input.end) || input.start > input.end) {
     issues.push('Ngày bắt đầu hoặc kết thúc kỳ báo cáo không hợp lệ.');
   } else {
@@ -246,8 +258,9 @@ export function buildStatements(input: StatementsInput, pending: PendingMapping 
     const months = monthIndex(input.end) - monthIndex(input.start);
     if (months > 15 || (months === 15 && input.end.slice(8) >= input.start.slice(8))) issues.push('Kỳ lập BCTC năm không được vượt quá 15 tháng.');
   }
-  if (input.start < '2026-01-01') issues.push('TT99 áp dụng cho năm tài chính bắt đầu từ ngày 01/01/2026.');
-  const definitions = new Map(forms.map(form => [form, new Map(applicableDefinitions(form, input.jointStock === true).map(def => [def.code, def]))]));
+  if (!REGIMES[regime]) throw new Error('Chế độ kế toán không hợp lệ.');
+  if (input.start < REGIMES[regime].effective) issues.push(regime + ' áp dụng cho năm tài chính bắt đầu từ ngày ' + REGIMES[regime].effective.split('-').reverse().join('/') + '.');
+  const definitions = new Map(forms.map(form => [form, new Map(statementDefinitions(form, input).map(def => [def.code, def]))]));
   const values = new Map<string, Amount>();
   const keyOf = (form: FormId, code: string, period: PeriodKey) => form + '/' + code + '/' + period;
   const add: Add = (form, code, period, amount, source, origin) => {
@@ -276,7 +289,7 @@ export function buildStatements(input: StatementsInput, pending: PendingMapping 
     if (form === 'B03' && !values.has(keyOf('B03','60','current'))) {
       const openingCash = result.forms.B01.find(row => row.code === '110')?.prior;
       if (openingCash != null) {
-        add('B03','60','current',parseFixed(openingCash,scale),'B01-DN · mã 110 · Số đầu năm','line');
+        add('B03','60','current',parseFixed(openingCash,scale),formName('B01',input) + ' · mã 110 · Số đầu năm','line');
       }
     }
     const calculated = new Map<string, bigint | null>();
@@ -328,14 +341,18 @@ export function buildStatements(input: StatementsInput, pending: PendingMapping 
     }
     for (const period of periods) if (missing[period].length) issues.push(form + ' ' + periodLabel(form, period) + ' cần bổ sung hoặc xác nhận không phát sinh: ' + missing[period].join(', ') + '.');
   }
-  const get = (form: FormId, code: string, period: PeriodKey) => result.forms[form].find(row => row.code === code)![period];
+  const get = (form: FormId, code: string, period: PeriodKey) => result.forms[form].find(row => row.code === code)?.[period] ?? null;
   const check = (left: string | null, right: string | null, message: string) => {
     if (left !== null && right !== null && left !== right) issues.push(message + ' (' + left + ' ≠ ' + right + ').');
   };
   for (const period of periods) {
-    check(get('B01', '280', period), get('B01', '440', period), 'B01 tổng tài sản và tổng nguồn vốn lệch ' + periodLabel('B01', period));
-    check(get('B03', '70', period), get('B01', '110', period), 'Tiền cuối kỳ B03 mã 70 lệch B01 mã 110 ' + periodLabel('B03', period));
+    check(get('B01', rules.assets, period), get('B01', rules.funding, period), 'B01 tổng tài sản và tổng nguồn vốn lệch ' + periodLabel('B01', period));
+    if (forms.includes('B03')) check(get('B03', '70', period), get('B01', rules.cash, period), 'Tiền cuối kỳ B03 mã 70 lệch B01 mã 110 ' + periodLabel('B03', period));
   }
-  check(get('B03', '60', 'current'), get('B01', '110', 'prior'), 'Tiền đầu kỳ B03 mã 60 lệch B01 mã 110 đầu năm');
+  if (regime === 'TT133') for (const period of periods) {
+    const total = get('B02','22',period), interest = get('B02','23',period);
+    if (total !== null && interest !== null && parseFixed(interest,scale) > parseFixed(total,scale)) issues.push('B02 chi phí lãi vay mã 23 vượt chi phí tài chính mã 22 ' + periodLabel('B02',period) + '.');
+  }
+  if (forms.includes('B03')) check(get('B03', '60', 'current'), get('B01', rules.cash, 'prior'), 'Tiền đầu kỳ B03 mã 60 lệch B01 mã 110 đầu năm');
   return result;
 }

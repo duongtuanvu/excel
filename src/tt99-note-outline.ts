@@ -1,3 +1,5 @@
+import { regimeOf } from './bctc-regimes.ts';
+import type { RegimeOptions } from './tt99-types.ts';
 // Editable headings for the preparer; calculated balances are displayed separately.
 // Numbering follows the annual B09-DN in Appendix IV, including the jump from V to VII.
 const blank = '⟦…⟧';
@@ -34,8 +36,18 @@ const outlines: Record<string, string[]> = {
   X: ['Tên và nội dung chỉ tiêu sửa đổi hoặc bổ sung, lý do và căn cứ áp dụng'],
 };
 
-export function noteOutline(id: string): string {
-  return (outlines[id] ?? []).map((label,i) => (i + 1) + '. ' + label + '\n' + blank).join('\n\n');
+export function noteOutline(id: string, options: RegimeOptions = {}): string {
+  const tt133: Record<string,string[]> = {
+    I: ['Hình thức sở hữu vốn','Lĩnh vực và ngành nghề kinh doanh','Chu kỳ kinh doanh','Đặc điểm trong năm ảnh hưởng đến BCTC','Khả năng so sánh số liệu'],
+    II: outlines.II, III: outlines.III,
+    IV: ['Tỷ giá và chuyển đổi BCTC','Tiền và tương đương tiền','Đầu tư tài chính','Nợ phải thu','Hàng tồn kho','TSCĐ, thuê tài chính và BĐSĐT','Nợ phải trả','Chi phí đi vay','Vốn chủ sở hữu','Doanh thu','Chi phí'],
+    V: ['Tiền và tương đương tiền','Đầu tư tài chính','Phải thu khách hàng','Hàng tồn kho','Tăng, giảm TSCĐ','Tăng, giảm BĐSĐT','Xây dựng cơ bản dở dang','Tài sản khác','Phải trả người bán','Thuế và các khoản phải nộp Nhà nước','Vay và nợ thuê tài chính','Phải trả khác','Vốn chủ sở hữu','Các khoản ngoài báo cáo','Các bên liên quan','Giải trình bổ sung'],
+    VI: ['Doanh thu','Giảm trừ doanh thu','Giá vốn','Doanh thu tài chính','Chi phí tài chính','Chi phí quản lý kinh doanh','Thu nhập khác','Chi phí khác','Chi phí thuế TNDN'],
+    VII: ['Giá trị tiền và tương đương tiền bị hạn chế sử dụng','Lý do hạn chế'],
+    VIII: ['Nợ tiềm tàng, cam kết','Sự kiện sau ngày kết thúc kỳ','Thông tin khác'],
+  };
+  const selected = regimeOf(options) === 'TT133' ? tt133 : regimeOf(options) === 'TT58' ? {} : outlines;
+  return (selected[id] ?? []).map((label,i) => (i + 1) + '. ' + label + '\n' + blank).join('\n\n');
 }
 
 export function noteTextReady(text: string): boolean {

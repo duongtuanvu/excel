@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { FORM_DEFINITIONS } from './tt99-forms';
+import { formName, statementDefinitions } from './bctc-regimes';
 import { mappingDecisionValid } from './tt99-mapping';
 import type { MappingDecision, MappingGroup } from './tt99-mapping';
 import { UiIcon } from './UiIcons';
@@ -13,8 +13,8 @@ const bases = {
 };
 
 function decisionLabel(group: MappingGroup, code: string) {
-  if (code === 'skip') return 'Loại khỏi ' + group.form + '-DN';
-  const target = FORM_DEFINITIONS[group.form].find(line => line.code === code);
+  if (code === 'skip') return 'Loại khỏi ' + formName(group.form,group);
+  const target = statementDefinitions(group.form,{...group,jointStock:true}).find(line => line.code === code);
   return target ? code + ' · ' + target.label : code;
 }
 
@@ -43,7 +43,7 @@ function DecisionForm({group, existing, oneRow, onSave, onRemove}: {
   return <form className="tt-decision" onSubmit={submit}>
     <label className="field tt-target"><span>Chỉ tiêu báo cáo</span>
       <select value={code} required onChange={e => setCode(e.target.value)}>
-        <option value="">Chọn chỉ tiêu {group.form}-DN</option>
+        <option value="">Chọn chỉ tiêu {formName(group.form,group)}</option>
         {group.choices.map(choice => <option key={choice} value={choice}>{decisionLabel(group, choice)}</option>)}
       </select>
     </label>
@@ -129,11 +129,11 @@ export default function TT99MappingReview({automatic, groups, decisions, onDecis
       {visible.slice(0, limit).map(group => <div className="tt-mapping-group" key={group.key}>
         <button type="button" className="tt-group-toggle" aria-expanded={expanded === group.key} onClick={() => setExpanded(expanded === group.key ? null : group.key)}>
           <UiIcon name={expanded === group.key ? 'chevronDown' : 'chevronRight'} size={16}/>
-          <span><b>{group.form}-DN</b> · {group.label}{group.period && (group.period === 'current' ? ' · Năm nay' : ' · Năm trước')}</span><small>{number.format(group.count)} dòng</small>
+          <span><b>{formName(group.form,group)}</b> · {group.label}{group.period && (group.period === 'current' ? ' · Năm nay' : ' · Năm trước')}</span><small>{number.format(group.count)} dòng</small>
         </button>
         {expanded === group.key && <GroupDetail group={group} decisions={decisions} onDecision={(key, decision) => {
           onDecision(key, decision);
-          setNotice((decision ? 'Đã lưu phân loại' : 'Đã hủy duyệt') + ' · ' + group.form + '-DN · ' + group.label + '.');
+          setNotice((decision ? 'Đã lưu phân loại' : 'Đã hủy duyệt') + ' · ' + formName(group.form,group) + ' · ' + group.label + '.');
         }}/>}
       </div>)}
       {visible.length > limit && <button className="button small tt-show-more" type="button" onClick={() => setLimit(limit + 25)}>Xem thêm nhóm ({number.format(visible.length - limit)})</button>}
