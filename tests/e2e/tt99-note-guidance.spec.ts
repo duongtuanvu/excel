@@ -16,7 +16,9 @@ test('B09 guides remain visible while editing and examples never enter disclosur
   await expect(note.getByText('Ví dụ minh họa · thay bằng thông tin thực tế', {exact:true})).toBeVisible();
   await expect(reviewed).toBeDisabled();
   await note.getByRole('button', {name:'Hướng dẫn từng nội dung (9)', exact:true}).click();
-  await expect(note.getByText('Giấy chứng nhận đăng ký doanh nghiệp, điều lệ và sổ thành viên/cổ đông.', {exact:true})).toBeVisible();
+  const ownershipHelp = note.locator('.tt-note-help-items li').first();
+  await expect(ownershipHelp).toBeVisible();
+  await expect(ownershipHelp).toContainText('Nguồn kiểm tra: Giấy chứng nhận đăng ký doanh nghiệp, điều lệ và sổ thành viên/cổ đông.');
   await note.getByRole('button', {name:'Chèn khung thuyết minh', exact:true}).click();
   await expect(note.getByRole('status')).toContainText('Còn 9 chỗ');
   await expect(reviewed).toBeDisabled();
