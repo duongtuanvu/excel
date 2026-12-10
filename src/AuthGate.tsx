@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import App from './App';
+import App, { FooterContact } from './App';
 import { UiIcon } from './UiIcons';
 import type { AccountSnapshot, AccountSettings } from './account-model';
 import { AccountError, checkSession, endSession, loadSession, putSettings } from './account-api';
@@ -75,7 +75,7 @@ function LoginScreen({ gate, retry }: { gate: Exclude<Gate, {type:'ready'}>; ret
         </>}
         <p className="auth-privacy">KySheet lưu email, hồ sơ, mẫu, cấu trúc nguồn và cấu hình đã lưu trong tài khoản. Tên cột và giá trị bộ lọc có thể chứa thông tin nhạy cảm. Không lưu mật khẩu Google hoặc workbook trên server.</p>
       </div>
-      <footer>KySheet · Private report workspace<nav className="public-links" aria-label="Thông tin KySheet"><a href="/about/" target="_blank" rel="noopener noreferrer">Giới thiệu</a><a href="/privacy/" target="_blank" rel="noopener noreferrer">Quyền riêng tư</a><a href="/terms/" target="_blank" rel="noopener noreferrer">Điều khoản</a></nav></footer>
+      <footer>KySheet · Private report workspace<nav className="public-links" aria-label="Thông tin KySheet"><a href="/about/" target="_blank" rel="noopener noreferrer">Giới thiệu</a><a href="/privacy/" target="_blank" rel="noopener noreferrer">Quyền riêng tư</a><a href="/terms/" target="_blank" rel="noopener noreferrer">Điều khoản</a></nav><div style={{marginTop:10}}><FooterContact/></div></footer>
     </section>
   </main>;
 }
