@@ -266,7 +266,7 @@ export default function TT99Panel() {
   }
   function load(next: TT99Project, restored: boolean, message: string) {
     setProject(next);setDirty(!restored);setNotice(message);setError('');setPending(null);
-    setForm('B01');setSourceVersion(v => v + 1);
+    setSourceVersion(v => v + 1);
   }
   async function run(task: () => Promise<void>) {
     if (running.current) return;
@@ -379,11 +379,11 @@ export default function TT99Panel() {
       <aside className="tt-sidebar">
         <section className="tt-card tt-settings" aria-labelledby="tt-company">
           <h2 id="tt-company"><UiIcon name="calendar" size={17}/>Doanh nghiệp và kỳ báo cáo</h2>
-          <label className="field"><span>Chế độ kế toán</span><select value={selectedRegime} onChange={e => changeRegime({regime:e.target.value as AccountingRegime,balanceLayout:'a',includeCashFlow:false,taxSubmission:true})}>
+          <label className="field"><span>Chế độ kế toán</span><select aria-label="Chế độ kế toán" value={selectedRegime} onChange={e => changeRegime({regime:e.target.value as AccountingRegime,balanceLayout:'a',includeCashFlow:false,taxSubmission:true})}>
             {Object.entries(REGIMES).map(([id,meta]) => <option key={id} value={id}>{meta.title}</option>)}
           </select></label>
           {selectedRegime === 'TT133' && <>
-            <label className="field"><span>Mẫu báo cáo tình hình tài chính</span><select value={balanceLayout ?? 'a'} onChange={e => changeRegime({balanceLayout:e.target.value as 'a'|'b'})}>
+            <label className="field"><span>Mẫu báo cáo tình hình tài chính</span><select aria-label="Mẫu báo cáo tình hình tài chính" value={balanceLayout ?? 'a'} onChange={e => changeRegime({balanceLayout:e.target.value as 'a'|'b'})}>
               <option value="a">B01a-DNN · Theo tính thanh khoản</option><option value="b">B01b-DNN · Ngắn hạn / dài hạn</option>
             </select></label>
             <label className="tt-check"><input type="checkbox" checked={Boolean(includeCashFlow)} onChange={e => changeCashFlow(e.target.checked)}/> Lập B03-DNN (tùy chọn)</label>

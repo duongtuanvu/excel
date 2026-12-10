@@ -494,5 +494,5 @@ Nhánh `feature/bctc-tt58-tt99-tt133`. Chủ dự án yêu cầu merge vào `mai
 - [x] B09 theo chế độ, F01-DNN kèm tên tài khoản, Excel TT58 hai biểu/bốn cột và định dạng trang in theo số sheet thực tế.
 - [x] Hồ sơ v3, đọc hồ sơ cũ TT99, mẫu nhập gắn chế độ.
 - [x] Unit/integration 113/113 đạt; 13 kiểm thử BCTC mới đạt sau chỉnh quy tắc diễn giải. Production build và build local assets bản cuối đều đạt.
-- [ ] E2E BCTC: đã viết 2 kịch bản mới và cập nhật 4 kịch bản cũ. Lần đầu thiếu Chromium hệ thống. Đã tải được Chromium Playwright qua nguồn dự phòng; lần chạy tiếp bị môi trường từ chối socket (`socket() failed: Operation not permitted`) trước khi mở trang. Không tính là đã nghiệm thu UI.
+- [ ] E2E: CI PR #2, run 48438221648 đã chạy 32 kịch bản: 29 đạt, 3 lỗi. Đã sửa tên truy cập cho bộ chọn thông tư và giữ biểu đang xem khi nhập lại sổ; chờ kết quả CI trên bản sửa. Local Chromium vẫn bị giới hạn socket.
 - [ ] Nghiệm thu với sổ thực đã duyệt; các giới hạn ghi tại `docs/bctc.md`.
