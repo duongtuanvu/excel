@@ -37,7 +37,7 @@ function decimal(value: unknown): bigint {
   throw new Error('Số tiền Nợ/Có không hợp lệ: “' + text(value).slice(0, 60) + '”. Hãy xuất số không âm bằng đồng tiền hạch toán.');
 }
 
-function getPeriod(date: string, options?: MisaPeriod): PeriodKey {
+export function getPeriod(date: string, options?: MisaPeriod): PeriodKey {
   if (!options) throw new Error('Chọn kỳ báo cáo trước khi nhập nhật ký chưa có cột Kỳ.');
   if (date >= options.start && date <= options.end) return 'current';
   let priorStart = (Number(options.start.slice(0, 4)) - 1) + options.start.slice(4);
@@ -81,7 +81,7 @@ function checkMetadata(rows: unknown[][], role: MisaLayout['role'], converted: b
   }
 }
 
-function leafBalances(rows: TrialRow[]): TrialRow[] {
+export function leafBalances(rows: TrialRow[]): TrialRow[] {
   const byAccount = new Map<string, TrialRow>();
   for (const row of rows) {
     if (byAccount.has(row.account)) throw new Error(row.source + ' — Trùng tài khoản ' + row.account + '.');
