@@ -99,6 +99,13 @@ function Pager({ page, total, onChange, disabled = false }: { page: number; tota
   </div></div>;
 }
 
+export function FooterContact() {
+  return <a href="https://zalo.me/0936831312" target="_blank" rel="noopener noreferrer" aria-label="Liên hệ Dương Tuấn Vũ qua Zalo, 0936831312" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',flexWrap:'wrap',gap:6,color:'#0068ff',fontWeight:600,textDecoration:'none',fontSize:12,lineHeight:1.5,maxWidth:'100%'}}>
+    <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true" focusable="false" style={{flexShrink:0}}><rect width="32" height="32" rx="8" fill="#0068ff"/><path d="M7 6h18a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H14l-6 4 1-4H7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3Z" fill="#fff"/><text x="16" y="18.8" fontSize="9" fontWeight="700" fontFamily="Arial,sans-serif" textAnchor="middle" fill="#0068ff">Zalo</text></svg>
+    <span>Dương Tuấn Vũ</span><span>·</span><span style={{whiteSpace:'nowrap'}}>0936831312</span>
+  </a>;
+}
+
 export default function App({ session, saveSettings, refreshSettings, logout, saving }: {
   session: AccountSnapshot;
   saveSettings: (settings: AccountSettings) => Promise<void>;
@@ -604,9 +611,10 @@ export default function App({ session, saveSettings, refreshSettings, logout, sa
             {source&&<ProfilePanel key={'profile:'+source.id+':'+source.revision} source={source} disabled={locked} onProfile={loadProfile} onDistribution={loadDistribution}/>}
           </div>
         </div>}
-        <footer className="footer"><span>KySheet · React + DuckDB-Wasm</span><span>Cấu hình theo tài khoản · Xử lý Excel local</span><nav className="public-links" aria-label="Thông tin KySheet"><a href="/about/" target="_blank" rel="noopener noreferrer">Giới thiệu</a><a href="/privacy/" target="_blank" rel="noopener noreferrer">Quyền riêng tư</a><a href="/terms/" target="_blank" rel="noopener noreferrer">Điều khoản</a></nav></footer>
+        <footer className="footer"><span>KySheet · React + DuckDB-Wasm</span><span>Cấu hình theo tài khoản · Xử lý Excel local</span><nav className="public-links" aria-label="Thông tin KySheet"><a href="/about/" target="_blank" rel="noopener noreferrer">Giới thiệu</a><a href="/privacy/" target="_blank" rel="noopener noreferrer">Quyền riêng tư</a><a href="/terms/" target="_blank" rel="noopener noreferrer">Điều khoản</a></nav><FooterContact/></footer>
       </main>
     </div>}
     </div>
+    {(tt99Open || dashboardOpen) && <footer className="footer" style={{justifyContent:'center',padding:'12px 16px'}}><FooterContact/></footer>}
   </div>;
 }
