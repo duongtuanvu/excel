@@ -120,6 +120,19 @@
 .tt-note-body { padding-bottom: 15px; }
 .tt-note-body textarea { resize: vertical; }
 .tt-notes a { color: var(--green); }
+.tt-note-help { min-width: 0; padding: 13px; background: var(--surface-subtle); border: 1px solid var(--line); border-radius: 7px; display: grid; gap: 9px; }
+.tt-note-help p, .tt-note-review-hint { margin: 0; }
+.tt-note-help strong { color: var(--ink-2); }
+.tt-note-help > button { justify-self: start; white-space: normal; text-align: left; }
+.tt-note-help-items { margin: 0; padding-left: 22px; display: grid; gap: 12px; font-size: .8rem; line-height: 1.55; }
+.tt-note-help-items[hidden] { display: none; }
+.tt-note-help-items li { padding-left: 3px; overflow-wrap: anywhere; }
+.tt-note-help-items p { margin-top: 3px; }
+.tt-note-example { min-width: 0; margin: 0; padding: 10px; background: var(--surface); border-left: 3px solid var(--line-strong); }
+.tt-note-example figcaption { color: var(--green); font-size: .76rem; font-weight: 650; margin-bottom: 6px; }
+.tt-note-example pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .8rem; line-height: 1.55; color: var(--ink-2); tab-size: 4; }
+.tt-notes textarea::placeholder { color: var(--muted); opacity: 1; }
+.tt-note-body caption { padding: 7px 0; text-align: left; font-size: .77rem; line-height: 1.5; color: var(--muted); }
 .tt-message, .tt-pending { padding: 10px 13px; margin-bottom: 12px; border-radius: 7px; font-size: .82rem; overflow-wrap: anywhere; }
 .tt-message { display: flex; align-items: center; gap: 8px; background: var(--soft); color: var(--green); }
 .tt-message.tt-danger { background: var(--danger-bg); color: var(--danger); }

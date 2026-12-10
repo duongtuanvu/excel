@@ -5,6 +5,9 @@
   "compatibility_date": "2026-11-26",
   "workers_dev": false,
   "keep_vars": true,
+  // Configure staging D1/OAuth resources here for authenticated branch previews.
+  // Preview settings are separate from the production bindings below.
+  "previews": {},
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

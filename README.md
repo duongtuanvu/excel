@@ -41,14 +41,19 @@ Vite dev/preview đơn thuần không có Workers API; màn hình auth sẽ khô
 | Production branch | main |
 | Worker name | excel |
 | Domain hiện tại (quản lý trên Dashboard) | https://excel.linhsumi.io.vn |
-| Build command | bun run build |
+| Build command | npm run build |
 | Deploy command | npx wrangler deploy |
+| Preview command | npx wrangler preview |
 | Root directory | / |
 | D1 binding | DB |
 | Database name | kysheet |
 | APP_ORIGIN | https://excel.linhsumi.io.vn |
 
 `wrangler.jsonc` có Worker entry `worker/index.ts`, assets `./dist`, binding ASSETS, selective routing `/api/*`. Không dùng lệnh deploy chỉ có --assets. `keep_vars: true` giữ biến Dashboard khi deploy; không đưa secrets vào GitHub. `workers_dev: false` và không khai báo routes để tiếp tục quản lý custom domain trên Dashboard. Kiểm tra lại Domains sau deployment. Tắt non-production branch builds sử dụng cấu hình production; staging dùng Worker, D1, OAuth client/callback và Wrangler config riêng từ `wrangler.auth.jsonc.example`.
+
+Workers Builds dùng phiên bản Wrangler trong `package.json`. Dự án ghim Wrangler `4.135.0` cùng lockfile để hỗ trợ lệnh Preview hiện tại; CI kiểm tra `wrangler preview --help` trước khi build. Tham khảo [yêu cầu phiên bản của Cloudflare](https://developers.cloudflare.com/workers/ci-cd/builds/troubleshoot/#pull-request-comment-shows-no-preview-url). Lệnh Preview dành cho nhánh thử nghiệm; lệnh deploy production vẫn là `npx wrangler deploy`.
+
+Khối `previews` hiện để trống, không cấp D1/OAuth production cho bản thử nghiệm. Để đăng nhập và test đầy đủ trên Preview, cần điền D1 thử nghiệm, APP_ORIGIN và cấu hình OAuth tương ứng trong Previews Base/khối `previews`. Build thành công chưa xác nhận các tài nguyên thử nghiệm này đã sẵn sàng. Xem [cấu hình Preview](https://developers.cloudflare.com/workers/previews/configuration/).
 
 ### Google OAuth
 
