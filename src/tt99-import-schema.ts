@@ -1,6 +1,7 @@
 import type { StatementsInput } from './tt99-types.ts';
 
 export type TT99Sources = Partial<Pick<StatementsInput, 'trial' | 'journal' | 'receivables' | 'lines'>>;
+export type TT99SourceRole = keyof TT99Sources;
 export const TT99_SHEETS = {
   trial: {
     name: 'Cân đối phát sinh',

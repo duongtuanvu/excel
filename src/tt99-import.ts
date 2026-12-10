@@ -56,7 +56,7 @@ function statementCode(code: string, form: string): string {
   return (form === 'B02' || form === 'B03') && /^[1-9]$/.test(code) ? '0' + code : code;
 }
 
-function addRow(out: TT99Sources, role: Role, read: RowReader, ref: string) {
+export function appendTT99SourceRow(out: TT99Sources, role: Role, read: RowReader, ref: string) {
   if (role === 'trial') {
     const b01 = read('Mã B01', true), method = read('Cách lấy số dư', true);
     const basis = bases[normalize(method)];
@@ -95,6 +95,10 @@ function addRow(out: TT99Sources, role: Role, read: RowReader, ref: string) {
 /** The caller replaces only the roles present in a successfully parsed file. */
 export function readTT99Upload(name: string, bytes: ArrayBuffer, options?: MisaPeriod & RegimeOptions): { sources: TT99Sources; nativeRoles: MisaRole[] } {
   const book = readSourceWorkbook(name, bytes);
+  return readTT99Workbook(name, book, options);
+}
+
+export function readTT99Workbook(name: string, book: XLSX.WorkBook, options?: MisaPeriod & RegimeOptions): { sources: TT99Sources; nativeRoles: MisaRole[] } {
   if (book.SheetNames.length > 32) throw new Error('Workbook vượt giới hạn 32 sheet.');
   const out: TT99Sources = {};
   const nativeRoles: MisaRole[] = [];
@@ -162,7 +166,7 @@ export function readTT99Upload(name: string, bytes: ArrayBuffer, options?: MisaP
         if (value.length > LIMITS.textLength) throw new Error(header + ' vượt giới hạn độ dài.');
         return value;
       };
-      try { addRow(out, role, read, ref); }
+      try { appendTT99SourceRow(out, role, read, ref); }
       catch (error) { throw new Error(ref + ' — ' + (error instanceof Error ? error.message : String(error))); }
     }
   }

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import * as XLSX from 'xlsx';
 import { test, expect } from './account-fixture';
+import { reviewLedgerImport } from './import-helper';
 import { applicableDefinitions } from '../../src/tt99-forms';
 import { TT99_SHEETS } from '../../src/tt99-import-schema';
 import type { FormId } from '../../src/tt99-types';
@@ -23,6 +24,7 @@ test('MISA journal needs one supplier review for two payments and preserves the 
   await page.getByLabel('Nhập sổ kế toán').setInputFiles({
     name:'nhat-ky-MISA.xlsx', mimeType, buffer:XLSX.write(book, {type:'buffer', bookType:'xlsx'}),
   });
+  await reviewLedgerImport(page);
   const review = page.getByRole('region', {name:'Phân loại sổ kế toán'});
   const group = review.getByRole('button', {name:/B03-DN.*331.*2 dòng/});
   await group.click();
@@ -122,6 +124,7 @@ test('TT99: use the template, trace 131/312, retain exact statements and restore
   await page.getByLabel('Ngày kết thúc năm tài chính').fill('2026-12-31');
   const file = page.getByLabel('Nhập sổ kế toán');
   await file.setInputFiles({name:'so-da-chot.xlsx',mimeType,buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx'})});
+  await reviewLedgerImport(page);
   const row = (code: string) => page.locator('tr[data-code="' + code + '"]');
   await expect(row('131')).toContainText('100.000.000');
   await expect(row('312')).toContainText('30.000.000');

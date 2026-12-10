@@ -5,7 +5,10 @@ import type { ChangeEvent, FormEvent, KeyboardEvent } from 'react';
 import { UiIcon } from './UiIcons';
 import { ErrorMessage } from './ErrorText';
 import { parseFixed } from './financial-decimal';
-import { parseTT99Upload } from './tt99-import';
+import { LIMITS } from './model';
+import { openImportBook } from './bctc-import-model';
+import type { ImportBook, ImportCheck } from './bctc-import-model';
+import BCTCImportWizard from './BCTCImportWizard';
 import { buildMappedStatements, reconfigureProject } from './tt99-project';
 import { mapAccountingSources } from './tt99-mapping';
 import type { MappingDecision } from './tt99-mapping';
@@ -312,7 +315,7 @@ function IssueList({issues}: {issues: string[]}) {
   </details>;
 }
 
-export default function TT99Panel() {
+export default function TT99Panel({accountId}: {accountId:string}) {
   const [project, setProject] = useState<TT99Project>(emptyTT99Project);
   const [form, setForm] = useState<Section>('B01');
   const [selectedNote, setSelectedNote] = useState('I');
@@ -323,6 +326,7 @@ export default function TT99Panel() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState<{ project: TT99Project; text: string; restored: boolean } | null>(null);
+  const [importCandidate, setImportCandidate] = useState<ImportBook | null>(null);
   const [sourceVersion, setSourceVersion] = useState(0);
   const importInput = useRef<HTMLInputElement>(null);
   const openInput = useRef<HTMLInputElement>(null);
@@ -339,7 +343,7 @@ export default function TT99Panel() {
     [statements, notes, notesCompletion, receivables, customerDetail, regime, balanceLayout, includeCashFlow]);
   const report = useMemo(() => evaluateTT99Project(project, statements, noteSections), [project, statements, noteSections]);
   const periodTag = (project.start || 'chua-chon-ky').replace(/[^0-9-]/g, '');
-  const controlsLocked = busy || Boolean(pending);
+  const controlsLocked = busy || Boolean(pending) || Boolean(importCandidate);
   const sourceCount = SOURCE_KEYS.reduce((total, key) => total + (project[key]?.length ?? 0), 0);
   const setupEntered = Boolean(project.name.trim() && project.address.trim() && start && end);
 
@@ -383,7 +387,12 @@ export default function TT99Panel() {
         else load(next, true, 'Đã mở hồ sơ ' + file.name + '.');
         return;
       }
-      const {sources: imported, nativeRoles} = await parseTT99Upload(file, project);
+      if(file.size>LIMITS.fileBytes)throw new Error('File BCTC vượt giới hạn 25 MiB.');
+      setImportCandidate(openImportBook(file.name,await file.arrayBuffer(),project));
+    });
+  }
+  function importUpdate(result:ImportCheck) {
+      const {sources: imported, nativeRoles} = result;
       const roles = SOURCE_KEYS.filter(key => imported[key] !== undefined);
       const next = {...project, ...imported, notesCompletion: {}};
       const journalPeriods = new Set(nativeRoles.includes('journal') ? imported.journal!.map(row => row.period) : PERIODS);
@@ -415,14 +424,24 @@ export default function TT99Panel() {
         next.mappingDecisions = Object.fromEntries(Object.entries(mappingDecisions).filter(([key]) => keep.has(key)));
         cleared = Object.keys(mappingDecisions).length - Object.keys(next.mappingDecisions).length;
       }
-      if (changes.length || cleared) {
-        const replacement = changes.length ? ' sẽ thay số liệu ' + changes.join(', ') : ' sẽ cập nhật sổ';
-        const review = cleared ? ' Cần duyệt lại ' + number.format(cleared) + ' quyết định phân loại của sổ được cập nhật.' : '';
-        setPending({project: next, restored: false, text: 'Nạp ' + file.name + replacement + '.' + review});
-      } else {
-        load(next, false, 'Đã nhập ' + file.name + ' · ' + roles.map(k => TT99_SHEETS[k].name + ' (' + imported[k]!.length + ' dòng)').join(', ') + '.');
-      }
-    });
+      return {next,roles,changes,cleared};
+  }
+  function importImpact(result:ImportCheck) {
+    const {roles,changes,cleared}=importUpdate(result);
+    return [
+      ...roles.map(key=>TT99_SHEETS[key].name+': nhập '+number.format(result.sources[key]!.length)+' dòng.'),
+      ...(changes.length?['Thay dữ liệu đang có: '+changes.join(', ')+'.']:[]),
+      ...(result.nativeRoles.includes('journal')?['Nhật ký chỉ cập nhật các kỳ có trong file; giữ nguyên kỳ còn lại.']:[]),
+      ...(cleared?['Cần duyệt lại '+cleared+' quyết định phân loại của sổ được cập nhật.']:[]),
+      'Cần rà soát lại thuyết minh sau khi thay dữ liệu nguồn.',
+    ];
+  }
+  function confirmImport(result:ImportCheck,profileNotice:string) {
+    if(!importCandidate||result.errorCount||!result.rows)return;
+    const {next,roles}=importUpdate(result);
+    const name=importCandidate.name;
+    setImportCandidate(null);
+    load(next,false,'Đã nhập '+name+' · '+roles.map(k=>TT99_SHEETS[k].name+' ('+result.sources[k]!.length+' dòng)').join(', ')+'.'+profileNotice);
   }
   function changeRegime(patch: Partial<TT99Project>) {
     const next = reconfigureProject(project,patch);
@@ -476,6 +495,8 @@ export default function TT99Panel() {
         <button type="button" className="button primary" onClick={() => load(pending.project, pending.restored, pending.restored ? 'Đã mở hồ sơ.' : 'Đã cập nhật dữ liệu nguồn.')}>Xác nhận thay dữ liệu</button>
         <button type="button" className="button" onClick={() => setPending(null)}>Giữ hồ sơ hiện tại</button>
       </div></div>}
+    {importCandidate&&<BCTCImportWizard input={importCandidate} context={project} accountId={accountId} company={project.name}
+      impact={importImpact} onApply={confirmImport} onCancel={()=>{setImportCandidate(null);setNotice('Đã hủy nhập sổ; dữ liệu hồ sơ được giữ nguyên.');}}/>}
     <button type="button" className="tt-setup-toggle" disabled={controlsLocked} aria-expanded={setupOpen} aria-controls="tt-setup-panel" onClick={() => setSetupOpen(!setupOpen)}>
       <span><UiIcon name="sliders" size={18}/><strong>Thiết lập & nhập sổ</strong></span><UiIcon name={setupOpen ? 'chevronDown' : 'chevronRight'} size={17}/>
     </button>
@@ -515,12 +536,12 @@ export default function TT99Panel() {
         </section>
         <section className="tt-card tt-settings" aria-labelledby="tt-sources">
           <h2 id="tt-sources"><span className="tt-step-number">02</span>Sổ và dữ liệu nguồn</h2>
-          <p>{selectedRegime === 'TT58' ? 'Đối chiếu các sổ chi tiết TT58, nhập số liệu có căn cứ qua mẫu Chỉ tiêu bổ sung.' : 'Nhập Bảng cân đối tài khoản hoặc Nhật ký chung xuất từ MISA. Chọn kỳ báo cáo trước khi nhập nhật ký để xác định năm nay và năm trước.'}</p>
+          <p>{selectedRegime === 'TT58' ? 'Đối chiếu các sổ chi tiết TT58, nhập số liệu có căn cứ qua mẫu Chỉ tiêu bổ sung.' : 'Nhập sổ Excel/CSV từ MISA hoặc phần mềm khác. Chọn kỳ báo cáo trước khi nhập; xem trước, ghép cột và kiểm tra rồi xác nhận đưa vào hồ sơ.'}</p>
           <div className="tt-actions"><button type="button" className="button primary" onClick={() => importInput.current?.click()}><UiIcon name="upload" size={14}/>Nhập sổ</button>
             <button type="button" className="button" onClick={() => void run(async () => download(await createTT99Template(project), 'Mau-nhap-so-' + selectedRegime + '.xlsx', WORKBOOK_MIME))}><UiIcon name="download" size={14}/>Tải mẫu nhập sổ</button></div>
           <input ref={importInput} type="file" hidden accept=".xlsx,.xls,.csv,.tsv" aria-label="Nhập sổ kế toán" onChange={e => handleFile(e, 'import')}/>
           <dl className="tt-inventory">{SOURCE_KEYS.map(key => <div key={key}><dt>{TT99_SHEETS[key].name}</dt><dd>{number.format(project[key]?.length ?? 0)} dòng</dd></div>)}</dl>
-          <p className="tt-help">{selectedRegime === 'TT58' ? 'Không tự suy ra mã TT58 từ tài khoản TT99/TT133.' : 'Dùng mẫu nhập sổ cho chi tiết TK 131, chỉ tiêu bổ sung hoặc sổ đã gán mã báo cáo.'}</p>
+          <p className="tt-help">{selectedRegime === 'TT58' ? 'Không tự suy ra mã TT58 từ tài khoản TT99/TT133.' : 'Tải mẫu chuẩn hoặc ghép cột từ sổ riêng. Có thể lưu cấu hình theo doanh nghiệp để nhập các kỳ sau.'}</p>
           <p className="tt-help tt-local-data"><UiIcon name="shield" size={14}/>Dữ liệu xử lý trên trình duyệt. Lưu hồ sơ để tiếp tục lần sau.</p>
         </section>
       </aside>

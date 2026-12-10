@@ -471,7 +471,7 @@ export default function App({ session, saveSettings, refreshSettings, logout, sa
     <input ref={fileInput} hidden type="file" accept=".xlsx,.xls,.csv,.tsv" aria-label="Chọn dữ liệu Excel" onChange={(e: ChangeEvent<HTMLInputElement>) => { importFile(e.target.files?.[0]); e.target.value = ''; }}/>
     <input ref={replaceInput} hidden type="file" accept=".xlsx,.xls,.csv,.tsv" aria-label="Chọn file thay thế" onChange={e=>{importFile(e.target.files?.[0],true);e.target.value='';}}/>
     <input ref={templateInput} hidden type="file" accept=".json,application/json" aria-label="Chọn mẫu JSON" onChange={e => { void openTemplate(e.target.files?.[0]); e.target.value = ''; }}/>
-    {tt99Mode !== 'unopened' && <div hidden={!tt99Open}><Suspense fallback={<p role="status" className="empty">Đang mở hồ sơ BCTC…</p>}><TT99Panel/></Suspense></div>}
+    {tt99Mode !== 'unopened' && <div hidden={!tt99Open}><Suspense fallback={<p role="status" className="empty">Đang mở hồ sơ BCTC…</p>}><TT99Panel key={session.account.id} accountId={session.account.id}/></Suspense></div>}
     <div hidden={tt99Open}>
     {dashboardOpen?<DashboardDesigner active={source} sources={sources} config={config} workspace={session.settings.workspace} saved={session.settings.dashboards??[]} disabled={locked} onQuery={queryDashboard} onSave={saveDashboards} onRun={(d,...args)=>executePeriod(...args,d)} onClose={()=>setDashboardOpen(false)}/>:<div className={'layout ' + (!configOpen ? 'wide' : '')}>
       {configOpen && <aside className="sidebar" aria-label="Cấu hình báo cáo">

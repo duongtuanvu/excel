@@ -11,6 +11,19 @@ Mở **BCTC TT99** để lập BCTC riêng năm bằng VND cho doanh nghiệp ho
 5. Mở **B09-DN**, điền các chính sách và bảng chi tiết áp dụng cho doanh nghiệp, rồi rà soát từng mục. Có thể chèn khung nội dung hoặc dán bảng từ Excel để giữ các cột.
 6. **Xuất bản nháp Excel** kèm danh sách chênh lệch và căn cứ. **Xuất BCTC Excel** tạo bốn biểu sau khi đạt các phép đối chiếu và hoàn thiện thuyết minh. **Lưu hồ sơ** tải tệp JSON gồm số liệu, quyết định phân loại và căn cứ về máy. Dùng **Mở hồ sơ** để làm tiếp. Dữ liệu của chế độ này chỉ xử lý tại thiết bị.
 
+## Nhập sổ BCTC từ nhiều định dạng
+
+**Nhập sổ** nhận `.xlsx`, `.xls`, `.csv`, `.tsv`. Mẫu chuẩn vẫn tải ở **Tải mẫu nhập sổ** theo thông tư/mẫu B01 đang chọn. MISA được nhận diện nếu đúng các cấu trúc đã hỗ trợ; tệp khác đi qua **Ghép cột thủ công**.
+
+1. Chọn sheet, loại sổ, dòng tiêu đề và vùng dữ liệu. Đánh dấu từng sheet cần nhập. Xem số dòng/cột vật lý ở bảng file gốc.
+2. Ghép các trường bắt buộc `*`. Chọn rõ định dạng số dạng chữ, đơn vị đồng/nghìn/triệu VND và định dạng ngày nhật ký. Có thể dùng giá trị chung cho kỳ, thời hạn, biểu hoặc căn cứ. Chỉ xác nhận ô tiền trống bằng 0 nếu đúng quy ước của sổ nguồn.
+3. Chọn **Kiểm tra dữ liệu**. Lỗi chỉ rõ dòng/ô nguồn và chặn toàn bộ lần nhập. Dòng tổng/ghi chú phải nằm ngoài vùng nhập hoặc được chỉ định bỏ qua; ứng dụng không tự bỏ các dòng lạ. Kiểm tra số đã chuẩn hóa về đồng, cảnh báo chênh lệch và phần dữ liệu sẽ bị thay thế.
+4. Chọn **Xác nhận nhập sổ**. Trước bước này, hồ sơ cũ chưa bị thay; **Hủy nhập** giữ nguyên dữ liệu. Nhật ký MISA hoặc nhật ký ghép thủ công cập nhật các kỳ có trong file và giữ kỳ còn lại. Bảng theo mẫu chuẩn giữ quy tắc thay nguồn tương ứng. Các quyết định phân loại liên quan và phần rà soát thuyết minh cần kiểm tra lại.
+
+Có thể lưu cấu hình ghép cột theo doanh nghiệp/mã số thuế, tài khoản, thông tư và mẫu B01 **trên trình duyệt của thiết bị hiện tại**. Cấu hình lưu tên tiêu đề, cột, định dạng và đơn vị; không lưu các dòng sổ, dòng cuối hay dòng bỏ qua. Chọn dòng tiêu đề trước khi áp dụng cấu hình. Các cột đổi thứ tự được ghép lại theo tên duy nhất; tên đổi/trùng cần ghép lại. Xóa dữ liệu trình duyệt hoặc dùng thiết bị khác sẽ không có các cấu hình này. Không cần migration D1.
+
+Giới hạn: 25 MiB/file, 32 sheet, 100 cột/sheet và 1 triệu ô trong vùng nhập. Một sheet cho mỗi loại nguồn; gộp các sheet cùng loại trước. Nhật ký thủ công cần một cặp tài khoản Nợ/Có và số tiền trên mỗi dòng; sổ nhiều vế hoặc tiêu đề ghép nhiều tầng phải chuyển thành bảng phẳng hoặc dùng cấu trúc MISA được nhận diện. Tiền nguồn phải có căn cứ quy đổi VND. TT58 chỉ nhập bảng Chỉ tiêu bổ sung; không tự chuyển mã báo cáo giữa các thông tư. Kiểm tra đầu vào không thay thế các phép đối chiếu BCTC và việc rà soát nghiệp vụ sau khi nhập.
+
 ## Chạy báo cáo kỳ mới
 
 Nhập file, thiết lập báo cáo rồi chọn **Workspace tài khoản → Lưu workspace**. Bạn có thể ghép nhiều bảng theo từng bước và dùng bảng đã biến đổi ở bước ghép tiếp theo. Workspace ghi nhớ nguồn, cột, phép ghép, các bước biến đổi và cấu hình báo cáo đang chọn. File Excel và kết quả tính nằm trong trình duyệt.
